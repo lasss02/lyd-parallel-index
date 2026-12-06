@@ -37,22 +37,26 @@ A post sent at 23:30 UTC on 5 Dec goes to `2026-12-06.jsonl`.
 | `text_raw` | str | post text as shown by Telegram: line breaks kept as `\n`, emoji kept, only masking applied (below). Empty for stickers / media without caption |
 | `has_photo` | bool | the post contains a photo (or photo album) |
 | `forwarded_from` | str or null | display name of the original source if the post was forwarded |
-| `content_hash` | str | SHA-256 of `text_raw` exactly as stored |
-| `is_edited` | bool | `true` when we had already stored this post with a different text, so this line is a newer version |
+| `content_hash` | str | SHA-256 of the post text **before masking** (the unmasked text itself is never stored). So changing the masking rules later does not make old posts look edited |
+| `is_edited` | bool | `true` when this post was already stored and its text differs from the **latest** stored version, so this line is a newer version |
+| `tg_edited` | bool | Telegram itself shows an "edited" label on the post. Independent of `is_edited`: a post can be first seen already edited (`tg_edited: true, is_edited: false`) |
 | `fetched_at` | str | when we downloaded it, ISO 8601 UTC |
 
 ### Rule: raw is never edited
 
 - Files are **append-only**. No line is ever changed or deleted, by the script or by hand.
 - Every post is kept, including prayers, news links and stickers. Filtering happens in later stages.
-- Duplicates: if `(channel, message_id, content_hash)` already exists in any raw file, the post is skipped.
-  If `(channel, message_id)` exists with a different hash, a **new** line is appended with `is_edited: true`;
-  the old line stays as it was.
+- Duplicates and edits are judged against the **latest stored version** of each `(channel, message_id)`
+  (newest `fetched_at`, across all raw files):
+  same `content_hash` → skipped; different hash → a **new** line is appended with `is_edited: true`,
+  and older lines stay as they were. Text going A → B → back to A gives three lines, so the
+  latest line always holds the current text.
 - If a raw file contains an unreadable line, the script stops with an error instead of guessing.
 
 ### The one change made to the text: masking
 
-Before saving (and before hashing), phone numbers and Telegram `@usernames` are replaced with `[masked]`:
+Before saving, phone numbers and Telegram `@usernames` are replaced with `[masked]`
+(the hash is computed from the text before this step):
 
 - Libyan numbers in local or international form: `0912345678`, `091-2345678`, `+218 91 234 5678`,
   `00218…`, `wa.me/218…`, landlines like `021-3334444`; and other `+`/`00` international numbers.

@@ -93,10 +93,21 @@ def _extract_forwarded_from(bubble) -> str | None:
     return value or None
 
 
-def parse_channel_page(html: str, channel: str) -> list[dict]:
-    """Parse a t.me/s/<channel> page into message dicts (text already masked).
+def _is_tg_edited(node) -> bool:
+    """True if Telegram shows its own "edited" label next to the post time."""
+    meta = node.select_one(".tgme_widget_message_meta")
+    if meta is None:
+        return False
+    # The label is a bare text node inside the meta span: <span class="..._meta">edited <a>..time..</a></span>
+    return any("edited" in s.casefold() for s in meta.find_all(string=True, recursive=False))
 
-    Returned keys: channel, message_id, message_date_utc, text_raw, has_photo, forwarded_from.
+
+def parse_channel_page(html: str, channel: str) -> list[dict]:
+    """Parse a t.me/s/<channel> page into message dicts.
+
+    Returned keys: channel, message_id, message_date_utc, text_raw (masked), has_photo,
+    forwarded_from, content_hash (of the text BEFORE masking), tg_edited.
+    The unmasked text itself is never returned or stored.
     """
     soup = BeautifulSoup(html, "html.parser")
     messages: dict[int, dict] = {}
@@ -120,14 +131,19 @@ def parse_channel_page(html: str, channel: str) -> list[dict]:
         # Direct child only: a reply quote contains its own nested .tgme_widget_message_text.
         text_div = bubble.find("div", class_="tgme_widget_message_text", recursive=False)
 
+        original_text = _extract_text(text_div)
         message_id = int(post_id)
         messages[message_id] = {
             "channel": channel,
             "message_id": message_id,
             "message_date_utc": posted.astimezone(timezone.utc).isoformat(),
-            "text_raw": mask_text(_extract_text(text_div)),
+            "text_raw": mask_text(original_text),
             "has_photo": node.select_one(".tgme_widget_message_photo_wrap") is not None,
             "forwarded_from": _extract_forwarded_from(bubble),
+            # Hash the unmasked text so a future change to the masking rules does not
+            # make every stored post look edited.
+            "content_hash": sha256_text(original_text),
+            "tg_edited": _is_tg_edited(node),
         }
     return [messages[k] for k in sorted(messages)]
 
@@ -141,8 +157,9 @@ def build_record(message: dict, fetched_at: str, is_edited: bool) -> dict:
         "text_raw": message["text_raw"],
         "has_photo": message["has_photo"],
         "forwarded_from": message["forwarded_from"],
-        "content_hash": sha256_text(message["text_raw"]),
+        "content_hash": message["content_hash"],
         "is_edited": is_edited,
+        "tg_edited": message["tg_edited"],
         "fetched_at": fetched_at,
     }
 
@@ -161,9 +178,17 @@ class RawStore:
         self.raw_dir = Path(raw_dir)
         self.tz = ZoneInfo(tz_name)
         self.raw_dir.mkdir(parents=True, exist_ok=True)
-        # (channel, message_id) -> set of content hashes already stored
-        self._seen: dict[tuple[str, int], set[str]] = {}
+        # (channel, message_id) -> ((fetched_at, line order), content_hash) of the LATEST stored version
+        self._latest: dict[tuple[str, int], tuple[tuple[str, int], str]] = {}
+        self._order = 0
         self._load_index()
+
+    def _remember(self, key: tuple[str, int], fetched_at: str, content_hash: str) -> None:
+        self._order += 1
+        stamp = (fetched_at, self._order)
+        current = self._latest.get(key)
+        if current is None or stamp >= current[0]:
+            self._latest[key] = (stamp, content_hash)
 
     def _load_index(self) -> None:
         for path in sorted(self.raw_dir.glob("*.jsonl")):
@@ -175,24 +200,30 @@ class RawStore:
                         rec = json.loads(line)
                         key = (rec["channel"], int(rec["message_id"]))
                         content_hash = rec["content_hash"]
+                        fetched_at = rec["fetched_at"]
+                        if not isinstance(content_hash, str) or not isinstance(fetched_at, str):
+                            raise TypeError("content_hash and fetched_at must be strings")
                     except (ValueError, KeyError, TypeError) as exc:
                         # Never "repair" a raw file automatically: stop and let a human look.
                         raise CorruptRawFileError(
                             f"{path}:{lineno} is not a valid raw record ({exc}). "
                             "Raw files are never edited by this script; fix it by hand."
                         ) from exc
-                    self._seen.setdefault(key, set()).add(content_hash)
+                    # Latest = newest fetched_at; for equal fetched_at, the later line wins.
+                    self._remember(key, fetched_at, content_hash)
 
     def file_for(self, message_date_utc: str) -> Path:
         local_day = datetime.fromisoformat(message_date_utc).astimezone(self.tz).date()
         return self.raw_dir / f"{local_day.isoformat()}.jsonl"
 
     def classify(self, message: dict) -> str:
-        """'skipped' (exact copy stored), 'edited' (same id, new text) or 'new'."""
-        hashes = self._seen.get((message["channel"], message["message_id"]))
-        if hashes is None:
+        """'new' (never stored), 'skipped' (same text as the latest stored version)
+        or 'edited' (text differs from the latest stored version, even if it matches an
+        older one: A -> B -> A stores A again so the latest line is the true current text)."""
+        latest = self._latest.get((message["channel"], message["message_id"]))
+        if latest is None:
             return "new"
-        return "skipped" if sha256_text(message["text_raw"]) in hashes else "edited"
+        return "skipped" if message["content_hash"] == latest[1] else "edited"
 
     def add(self, messages: list[dict], fetched_at: str) -> "ChannelSummary":
         summary = ChannelSummary(fetched=len(messages))
@@ -208,9 +239,7 @@ class RawStore:
             else:
                 summary.new += 1
             to_write.setdefault(self.file_for(record["message_date_utc"]), []).append(record)
-            self._seen.setdefault((record["channel"], record["message_id"]), set()).add(
-                record["content_hash"]
-            )
+            self._remember((record["channel"], record["message_id"]), fetched_at, record["content_hash"])
 
         for path, records in sorted(to_write.items()):
             self._append(path, records)
@@ -255,6 +284,8 @@ class PoliteFetcher:
         self.delay = delay
         self.session = session or requests.Session()
         self.session.headers["User-Agent"] = USER_AGENT
+        # Telegram localises page labels; pin English so the "edited" marker is stable.
+        self.session.headers["Accept-Language"] = "en"
         self._last: float | None = None
 
     def get(self, url: str) -> requests.Response:

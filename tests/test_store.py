@@ -8,11 +8,12 @@ TZ = "Africa/Tripoli"
 FETCHED_AT = "2026-12-05T21:00:00+00:00"
 FIELDS = [
     "channel", "message_id", "message_date_utc", "text_raw", "has_photo",
-    "forwarded_from", "content_hash", "is_edited", "fetched_at",
+    "forwarded_from", "content_hash", "is_edited", "tg_edited", "fetched_at",
 ]
 
 
 def msg(message_id=1, text="دولار =10.13", date="2026-12-05T10:00:00+00:00", channel="lydollar"):
+    # No phone/username in these texts, so masked text == original text.
     return {
         "channel": channel,
         "message_id": message_id,
@@ -20,6 +21,8 @@ def msg(message_id=1, text="دولار =10.13", date="2026-12-05T10:00:00+00:00"
         "text_raw": text,
         "has_photo": False,
         "forwarded_from": None,
+        "content_hash": sha256_text(text),
+        "tg_edited": False,
     }
 
 
@@ -56,10 +59,16 @@ def test_records_have_exact_fields_and_types(tmp_path, load_fixture):
     for r in records:
         assert list(r) == FIELDS
         assert isinstance(r["message_id"], int)
-        assert isinstance(r["has_photo"], bool) and isinstance(r["is_edited"], bool)
-        assert r["content_hash"] == sha256_text(r["text_raw"])
+        for flag in ("has_photo", "is_edited", "tg_edited"):
+            assert isinstance(r[flag], bool)
+        if "[masked]" in r["text_raw"]:
+            # Hash is of the original text, so it cannot equal the hash of the masked text.
+            assert r["content_hash"] != sha256_text(r["text_raw"])
+        else:
+            assert r["content_hash"] == sha256_text(r["text_raw"])
         assert r["is_edited"] is False
         assert r["message_date_utc"].endswith("+00:00")
+    assert [r["message_id"] for r in records if r["tg_edited"]] == [21820]
     # Arabic is stored as UTF-8, not \\u escapes.
     assert "الدولار" in "".join(all_lines(tmp_path))
 
@@ -84,6 +93,34 @@ def test_same_message_with_new_text_is_appended_as_edited(tmp_path):
     again = RawStore(tmp_path, TZ).add([msg(text="دولار =10.20")], FETCHED_AT)
     assert (again.new, again.edited, again.skipped) == (0, 0, 1)
     assert len(all_lines(tmp_path)) == 2
+
+
+def test_edit_back_to_an_older_text_is_stored_again(tmp_path):
+    # A -> B -> A: the third version must be written, so the latest line is A again.
+    for text in ["دولار =10.13", "دولار =10.20", "دولار =10.13"]:
+        RawStore(tmp_path, TZ).add([msg(text=text)], FETCHED_AT)
+    records = [json.loads(line) for line in all_lines(tmp_path)]
+    assert [r["text_raw"] for r in records] == ["دولار =10.13", "دولار =10.20", "دولار =10.13"]
+    assert [r["is_edited"] for r in records] == [False, True, True]
+
+    # And A seen once more is now a duplicate of the latest version.
+    again = RawStore(tmp_path, TZ).add([msg(text="دولار =10.13")], FETCHED_AT)
+    assert (again.new, again.edited, again.skipped) == (0, 0, 1)
+
+
+def test_latest_version_is_the_newest_fetched_at_not_file_order(tmp_path):
+    # Hand-built history: B was fetched after A, even though A's line comes later in the
+    # (alphabetically later) file. The latest version is B.
+    a, b = msg(text="A"), msg(text="B")
+    (tmp_path / "2026-12-05.jsonl").write_text(
+        json.dumps({**a, "is_edited": False, "fetched_at": "2026-12-05T10:00:00+00:00"}) + "\n", encoding="utf-8"
+    )
+    (tmp_path / "2026-12-04.jsonl").write_text(
+        json.dumps({**b, "is_edited": True, "fetched_at": "2026-12-05T11:00:00+00:00"}) + "\n", encoding="utf-8"
+    )
+    store = RawStore(tmp_path, TZ)
+    assert store.classify(msg(text="B")) == "skipped"
+    assert store.classify(msg(text="A")) == "edited"
 
 
 def test_late_utc_message_goes_to_next_libyan_day(tmp_path):

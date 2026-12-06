@@ -1,10 +1,36 @@
 """Parsing tests against real t.me/s/<channel> pages saved on 2026-12-05 (see fixtures/README.md)."""
 
-from fetch import parse_channel_page
+import fetch
+from fetch import parse_channel_page, sha256_text
 
 
 def by_id(messages):
     return {m["message_id"]: m for m in messages}
+
+
+def test_content_hash_is_of_the_text_before_masking(load_fixture):
+    m = by_id(parse_channel_page(load_fixture("lydollar.html"), "lydollar"))[21819]
+    assert m["text_raw"].endswith("🌐 - [masked]")  # stored text stays masked
+    original = m["text_raw"].replace("[masked]", "@lydollar")
+    assert m["content_hash"] == sha256_text(original)
+    assert m["content_hash"] != sha256_text(m["text_raw"])
+
+
+def test_changing_mask_rules_does_not_change_the_hash(load_fixture, monkeypatch):
+    html = load_fixture("lydollar.html")
+    before = by_id(parse_channel_page(html, "lydollar"))
+    monkeypatch.setattr(fetch, "mask_text", lambda text: text)  # e.g. masking rules dropped
+    after = by_id(parse_channel_page(html, "lydollar"))
+    assert after[21819]["text_raw"] != before[21819]["text_raw"]
+    assert {k: v["content_hash"] for k, v in after.items()} == {k: v["content_hash"] for k, v in before.items()}
+
+
+def test_tg_edited_comes_from_telegram_label(load_fixture):
+    msgs = by_id(parse_channel_page(load_fixture("lydollar.html"), "lydollar"))
+    # lydollar/21820 is the only post on this page that Telegram labels "edited".
+    assert [k for k, m in msgs.items() if m["tg_edited"]] == [21820]
+    suq = parse_channel_page(load_fixture("suqalmushir.html"), "suqalmushir")
+    assert not any(m["tg_edited"] for m in suq)
 
 
 def test_suqalmushir_first_page(load_fixture):
