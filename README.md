@@ -19,7 +19,7 @@ py -3.12 -m venv .venv
 
 Each run reads only the first page of `https://t.me/s/<channel>` (the ~20 latest posts),
 waits 1.5 s between requests, and falls back to `telegram.me/s/` once if `t.me` fails.
-At the end it prints, per channel: `fetched`, `new`, `edited`, `skipped`, and the files written.
+At the end it prints, per channel: `fetched`, `new`, `edited`, `remasked`, `skipped`, and the files written.
 If a channel returns no posts (or Telegram redirects away from the preview page), it prints a
 `WARNING`, writes nothing for that channel, and exits with code 1.
 
@@ -37,8 +37,9 @@ A post sent at 23:30 UTC on 5 Dec goes to `2026-12-06.jsonl`.
 | `text_raw` | str | post text as shown by Telegram: line breaks kept as `\n`, emoji kept, only masking applied (below). Empty for stickers / media without caption |
 | `has_photo` | bool | the post contains a photo (or photo album) |
 | `forwarded_from` | str or null | display name of the original source if the post was forwarded |
-| `content_hash` | str | SHA-256 of the post text **before masking** (the unmasked text itself is never stored). So changing the masking rules later does not make old posts look edited |
-| `is_edited` | bool | `true` when this post was already stored and its text differs from the **latest** stored version, so this line is a newer version |
+| `content_hash` | str | SHA-256 of `text_raw` exactly as stored, i.e. **after masking** |
+| `mask_version` | int | version of the masking rules that produced `text_raw` (starts at 1, defined next to the rules in `src/fetch.py`) |
+| `is_edited` | bool | `true` when this post was already stored and its text differs from the **latest** stored version under the same `mask_version`, so this line is a newer version written by the author |
 | `tg_edited` | bool | Telegram itself shows an "edited" label on the post. Independent of `is_edited`: a post can be first seen already edited (`tg_edited: true, is_edited: false`) |
 | `fetched_at` | str | when we downloaded it, ISO 8601 UTC |
 
@@ -47,16 +48,23 @@ A post sent at 23:30 UTC on 5 Dec goes to `2026-12-06.jsonl`.
 - Files are **append-only**. No line is ever changed or deleted, by the script or by hand.
 - Every post is kept, including prayers, news links and stickers. Filtering happens in later stages.
 - Duplicates and edits are judged against the **latest stored version** of each `(channel, message_id)`
-  (newest `fetched_at`, across all raw files):
-  same `content_hash` → skipped; different hash → a **new** line is appended with `is_edited: true`,
-  and older lines stay as they were. Text going A → B → back to A gives three lines, so the
-  latest line always holds the current text.
+  (newest `fetched_at`, across all raw files). Older lines always stay as they were.
+  - same `content_hash` → skipped;
+  - different hash, same `mask_version` → new line with `is_edited: true` (the author edited the post);
+  - different hash, different `mask_version` → new line with `is_edited: false` (re-masked under new rules, not an edit).
+  
+  Text going A → B → back to A gives three lines, so the latest line always holds the current text.
 - If a raw file contains an unreadable line, the script stops with an error instead of guessing.
 
 ### The one change made to the text: masking
 
-Before saving, phone numbers and Telegram `@usernames` are replaced with `[masked]`
-(the hash is computed from the text before this step):
+Before saving, phone numbers and Telegram `@usernames` are replaced with `[masked]`.
+
+`content_hash` is taken **after** masking, so the hash cannot be brute-forced back to a masked
+phone number or username. Because of that, changing the masking rules changes some hashes, and
+`mask_version` tells such a re-masked line apart from a real edit.
+
+What is masked (rules version 1):
 
 - Libyan numbers in local or international form: `0912345678`, `091-2345678`, `+218 91 234 5678`,
   `00218…`, `wa.me/218…`, landlines like `021-3334444`; and other `+`/`00` international numbers.

@@ -20,6 +20,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -37,6 +38,11 @@ TIMEOUT = (10, 30)
 MASK = "[masked]"
 
 # --------------------------------------------------------------------------- masking
+
+# Bump this whenever MASK, _PHONE_ALTERNATIVES, PHONE_RE or USERNAME_RE change in a way
+# that can change masked output. It is stored on every line so a re-masked post is not
+# mistaken for an edit (see RawStore.classify).
+MASK_VERSION = 1
 
 _PHONE_ALTERNATIVES = [
     # Libyan number, international form: +218 / 00218 / 218 + 9 digits
@@ -106,8 +112,7 @@ def parse_channel_page(html: str, channel: str) -> list[dict]:
     """Parse a t.me/s/<channel> page into message dicts.
 
     Returned keys: channel, message_id, message_date_utc, text_raw (masked), has_photo,
-    forwarded_from, content_hash (of the text BEFORE masking), tg_edited.
-    The unmasked text itself is never returned or stored.
+    forwarded_from, content_hash (of the masked text), mask_version, tg_edited.
     """
     soup = BeautifulSoup(html, "html.parser")
     messages: dict[int, dict] = {}
@@ -131,18 +136,19 @@ def parse_channel_page(html: str, channel: str) -> list[dict]:
         # Direct child only: a reply quote contains its own nested .tgme_widget_message_text.
         text_div = bubble.find("div", class_="tgme_widget_message_text", recursive=False)
 
-        original_text = _extract_text(text_div)
+        text_raw = mask_text(_extract_text(text_div))
         message_id = int(post_id)
         messages[message_id] = {
             "channel": channel,
             "message_id": message_id,
             "message_date_utc": posted.astimezone(timezone.utc).isoformat(),
-            "text_raw": mask_text(original_text),
+            "text_raw": text_raw,
             "has_photo": node.select_one(".tgme_widget_message_photo_wrap") is not None,
             "forwarded_from": _extract_forwarded_from(bubble),
-            # Hash the unmasked text so a future change to the masking rules does not
-            # make every stored post look edited.
-            "content_hash": sha256_text(original_text),
+            # Hash of the MASKED text: a hash of the original would let anyone recover a
+            # masked phone number by brute force. mask_version explains rule changes.
+            "content_hash": sha256_text(text_raw),
+            "mask_version": MASK_VERSION,
             "tg_edited": _is_tg_edited(node),
         }
     return [messages[k] for k in sorted(messages)]
@@ -158,6 +164,7 @@ def build_record(message: dict, fetched_at: str, is_edited: bool) -> dict:
         "has_photo": message["has_photo"],
         "forwarded_from": message["forwarded_from"],
         "content_hash": message["content_hash"],
+        "mask_version": message["mask_version"],
         "is_edited": is_edited,
         "tg_edited": message["tg_edited"],
         "fetched_at": fetched_at,
@@ -171,6 +178,12 @@ class CorruptRawFileError(RuntimeError):
     pass
 
 
+class _Stored(NamedTuple):
+    stamp: tuple[str, int]  # (fetched_at, load order): the larger stamp is the later version
+    content_hash: str
+    mask_version: int
+
+
 class RawStore:
     """Append-only JSONL store, one file per day (message date in the local timezone)."""
 
@@ -178,17 +191,17 @@ class RawStore:
         self.raw_dir = Path(raw_dir)
         self.tz = ZoneInfo(tz_name)
         self.raw_dir.mkdir(parents=True, exist_ok=True)
-        # (channel, message_id) -> ((fetched_at, line order), content_hash) of the LATEST stored version
-        self._latest: dict[tuple[str, int], tuple[tuple[str, int], str]] = {}
+        # (channel, message_id) -> the LATEST stored version of that post
+        self._latest: dict[tuple[str, int], _Stored] = {}
         self._order = 0
         self._load_index()
 
-    def _remember(self, key: tuple[str, int], fetched_at: str, content_hash: str) -> None:
+    def _remember(self, key: tuple[str, int], fetched_at: str, content_hash: str, mask_version: int) -> None:
         self._order += 1
-        stamp = (fetched_at, self._order)
+        stored = _Stored((fetched_at, self._order), content_hash, mask_version)
         current = self._latest.get(key)
-        if current is None or stamp >= current[0]:
-            self._latest[key] = (stamp, content_hash)
+        if current is None or stored.stamp >= current.stamp:
+            self._latest[key] = stored
 
     def _load_index(self) -> None:
         for path in sorted(self.raw_dir.glob("*.jsonl")):
@@ -201,8 +214,11 @@ class RawStore:
                         key = (rec["channel"], int(rec["message_id"]))
                         content_hash = rec["content_hash"]
                         fetched_at = rec["fetched_at"]
+                        mask_version = rec["mask_version"]
                         if not isinstance(content_hash, str) or not isinstance(fetched_at, str):
                             raise TypeError("content_hash and fetched_at must be strings")
+                        if type(mask_version) is not int:
+                            raise TypeError("mask_version must be an integer")
                     except (ValueError, KeyError, TypeError) as exc:
                         # Never "repair" a raw file automatically: stop and let a human look.
                         raise CorruptRawFileError(
@@ -210,20 +226,28 @@ class RawStore:
                             "Raw files are never edited by this script; fix it by hand."
                         ) from exc
                     # Latest = newest fetched_at; for equal fetched_at, the later line wins.
-                    self._remember(key, fetched_at, content_hash)
+                    self._remember(key, fetched_at, content_hash, mask_version)
 
     def file_for(self, message_date_utc: str) -> Path:
         local_day = datetime.fromisoformat(message_date_utc).astimezone(self.tz).date()
         return self.raw_dir / f"{local_day.isoformat()}.jsonl"
 
     def classify(self, message: dict) -> str:
-        """'new' (never stored), 'skipped' (same text as the latest stored version)
-        or 'edited' (text differs from the latest stored version, even if it matches an
-        older one: A -> B -> A stores A again so the latest line is the true current text)."""
+        """Compare a fetched post with the LATEST stored version of the same post.
+
+        'new'      never stored.
+        'skipped'  same content_hash as the latest version.
+        'edited'   different hash, same mask_version: the author changed the text
+                   (A -> B -> A stores A again, so the latest line is the current text).
+        'remasked' different hash AND different mask_version: the masking rules changed,
+                   so the line is re-stored with is_edited=false.
+        """
         latest = self._latest.get((message["channel"], message["message_id"]))
         if latest is None:
             return "new"
-        return "skipped" if message["content_hash"] == latest[1] else "edited"
+        if message["content_hash"] == latest.content_hash:
+            return "skipped"
+        return "edited" if message["mask_version"] == latest.mask_version else "remasked"
 
     def add(self, messages: list[dict], fetched_at: str) -> "ChannelSummary":
         summary = ChannelSummary(fetched=len(messages))
@@ -234,12 +258,16 @@ class RawStore:
                 summary.skipped += 1
                 continue
             record = build_record(msg, fetched_at, is_edited=(status == "edited"))
-            if status == "edited":
+            if status == "new":
+                summary.new += 1
+            elif status == "edited":
                 summary.edited += 1
             else:
-                summary.new += 1
+                summary.remasked += 1
             to_write.setdefault(self.file_for(record["message_date_utc"]), []).append(record)
-            self._remember((record["channel"], record["message_id"]), fetched_at, record["content_hash"])
+            self._remember(
+                (record["channel"], record["message_id"]), fetched_at, record["content_hash"], record["mask_version"]
+            )
 
         for path, records in sorted(to_write.items()):
             self._append(path, records)
@@ -269,6 +297,7 @@ class ChannelSummary:
     fetched: int = 0
     new: int = 0
     edited: int = 0
+    remasked: int = 0
     skipped: int = 0
     files: list[str] = field(default_factory=list)
     error: str | None = None
@@ -375,7 +404,10 @@ def print_summary(results: dict[str, ChannelSummary]) -> None:
         if s.error:
             print(f"{channel}: FAILED (no messages) -> see warning above")
             continue
-        print(f"{channel}: fetched: {s.fetched}, new: {s.new}, edited: {s.edited}, skipped: {s.skipped}")
+        print(
+            f"{channel}: fetched: {s.fetched}, new: {s.new}, edited: {s.edited}, "
+            f"remasked: {s.remasked}, skipped: {s.skipped}"
+        )
         print(f"  files: {', '.join(s.files) if s.files else '(none written)'}")
 
 

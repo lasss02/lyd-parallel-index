@@ -2,18 +2,20 @@ import json
 
 import pytest
 
-from fetch import CorruptRawFileError, RawStore, parse_channel_page, sha256_text
+import fetch
+from fetch import MASK_VERSION, CorruptRawFileError, RawStore, parse_channel_page, sha256_text
 
 TZ = "Africa/Tripoli"
 FETCHED_AT = "2026-12-05T21:00:00+00:00"
 FIELDS = [
     "channel", "message_id", "message_date_utc", "text_raw", "has_photo",
-    "forwarded_from", "content_hash", "is_edited", "tg_edited", "fetched_at",
+    "forwarded_from", "content_hash", "mask_version", "is_edited", "tg_edited", "fetched_at",
 ]
 
 
-def msg(message_id=1, text="دولار =10.13", date="2026-12-05T10:00:00+00:00", channel="lydollar"):
-    # No phone/username in these texts, so masked text == original text.
+def msg(message_id=1, text="دولار =10.13", date="2026-12-05T10:00:00+00:00", channel="lydollar",
+        mask_version=MASK_VERSION):
+    # `text` is the already-masked text, as parse_channel_page would return it.
     return {
         "channel": channel,
         "message_id": message_id,
@@ -22,6 +24,7 @@ def msg(message_id=1, text="دولار =10.13", date="2026-12-05T10:00:00+00:00"
         "has_photo": False,
         "forwarded_from": None,
         "content_hash": sha256_text(text),
+        "mask_version": mask_version,
         "tg_edited": False,
     }
 
@@ -61,11 +64,8 @@ def test_records_have_exact_fields_and_types(tmp_path, load_fixture):
         assert isinstance(r["message_id"], int)
         for flag in ("has_photo", "is_edited", "tg_edited"):
             assert isinstance(r[flag], bool)
-        if "[masked]" in r["text_raw"]:
-            # Hash is of the original text, so it cannot equal the hash of the masked text.
-            assert r["content_hash"] != sha256_text(r["text_raw"])
-        else:
-            assert r["content_hash"] == sha256_text(r["text_raw"])
+        assert r["content_hash"] == sha256_text(r["text_raw"])
+        assert r["mask_version"] == MASK_VERSION
         assert r["is_edited"] is False
         assert r["message_date_utc"].endswith("+00:00")
     assert [r["message_id"] for r in records if r["tg_edited"]] == [21820]
@@ -106,6 +106,51 @@ def test_edit_back_to_an_older_text_is_stored_again(tmp_path):
     # And A seen once more is now a duplicate of the latest version.
     again = RawStore(tmp_path, TZ).add([msg(text="دولار =10.13")], FETCHED_AT)
     assert (again.new, again.edited, again.skipped) == (0, 0, 1)
+
+
+def test_new_mask_version_with_different_hash_is_a_remask_not_an_edit(tmp_path):
+    RawStore(tmp_path, TZ).add([msg(text="للتواصل 0910000000", mask_version=1)], FETCHED_AT)
+    summary = RawStore(tmp_path, TZ).add([msg(text="للتواصل [masked]", mask_version=2)], FETCHED_AT)
+    assert (summary.new, summary.edited, summary.remasked, summary.skipped) == (0, 0, 1, 0)
+    lines = [json.loads(line) for line in all_lines(tmp_path)]
+    assert len(lines) == 2
+    assert lines[1]["mask_version"] == 2
+    assert lines[1]["is_edited"] is False
+
+    # The re-masked line is now the latest version: the same post again is skipped,
+    # and a real change under the new rules is an edit.
+    store = RawStore(tmp_path, TZ)
+    assert store.classify(msg(text="للتواصل [masked]", mask_version=2)) == "skipped"
+    assert store.classify(msg(text="للتواصل [masked] الآن", mask_version=2)) == "edited"
+
+
+def test_new_mask_version_with_same_hash_is_skipped(tmp_path):
+    RawStore(tmp_path, TZ).add([msg(text="دولار =10.13", mask_version=1)], FETCHED_AT)
+    summary = RawStore(tmp_path, TZ).add([msg(text="دولار =10.13", mask_version=2)], FETCHED_AT)
+    assert (summary.remasked, summary.skipped) == (0, 1)
+    assert len(all_lines(tmp_path)) == 1
+
+
+def test_bumping_mask_version_end_to_end(tmp_path, load_fixture, monkeypatch):
+    # Store a real page under the current rules, then change the rules (also mask the
+    # "#hashtag" on the first line) and bump MASK_VERSION, as a future commit would.
+    html = load_fixture("suqalmushir.html")
+    RawStore(tmp_path, TZ).add(parse_channel_page(html, "suqalmushir"), FETCHED_AT)
+
+    old_mask = fetch.mask_text
+    monkeypatch.setattr(fetch, "mask_text", lambda t: old_mask(t).replace("#سوق_المشير", "[masked]"))
+    monkeypatch.setattr(fetch, "MASK_VERSION", MASK_VERSION + 1)
+    summary = RawStore(tmp_path, TZ).add(parse_channel_page(html, "suqalmushir"), FETCHED_AT)
+
+    changed = sum("#سوق_المشير" in json.loads(line)["text_raw"] for line in all_lines(tmp_path))
+    assert changed > 0
+    assert summary.edited == 0
+    assert summary.remasked == changed
+    assert summary.skipped == 20 - changed
+    records = [json.loads(line) for line in all_lines(tmp_path)]
+    remasked = [r for r in records if r["mask_version"] == MASK_VERSION + 1]
+    assert len(records) == 20 + changed and len(remasked) == changed
+    assert all(r["is_edited"] is False and "#سوق_المشير" not in r["text_raw"] for r in remasked)
 
 
 def test_latest_version_is_the_newest_fetched_at_not_file_order(tmp_path):

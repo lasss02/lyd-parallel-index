@@ -1,28 +1,36 @@
 """Parsing tests against real t.me/s/<channel> pages saved on 2026-12-05 (see fixtures/README.md)."""
 
-import fetch
-from fetch import parse_channel_page, sha256_text
+from fetch import MASK_VERSION, parse_channel_page, sha256_text
 
 
 def by_id(messages):
     return {m["message_id"]: m for m in messages}
 
 
-def test_content_hash_is_of_the_text_before_masking(load_fixture):
-    m = by_id(parse_channel_page(load_fixture("lydollar.html"), "lydollar"))[21819]
-    assert m["text_raw"].endswith("🌐 - [masked]")  # stored text stays masked
-    original = m["text_raw"].replace("[masked]", "@lydollar")
-    assert m["content_hash"] == sha256_text(original)
-    assert m["content_hash"] != sha256_text(m["text_raw"])
+def test_content_hash_is_of_the_masked_text_and_carries_mask_version(load_fixture):
+    for name, channel in [("lydollar.html", "lydollar"), ("suqalmushir.html", "suqalmushir")]:
+        for m in parse_channel_page(load_fixture(name), channel):
+            assert m["content_hash"] == sha256_text(m["text_raw"])
+            assert m["mask_version"] == MASK_VERSION == 1
 
 
-def test_changing_mask_rules_does_not_change_the_hash(load_fixture, monkeypatch):
+def test_hash_does_not_reveal_the_masked_number(load_fixture):
+    # Same real post, two different phone numbers: identical stored text and identical hash,
+    # so nothing in the record can be brute-forced back to the number.
+    html = load_fixture("suqalmushir_with_photo.html")
+    other = html.replace("091-0000000", "092-7654321")
+    assert other != html
+    a = by_id(parse_channel_page(html, "suqalmushir"))[1471]
+    b = by_id(parse_channel_page(other, "suqalmushir"))[1471]
+    assert a["text_raw"] == b["text_raw"]
+    assert a["content_hash"] == b["content_hash"]
+
+
+def test_hash_does_not_reveal_the_masked_username(load_fixture):
     html = load_fixture("lydollar.html")
-    before = by_id(parse_channel_page(html, "lydollar"))
-    monkeypatch.setattr(fetch, "mask_text", lambda text: text)  # e.g. masking rules dropped
-    after = by_id(parse_channel_page(html, "lydollar"))
-    assert after[21819]["text_raw"] != before[21819]["text_raw"]
-    assert {k: v["content_hash"] for k, v in after.items()} == {k: v["content_hash"] for k, v in before.items()}
+    a = by_id(parse_channel_page(html, "lydollar"))[21819]
+    b = by_id(parse_channel_page(html.replace("@lydollar", "@another_channel"), "lydollar"))[21819]
+    assert a["content_hash"] == b["content_hash"]
 
 
 def test_tg_edited_comes_from_telegram_label(load_fixture):
