@@ -1,21 +1,37 @@
+import hashlib
+import json
+
 import pytest
+from bs4 import BeautifulSoup
 
-from fetch import mask_text
+from conftest import FIXTURES
+from fetch import MASK_VERSION, _extract_text, mask_text
+
+LIBYAN_PHONES = [
+    "0912345678",
+    "091-2345678",
+    "094 365 1157",
+    "+218912345678",
+    "+218 91 234 5678",
+    "00218912345678",
+    "218943651157",
+    "021-3334444",  # Tripoli landline
+]
+
+UNTOUCHED = [
+    "دولار =10.13",
+    "دولار بشيك حوالة تركيا =9.845",
+    "نسبة سحب بطاقات الامان =1920$",
+    "(اليوم السبت)2026/12/05{اخر تحديث}",
+    "أونصة الذهب عالمياً=3,794.51$",
+    "يرتفع 3.57% واليورو 3.28%",
+    "https://almashhadlibya.com/economic-news/currency-prices/141449",
+    "name@example.com",
+    "@ab",  # too short to be a Telegram username
+]
 
 
-@pytest.mark.parametrize(
-    "phone",
-    [
-        "0912345678",
-        "091-2345678",
-        "094 365 1157",
-        "+218912345678",
-        "+218 91 234 5678",
-        "00218912345678",
-        "218943651157",
-        "021-3334444",  # Tripoli landline
-    ],
-)
+@pytest.mark.parametrize("phone", LIBYAN_PHONES)
 def test_libyan_phone_is_masked(phone):
     assert mask_text(f"للتواصل {phone} شكرا") == "للتواصل [masked] شكرا"
 
@@ -28,19 +44,50 @@ def test_username_is_masked():
     assert mask_text("تابعونا @lydollar و@Some_User1") == "تابعونا [masked] و[masked]"
 
 
-@pytest.mark.parametrize(
-    "text",
-    [
-        "دولار =10.13",
-        "دولار بشيك حوالة تركيا =9.845",
-        "نسبة سحب بطاقات الامان =1920$",
-        "(اليوم السبت)2026/12/05{اخر تحديث}",
-        "أونصة الذهب عالمياً=3,794.51$",
-        "يرتفع 3.57% واليورو 3.28%",
-        "https://almashhadlibya.com/economic-news/currency-prices/141449",
-        "name@example.com",
-        "@ab",  # too short to be a Telegram username
-    ],
-)
+@pytest.mark.parametrize("text", UNTOUCHED)
 def test_prices_dates_urls_emails_are_untouched(text):
     assert mask_text(text) == text
+
+
+# --------------------------------------------------------------------------- MASK_VERSION guard
+
+# Fingerprint of mask_text() output over MASK_CORPUS, one entry per MASK_VERSION.
+# If this test fails you changed what masking produces. Then:
+#   1. bump MASK_VERSION in src/fetch.py,
+#   2. add the new fingerprint printed by the failure below as a new entry (keep the old ones).
+# Without the bump, re-masked posts would be stored as fake edits (is_edited=true).
+MASK_FINGERPRINTS = {
+    1: "887c3cb78d66e08779d54fd891bcc63978fb000d10f342c97f0a93013170c15d",
+}
+
+EXTRA_SAMPLES = [
+    "wa.me/218943651157",
+    "تابعونا @lydollar و@Some_User1",
+    "+44 20 7946 0958",
+    "0044 20 7946 0958",
+    "@abcd @abc user@mail.com",
+]
+
+
+def _mask_corpus() -> list[str]:
+    """Edge-case samples plus the unmasked text of every post in the real fixtures."""
+    corpus = [f"للتواصل {p} شكرا" for p in LIBYAN_PHONES] + UNTOUCHED + EXTRA_SAMPLES
+    for path in sorted(FIXTURES.glob("*.html")):
+        soup = BeautifulSoup(path.read_text(encoding="utf-8"), "html.parser")
+        corpus += [_extract_text(div) for div in soup.select("div.js-message_text")]
+    return corpus
+
+
+def test_mask_output_matches_mask_version():
+    corpus = _mask_corpus()
+    assert len(corpus) > 80  # the fixtures really were read
+    fingerprint = hashlib.sha256(
+        json.dumps([mask_text(t) for t in corpus], ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    assert MASK_VERSION in MASK_FINGERPRINTS, (
+        f"MASK_VERSION={MASK_VERSION} has no fingerprint yet: add {MASK_VERSION}: {fingerprint!r}"
+    )
+    assert fingerprint == MASK_FINGERPRINTS[MASK_VERSION], (
+        f"Masking output changed but MASK_VERSION is still {MASK_VERSION}. "
+        f"Bump MASK_VERSION and add {MASK_VERSION + 1}: {fingerprint!r} to MASK_FINGERPRINTS."
+    )

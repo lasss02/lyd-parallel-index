@@ -63,6 +63,8 @@ Before saving, phone numbers and Telegram `@usernames` are replaced with `[maske
 `content_hash` is taken **after** masking, so the hash cannot be brute-forced back to a masked
 phone number or username. Because of that, changing the masking rules changes some hashes, and
 `mask_version` tells such a re-masked line apart from a real edit.
+A test (`tests/test_mask.py::test_mask_output_matches_mask_version`) fails if the masking output
+changes while `MASK_VERSION` stays the same.
 
 What is masked (rules version 1):
 
@@ -72,6 +74,12 @@ What is masked (rules version 1):
 - Prices, dates, percentages, URLs and e-mail addresses are not touched (see `tests/test_mask.py`).
 
 Nothing else is normalized: no trimming, no digit conversion, no emoji removal.
+
+## Known limitations
+
+- If a post is really edited in the same window in which the masking rules change, the new line is
+  stored with `is_edited: false` (it looks like a re-mask). This does not affect prices, because later
+  stages always use the latest version of each post.
 
 ## Layout
 
