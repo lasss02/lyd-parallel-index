@@ -125,13 +125,16 @@ Nothing else is normalized: no trimming, no digit conversion, no emoji removal.
 
 ## Data coverage
 
-Output of `src/stats.py` on `data/raw` as of 2026-12-07, **before the backfill**
-(re-run it and replace this table after each backfill):
+Output of `src/stats.py` on `data/raw` as of 2026-12-07, **after the backfill to 2023-01-01**
+(both channels stopped at `backfill_since`; re-run it and replace this table after each backfill):
 
 | channel | posts | first | last | days with a post | longest gap (days) |
 |---|---:|---|---|---:|---|
-| suqalmushir | 20 | 2026-10-22 | 2026-12-06 | 19 | 13 (2026-11-21 → 2026-12-05) |
-| lydollar | 20 | 2026-12-05 | 2026-12-06 | 2 | 0 |
+| suqalmushir | 1356 | 2023-01-01 | 2026-12-06 | 779 | 20 (2025-02-01 → 2025-02-22) |
+| lydollar | 19852 | 2023-01-01 | 2026-12-07 | 1432 | 3 (2023-04-20 → 2023-04-24) |
+
+`posts` counts distinct posts (edited versions once). Dates are Tripoli dates; the longest gap
+is the number of whole days with no post between the two dates shown.
 
 How far back the public preview goes (checked 2026-12-07): `suqalmushir` down to message 1
 (2022-11-09); `lydollar` at least down to message 1214 (2022-05-22), and 2023-01-01 is near message 1,950
