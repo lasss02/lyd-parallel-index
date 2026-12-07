@@ -23,6 +23,36 @@ At the end it prints, per channel: `fetched`, `new`, `edited`, `remasked`, `skip
 If a channel returns no posts (or Telegram redirects away from the preview page), it prints a
 `WARNING`, writes nothing for that channel, and exits with code 1.
 
+### Backfill (older posts)
+
+```powershell
+.\.venv\Scripts\python.exe src\backfill.py                    # all channels, settings from config.yaml
+.\.venv\Scripts\python.exe src\backfill.py --channel lydollar --max-pages 50
+```
+
+Walks each channel backwards from the **oldest post already stored**: `t.me/s/<channel>?before=<id>`,
+then the page before that, 1.5 s apart. There is no state file; if it stops or you press Ctrl+C,
+run it again and it resumes from the oldest stored post. Same storage rules as `fetch.py`.
+Progress is printed every 25 pages. It stops, per channel, at the first of:
+
+- posts older than `backfill_since` (config, Tripoli date) — those are not stored;
+- message 1 (start of the channel);
+- `max_pages` pages in this run (config, or `--max-pages`);
+- an **empty page** that is still empty after 2 retries (30 s, then 90 s, alternating `t.me` and `telegram.me`).
+  Telegram sometimes answers old pages with no posts when requests come quickly and caches that
+  answer for a few minutes, so an empty page is retried before it is believed;
+- a network error, HTTP 429 or 5xx still failing after the same 2 retries (honours `Retry-After`) →
+  exit code 1. Every page fetched before it is already saved.
+
+### Coverage stats
+
+```powershell
+.\.venv\Scripts\python.exe src\stats.py
+```
+
+Read-only. Per channel: distinct posts, first and last date, days with at least one post, and the
+longest run of days with no post.
+
 ## Raw data
 
 `data/raw/YYYY-MM-DD.jsonl` — one JSON object per line, UTF-8.
@@ -80,12 +110,30 @@ Nothing else is normalized: no trimming, no digit conversion, no emoji removal.
 - If a post is really edited in the same window in which the masking rules change, the new line is
   stored with `is_edited: false` (it looks like a re-mask). This does not affect prices, because later
   stages always use the latest version of each post.
+- Backfill only goes **backwards from the oldest stored post**. If `fetch.py` is not run for a while
+  and more than ~20 posts appear, the ones between the last run and the newest page are not picked up
+  by either script.
+
+## Data coverage
+
+Output of `src/stats.py` on `data/raw` as of 2026-12-07, **before the backfill**
+(re-run it and replace this table after each backfill):
+
+| channel | posts | first | last | days with a post | longest gap (days) |
+|---|---:|---|---|---:|---|
+| suqalmushir | 20 | 2026-10-22 | 2026-12-06 | 19 | 13 (2026-11-21 → 2026-12-05) |
+| lydollar | 20 | 2026-12-05 | 2026-12-06 | 2 | 0 |
+
+How far back the public preview goes (checked 2026-12-07): `suqalmushir` down to message 1
+(2022-11-09); `lydollar` at least down to message 1214 (2022-12), and 2023-01-01 is near message 1,900.
 
 ## Layout
 
 ```
-src/fetch.py        fetch + parse + mask + append-only store
-config.yaml         channels, URLs, delay, timezone
+src/fetch.py        fetch newest page + parse + mask + append-only store
+src/backfill.py     walk back through older pages, same store
+src/stats.py        coverage per channel (read-only)
+config.yaml         channels, URLs, delay, timezone, backfill_since, max_pages
 data/raw/           the archive (committed)
 tests/              offline pytest suite; tests/fixtures/ holds real saved pages
 ```
