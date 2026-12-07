@@ -140,13 +140,41 @@ How far back the public preview goes (checked 2026-12-07): `suqalmushir` down to
 (2022-11-09); `lydollar` at least down to message 1214 (2022-05-22), and 2023-01-01 is near message 1,950
 (message 1980 is from 2023-01-12, message 1680 from 2022-11-02).
 
+## Manual labels
+
+40 posts are labeled by hand, so a later price extractor can be checked against them.
+
+```powershell
+# 1. already done once; makes labeling\labels.xlsx (refuses to overwrite it without --force)
+.\.venv\Scripts\python.exe src\sample_for_labeling.py
+# 2. after filling the yellow columns in Excel and saving
+.\.venv\Scripts\python.exe src\import_labels.py
+```
+
+- `sample_for_labeling.py` reads `data/raw` only. The pick is random with a fixed seed (`SEED`) over a
+  fixed snapshot of the archive (`SNAPSHOT_FETCHED_UNTIL`), so it always gives the same 40 posts:
+  5 per channel per year (2023–2026), at least one post for each hard case (a time in the text, a
+  colon or two dots in a price, Turkey cheque, a named bank's cheque, `فئة 50`, Benghazi, the central
+  bank rate, news with numbers, a post with no price, an empty sticker), shuffled, 30 `dev` / 10 `test`.
+- The file holds no price: the fill-in columns (`usd_cash`, `usd_cheque`, `kind`, `notes`) are empty
+  and the hard case behind each pick is not written in it. Sheet «التعليمات» explains the columns and
+  rules with 4 solved posts that are not among the 40.
+- `import_labels.py` checks every row (`kind` set and from the list; prices blank or a number from 1
+  to 50) and writes `tests/fixtures/labels.csv` (UTF-8). If any row is wrong it prints each row and
+  reason and writes nothing.
+- Keep `test` rows out of sight while building the extractor; use them once, at the end.
+
 ## Layout
 
 ```
-src/fetch.py        fetch newest page (+ catch-up) + parse + mask + append-only store
-src/backfill.py     walk back through older pages, same store
-src/stats.py        coverage per channel (read-only)
-config.yaml         channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages
-data/raw/           the archive (committed)
-tests/              offline pytest suite; tests/fixtures/ holds real saved pages
+src/fetch.py                fetch newest page (+ catch-up) + parse + mask + append-only store
+src/backfill.py             walk back through older pages, same store
+src/stats.py                coverage per channel (read-only)
+src/sample_for_labeling.py  pick 40 posts and write labeling/labels.xlsx (read-only on data/raw)
+src/import_labels.py        check the filled labels.xlsx and write tests/fixtures/labels.csv
+src/labeling.py             sheet names, columns and allowed values shared by the two above
+config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages
+data/raw/                   the archive (committed)
+labeling/labels.xlsx        the labeling workbook
+tests/                      offline pytest suite; tests/fixtures/ holds real saved pages
 ```
