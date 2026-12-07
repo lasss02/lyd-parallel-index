@@ -69,10 +69,19 @@ EXTRA_SAMPLES = [
 ]
 
 
+# A fixed list, not a glob: adding fixtures must not change the fingerprint.
+CORPUS_FIXTURES = [
+    "lydollar.html",
+    "lydollar_with_reply.html",
+    "suqalmushir.html",
+    "suqalmushir_with_photo.html",
+]
+
+
 def _mask_corpus() -> list[str]:
-    """Edge-case samples plus the unmasked text of every post in the real fixtures."""
+    """Edge-case samples plus the unmasked text of every post in four real fixture pages."""
     corpus = [f"للتواصل {p} شكرا" for p in LIBYAN_PHONES] + UNTOUCHED + EXTRA_SAMPLES
-    for path in sorted(FIXTURES.glob("*.html")):
+    for path in (FIXTURES / name for name in CORPUS_FIXTURES):
         soup = BeautifulSoup(path.read_text(encoding="utf-8"), "html.parser")
         corpus += [_extract_text(div) for div in soup.select("div.js-message_text")]
     return corpus
