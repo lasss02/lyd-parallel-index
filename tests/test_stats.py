@@ -2,6 +2,8 @@ import json
 from datetime import date
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from fetch import RawStore, parse_channel_page
 from stats import channel_stats, format_table, load_post_dates, main
 
@@ -61,6 +63,19 @@ def test_empty_channel_and_cli(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "| suqalmushir | 0 | - | - | 0 | 0 |" in out
     assert "| lydollar | 1 | 2026-01-01 | 2026-01-01 | 1 | 0 |" in out
+
+
+@pytest.mark.parametrize(
+    "config_body",
+    [
+        'channels: [lydollar]\nbase_urls: ["https://t.me/s/"]\ntimezone: Africa/Tripolii\n',  # bad timezone
+        "channels: [lydollar\n",  # broken YAML
+    ],
+)
+def test_bad_config_gives_a_clean_error_not_a_traceback(tmp_path, capsys, config_body):
+    (tmp_path / "c.yaml").write_text(config_body, encoding="utf-8")
+    assert main(["--config", str(tmp_path / "c.yaml"), "--raw-dir", str(tmp_path)]) == 2
+    assert capsys.readouterr().err.startswith("ERROR:")
 
 
 def test_stats_never_writes(tmp_path, load_fixture):

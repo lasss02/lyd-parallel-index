@@ -125,7 +125,8 @@ Output of `src/stats.py` on `data/raw` as of 2026-12-07, **before the backfill**
 | lydollar | 20 | 2026-12-05 | 2026-12-06 | 2 | 0 |
 
 How far back the public preview goes (checked 2026-12-07): `suqalmushir` down to message 1
-(2022-11-09); `lydollar` at least down to message 1214 (2022-12), and 2023-01-01 is near message 1,900.
+(2022-11-09); `lydollar` at least down to message 1214 (2022-05-22), and 2023-01-01 is near message 1,950
+(message 1980 is from 2023-01-12, message 1680 from 2022-11-02).
 
 ## Layout
 

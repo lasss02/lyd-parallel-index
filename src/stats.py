@@ -15,7 +15,9 @@ import sys
 from collections import defaultdict
 from datetime import date, datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import yaml
 
 from fetch import ROOT, load_config
 
@@ -79,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         cfg = load_config(args.config)
         posts = load_post_dates(args.raw_dir, ZoneInfo(cfg["timezone"]))
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, ZoneInfoNotFoundError, yaml.YAMLError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
     # Configured channels first (even if empty), then anything else found in the files.
