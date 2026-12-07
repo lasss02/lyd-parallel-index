@@ -14,11 +14,19 @@ def test_project_config_loads():
     assert cfg["timezone"] == "Africa/Tripoli"
     assert cfg["backfill_since"] == date(2023, 1, 1)
     assert cfg["max_pages"] == 2000
+    assert cfg["catchup_max_pages"] == 100
 
 
 @pytest.mark.parametrize(
     "extra",
-    ["backfill_since: 2023-13-40\n", "backfill_since: yesterday\n", "max_pages: 0\n", "max_pages: true\n"],
+    [
+        "backfill_since: 2023-13-40\n",
+        "backfill_since: yesterday\n",
+        "max_pages: 0\n",
+        "max_pages: true\n",
+        "catchup_max_pages: -1\n",
+        "catchup_max_pages: 10.5\n",
+    ],
 )
 def test_bad_backfill_settings_are_rejected(tmp_path, extra):
     p = tmp_path / "c.yaml"

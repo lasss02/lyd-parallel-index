@@ -28,30 +28,22 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Callable
-from urllib.parse import urlparse
 from zoneinfo import ZoneInfoNotFoundError
 
-import requests
 import yaml
 
-from fetch import (
+from fetch import (  # noqa: F401  (RETRY_WAITS / fetch_page re-exported for callers)
+    RETRY_WAITS,
     ROOT,
     CorruptRawFileError,
+    PageFetchError,
     PoliteFetcher,
     RawStore,
+    fetch_page,
     load_config,
-    parse_channel_page,
 )
 
-# Waits before the 1st and 2nd retry of a failed or empty page. Long on purpose: Telegram
-# answers fast clients with empty pages, and caches that empty answer for a few minutes.
-RETRY_WAITS = (30, 90)
-MAX_RETRY_AFTER = 600  # never honour a Retry-After longer than 10 minutes
 PROGRESS_EVERY = 25
-
-
-class PageFetchError(Exception):
-    """A page could not be fetched (after retries, or a non-retryable answer)."""
 
 
 @dataclass
@@ -66,58 +58,6 @@ class BackfillSummary:
     stop_reason: str = ""
     failed: bool = False
     files: set[str] = field(default_factory=set)
-
-
-def _retry_after_seconds(resp) -> float:
-    value = (getattr(resp, "headers", None) or {}).get("Retry-After", "")
-    return min(float(value), MAX_RETRY_AFTER) if value.isdigit() else 0.0
-
-
-def fetch_page(
-    fetcher: PoliteFetcher,
-    channel: str,
-    before: int | None,
-    base_urls: list[str],
-    sleep: Callable[[float], None] = time.sleep,
-    log: Callable[[str], None] = print,
-) -> list[dict]:
-    """Messages on the page of posts older than `before` (newest page if None).
-
-    Retries twice, with RETRY_WAITS, on network errors, HTTP 429/5xx and empty pages,
-    switching between the configured base URLs. Returns [] if the page is still empty
-    after the retries. Raises PageFetchError for anything else that does not recover.
-    """
-    query = "" if before is None else f"?before={before}"
-    last_problem = ""
-    retry_after = 0.0
-    for attempt in range(len(RETRY_WAITS) + 1):
-        if attempt:
-            wait = max(RETRY_WAITS[attempt - 1], retry_after)
-            log(f"  {channel}: {last_problem}; waiting {wait:.0f}s, retry {attempt}/{len(RETRY_WAITS)}")
-            sleep(wait)
-        base = base_urls[attempt % len(base_urls)]
-        url = f"{base}{channel}{query}"
-        retry_after = 0.0
-        try:
-            resp = fetcher.get(url)
-        except requests.RequestException as exc:
-            last_problem = f"{type(exc).__name__} on {url}"
-            continue
-        if resp.status_code == 429 or resp.status_code >= 500:
-            retry_after = _retry_after_seconds(resp)
-            last_problem = f"HTTP {resp.status_code} on {url}"
-            continue
-        if resp.status_code != 200:
-            raise PageFetchError(f"HTTP {resp.status_code} on {url}")
-        if urlparse(resp.url).path.rstrip("/").casefold() != f"/s/{channel}".casefold():
-            raise PageFetchError(f"{url} redirected to {resp.url} (channel missing or preview disabled)")
-        messages = parse_channel_page(resp.text, channel)
-        if messages:
-            return messages
-        last_problem = f"empty page on {url}"
-    if last_problem.startswith("empty page"):
-        return []
-    raise PageFetchError(f"{last_problem} (after {len(RETRY_WAITS)} retries)")
 
 
 def backfill_channel(

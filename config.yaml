@@ -5,6 +5,10 @@ base_urls: ["https://t.me/s/", "https://telegram.me/s/"]
 
 request_delay_seconds: 1.5
 
+# fetch.py catch-up: if the newest page does not reach the newest stored post, walk back
+# (?before=...) until it does, at most this many extra pages per channel.
+catchup_max_pages: 100
+
 # Used only to decide which daily file (data/raw/YYYY-MM-DD.jsonl) a message goes to.
 timezone: Africa/Tripoli
 

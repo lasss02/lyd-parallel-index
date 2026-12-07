@@ -20,7 +20,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -234,10 +234,18 @@ class RawStore:
     def file_for(self, message_date_utc: str) -> Path:
         return self.raw_dir / f"{self.local_date(message_date_utc).isoformat()}.jsonl"
 
+    def _ids(self, channel: str) -> list[int]:
+        return [message_id for (ch, message_id) in self._latest if ch == channel]
+
     def oldest_message_id(self, channel: str) -> int | None:
         """Smallest message_id stored for `channel` (where a backfill resumes), or None."""
-        ids = [message_id for (ch, message_id) in self._latest if ch == channel]
+        ids = self._ids(channel)
         return min(ids) if ids else None
+
+    def newest_message_id(self, channel: str) -> int | None:
+        """Largest message_id stored for `channel` (where a catch-up must reach), or None."""
+        ids = self._ids(channel)
+        return max(ids) if ids else None
 
     def classify(self, message: dict) -> str:
         """Compare a fetched post with the LATEST stored version of the same post.
@@ -308,6 +316,20 @@ class ChannelSummary:
     skipped: int = 0
     files: list[str] = field(default_factory=list)
     error: str | None = None
+    catchup_pages: int = 0
+    # True: the pages fetched reach the newest stored post; False: they do not (gap left);
+    # None: nothing was stored for the channel before this run, so there is no gap to close.
+    gap_closed: bool | None = None
+    gap_note: str = ""
+
+    def absorb(self, other: "ChannelSummary") -> None:
+        """Add the counts of another store.add() result (one more page) to this one."""
+        self.fetched += other.fetched
+        self.new += other.new
+        self.edited += other.edited
+        self.remasked += other.remasked
+        self.skipped += other.skipped
+        self.files = sorted(set(self.files) | set(other.files))
 
 
 # --------------------------------------------------------------------------- network
@@ -361,6 +383,69 @@ def fetch_channel(fetcher: PoliteFetcher, channel: str, base_urls: list[str]) ->
     return [], " | ".join(errors)
 
 
+# Waits before the 1st and 2nd retry of a failed or empty older page. Long on purpose:
+# Telegram answers fast clients with empty pages, and caches that answer for a few minutes.
+RETRY_WAITS = (30, 90)
+MAX_RETRY_AFTER = 600  # never honour a Retry-After longer than 10 minutes
+
+
+class PageFetchError(Exception):
+    """A page could not be fetched (after retries, or a non-retryable answer)."""
+
+
+def _retry_after_seconds(resp) -> float:
+    value = (getattr(resp, "headers", None) or {}).get("Retry-After", "")
+    return min(float(value), MAX_RETRY_AFTER) if value.isdigit() else 0.0
+
+
+def fetch_page(
+    fetcher: PoliteFetcher,
+    channel: str,
+    before: int | None,
+    base_urls: list[str],
+    sleep: Callable[[float], None] = time.sleep,
+    log: Callable[[str], None] = print,
+) -> list[dict]:
+    """Messages on the page of posts older than `before` (newest page if None).
+
+    Used by the catch-up in fetch.py and by backfill.py. Retries twice, with RETRY_WAITS,
+    on network errors, HTTP 429/5xx and empty pages, switching between the configured base
+    URLs. Returns [] if the page is still empty after the retries. Raises PageFetchError
+    for anything else that does not recover.
+    """
+    query = "" if before is None else f"?before={before}"
+    last_problem = ""
+    retry_after = 0.0
+    for attempt in range(len(RETRY_WAITS) + 1):
+        if attempt:
+            wait = max(RETRY_WAITS[attempt - 1], retry_after)
+            log(f"  {channel}: {last_problem}; waiting {wait:.0f}s, retry {attempt}/{len(RETRY_WAITS)}")
+            sleep(wait)
+        base = base_urls[attempt % len(base_urls)]
+        url = f"{base}{channel}{query}"
+        retry_after = 0.0
+        try:
+            resp = fetcher.get(url)
+        except requests.RequestException as exc:
+            last_problem = f"{type(exc).__name__} on {url}"
+            continue
+        if resp.status_code == 429 or resp.status_code >= 500:
+            retry_after = _retry_after_seconds(resp)
+            last_problem = f"HTTP {resp.status_code} on {url}"
+            continue
+        if resp.status_code != 200:
+            raise PageFetchError(f"HTTP {resp.status_code} on {url}")
+        if urlparse(resp.url).path.rstrip("/").casefold() != f"/s/{channel}".casefold():
+            raise PageFetchError(f"{url} redirected to {resp.url} (channel missing or preview disabled)")
+        messages = parse_channel_page(resp.text, channel)
+        if messages:
+            return messages
+        last_problem = f"empty page on {url}"
+    if last_problem.startswith("empty page"):
+        return []
+    raise PageFetchError(f"{last_problem} (after {len(RETRY_WAITS)} retries)")
+
+
 # --------------------------------------------------------------------------- CLI
 
 
@@ -396,6 +481,9 @@ def load_config(path: Path) -> dict:
     max_pages = cfg.get("max_pages", 2000)
     if type(max_pages) is not int or max_pages < 1:
         raise ValueError("config: 'max_pages' must be a positive integer")
+    catchup_max_pages = cfg.get("catchup_max_pages", 100)
+    if type(catchup_max_pages) is not int or catchup_max_pages < 1:
+        raise ValueError("config: 'catchup_max_pages' must be a positive integer")
 
     return {
         # Telegram usernames are case-insensitive; one spelling keeps dedup keys stable.
@@ -405,21 +493,91 @@ def load_config(path: Path) -> dict:
         "timezone": cfg.get("timezone", "Africa/Tripoli"),
         "backfill_since": since,  # datetime.date or None (no date limit)
         "max_pages": max_pages,
+        "catchup_max_pages": catchup_max_pages,
     }
 
 
-def run(cfg: dict, raw_dir: Path, fetcher: PoliteFetcher | None = None) -> dict[str, ChannelSummary]:
+def _now_utc() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def catch_up(
+    store: RawStore,
+    fetcher: PoliteFetcher,
+    channel: str,
+    base_urls: list[str],
+    first_page: list[dict],
+    newest_stored: int,
+    max_pages: int,
+    summary: ChannelSummary,
+    sleep: Callable[[float], None] = time.sleep,
+    log: Callable[[str], None] = print,
+) -> None:
+    """Walk back from the first page until it overlaps what was already stored.
+
+    Overlap = a page whose oldest id is <= the newest id stored before this run. "<=" and not
+    "==": ids have holes (deleted posts), so the exact stored id may never appear again.
+    Updates `summary` (counts, catchup_pages, gap_closed, gap_note) in place.
+    """
+    oldest = min(m["message_id"] for m in first_page)
+    while oldest > newest_stored:
+        if summary.catchup_pages >= max_pages:
+            summary.gap_closed = False
+            summary.gap_note = (
+                f"catchup_max_pages ({max_pages}) reached at message {oldest}; "
+                f"newest stored is {newest_stored}"
+            )
+            return
+        try:
+            messages = fetch_page(fetcher, channel, oldest, base_urls, sleep=sleep, log=log)
+        except PageFetchError as exc:
+            summary.gap_closed = False
+            summary.gap_note = f"error at before={oldest}: {exc}"
+            return
+        summary.catchup_pages += 1
+        if not messages:
+            summary.gap_closed = False
+            summary.gap_note = f"empty page at before={oldest} after {len(RETRY_WAITS)} retries"
+            return
+        summary.absorb(store.add(messages, _now_utc()))
+        page_oldest = min(m["message_id"] for m in messages)
+        log(f"  {channel}: catch-up page {summary.catchup_pages}, back to message {page_oldest}")
+        if page_oldest >= oldest:
+            summary.gap_closed = False
+            summary.gap_note = f"page before={oldest} did not go back (oldest id {page_oldest})"
+            return
+        oldest = page_oldest
+    summary.gap_closed = True
+
+
+def run(
+    cfg: dict,
+    raw_dir: Path,
+    fetcher: PoliteFetcher | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+    log: Callable[[str], None] = print,
+) -> dict[str, ChannelSummary]:
     store = RawStore(raw_dir, cfg["timezone"])
     fetcher = fetcher or PoliteFetcher(cfg["request_delay_seconds"])
     results: dict[str, ChannelSummary] = {}
     for channel in cfg["channels"]:
+        # Read before saving the first page: this is the post the catch-up must reach.
+        newest_stored = store.newest_message_id(channel)
         messages, error = fetch_channel(fetcher, channel, cfg["base_urls"])
-        fetched_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
         if error:
             warn(f"{channel}: NO MESSAGES RETURNED, nothing written. {error}")
             results[channel] = ChannelSummary(error=error)
             continue
-        results[channel] = store.add(messages, fetched_at)
+        summary = store.add(messages, _now_utc())
+        results[channel] = summary
+        if newest_stored is None:
+            continue  # first fetch for this channel: nothing to catch up with
+        catch_up(
+            store, fetcher, channel, cfg["base_urls"], messages, newest_stored,
+            cfg["catchup_max_pages"], summary, sleep=sleep, log=log,
+        )
+        if summary.gap_closed is False:
+            warn(f"{channel}: gap not closed: {summary.gap_note}. Pages fetched so far are saved.")
     return results
 
 
@@ -429,10 +587,12 @@ def print_summary(results: dict[str, ChannelSummary]) -> None:
         if s.error:
             print(f"{channel}: FAILED (no messages) -> see warning above")
             continue
+        gap = {True: "yes", False: "NO (gap not closed)", None: "n/a (nothing stored before)"}[s.gap_closed]
         print(
             f"{channel}: fetched: {s.fetched}, new: {s.new}, edited: {s.edited}, "
             f"remasked: {s.remasked}, skipped: {s.skipped}"
         )
+        print(f"  catch-up pages: {s.catchup_pages}, gap closed: {gap}")
         print(f"  files: {', '.join(s.files) if s.files else '(none written)'}")
 
 
@@ -452,7 +612,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
     print_summary(results)
-    return 1 if any(s.error for s in results.values()) else 0
+    failed = any(s.error or s.gap_closed is False for s in results.values())
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

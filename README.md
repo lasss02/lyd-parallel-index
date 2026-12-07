@@ -17,11 +17,23 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe src\fetch.py          # fetch and append to data\raw\
 ```
 
-Each run reads only the first page of `https://t.me/s/<channel>` (the ~20 latest posts),
+Each run reads the first page of `https://t.me/s/<channel>` (the ~20 latest posts),
 waits 1.5 s between requests, and falls back to `telegram.me/s/` once if `t.me` fails.
-At the end it prints, per channel: `fetched`, `new`, `edited`, `remasked`, `skipped`, and the files written.
 If a channel returns no posts (or Telegram redirects away from the preview page), it prints a
 `WARNING`, writes nothing for that channel, and exits with code 1.
+
+**Catch-up.** If the oldest post on that first page is still newer than the newest post already
+stored for the channel (more than ~20 posts since the last run), `fetch.py` keeps going back with
+`?before=<oldest id on the page>`, page by page, until a page reaches it: its oldest id is
+**less than or equal to** the newest stored id. It is `<=` and not `==` because Telegram ids have
+holes (deleted posts), so the stored id may never appear again. At most `catchup_max_pages`
+(config, 100) extra pages; if that is reached, a page stays empty after 2 retries, or a request keeps
+failing, it prints `gap not closed` and exits with code 1 (pages fetched so far are saved, and the
+next run tries again). Catch-up pages use the same retries as the backfill (below). A channel with
+nothing stored yet only reads the first page.
+
+At the end it prints, per channel: `fetched`, `new`, `edited`, `remasked`, `skipped`,
+`catch-up pages`, `gap closed` (`yes` / `NO` / `n/a` when nothing was stored before), and the files written.
 
 ### Backfill (older posts)
 
@@ -110,9 +122,6 @@ Nothing else is normalized: no trimming, no digit conversion, no emoji removal.
 - If a post is really edited in the same window in which the masking rules change, the new line is
   stored with `is_edited: false` (it looks like a re-mask). This does not affect prices, because later
   stages always use the latest version of each post.
-- Backfill only goes **backwards from the oldest stored post**. If `fetch.py` is not run for a while
-  and more than ~20 posts appear, the ones between the last run and the newest page are not picked up
-  by either script.
 
 ## Data coverage
 
@@ -131,10 +140,10 @@ How far back the public preview goes (checked 2026-12-07): `suqalmushir` down to
 ## Layout
 
 ```
-src/fetch.py        fetch newest page + parse + mask + append-only store
+src/fetch.py        fetch newest page (+ catch-up) + parse + mask + append-only store
 src/backfill.py     walk back through older pages, same store
 src/stats.py        coverage per channel (read-only)
-config.yaml         channels, URLs, delay, timezone, backfill_since, max_pages
+config.yaml         channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages
 data/raw/           the archive (committed)
 tests/              offline pytest suite; tests/fixtures/ holds real saved pages
 ```
