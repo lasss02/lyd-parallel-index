@@ -1,2 +1,4 @@
 # Keep LF everywhere so raw JSONL files and HTML fixtures are byte-identical on every OS.
 * text=auto eol=lf
+# Spreadsheets are zip files: never touch their line endings.
+*.xlsx binary
