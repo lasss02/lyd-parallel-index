@@ -22,6 +22,7 @@ from datetime import date, datetime, time
 from pathlib import Path
 
 from openpyxl import load_workbook
+from openpyxl.utils.exceptions import InvalidFileException
 
 from fetch import ROOT
 from labeling import (
@@ -78,7 +79,7 @@ def read_labels(xlsx: Path) -> tuple[list[dict], list[str]]:
     try:
         # data_only: a cell holding a formula gives its last computed value.
         wb = load_workbook(xlsx, data_only=True)
-    except (OSError, zipfile.BadZipFile, KeyError, ValueError) as exc:
+    except (OSError, zipfile.BadZipFile, InvalidFileException, KeyError, ValueError) as exc:
         raise LabelsFileError(f"cannot open {xlsx}: {exc}") from exc
     try:
         if SHEET_MESSAGES not in wb.sheetnames:

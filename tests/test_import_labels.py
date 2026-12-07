@@ -136,6 +136,10 @@ def test_missing_sheet_or_file_is_a_file_error(labels, tmp_path, capsys):
     wb.save(xlsx)
     assert _run(xlsx, tmp_path / "labels.csv") == 2
     assert _run(tmp_path / "missing.xlsx", tmp_path / "labels.csv") == 2
+    (tmp_path / "labels_export.csv").write_text("a,b\n", encoding="utf-8")
+    assert _run(tmp_path / "labels_export.csv", tmp_path / "labels.csv") == 2  # not an xlsx
+    (tmp_path / "broken.xlsx").write_text("not a zip", encoding="utf-8")
+    assert _run(tmp_path / "broken.xlsx", tmp_path / "labels.csv") == 2
     assert not (tmp_path / "labels.csv").exists()
 
 
