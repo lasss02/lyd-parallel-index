@@ -18,7 +18,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlparse
@@ -228,9 +228,16 @@ class RawStore:
                     # Latest = newest fetched_at; for equal fetched_at, the later line wins.
                     self._remember(key, fetched_at, content_hash, mask_version)
 
+    def local_date(self, message_date_utc: str) -> date:
+        return datetime.fromisoformat(message_date_utc).astimezone(self.tz).date()
+
     def file_for(self, message_date_utc: str) -> Path:
-        local_day = datetime.fromisoformat(message_date_utc).astimezone(self.tz).date()
-        return self.raw_dir / f"{local_day.isoformat()}.jsonl"
+        return self.raw_dir / f"{self.local_date(message_date_utc).isoformat()}.jsonl"
+
+    def oldest_message_id(self, channel: str) -> int | None:
+        """Smallest message_id stored for `channel` (where a backfill resumes), or None."""
+        ids = [message_id for (ch, message_id) in self._latest if ch == channel]
+        return min(ids) if ids else None
 
     def classify(self, message: dict) -> str:
         """Compare a fetched post with the LATEST stored version of the same post.
@@ -374,12 +381,30 @@ def load_config(path: Path) -> dict:
     if delay < 0:
         raise ValueError("config: 'request_delay_seconds' must be >= 0")
     ZoneInfo(cfg.get("timezone", "Africa/Tripoli"))  # fail early on a bad timezone
+
+    # Backfill settings (used by src/backfill.py only).
+    since = cfg.get("backfill_since")
+    if isinstance(since, datetime):
+        since = since.date()
+    elif isinstance(since, str):
+        try:
+            since = date.fromisoformat(since)
+        except ValueError:
+            raise ValueError("config: 'backfill_since' must be a date like 2023-01-01") from None
+    elif since is not None and not isinstance(since, date):
+        raise ValueError("config: 'backfill_since' must be a date like 2023-01-01")
+    max_pages = cfg.get("max_pages", 2000)
+    if type(max_pages) is not int or max_pages < 1:
+        raise ValueError("config: 'max_pages' must be a positive integer")
+
     return {
         # Telegram usernames are case-insensitive; one spelling keeps dedup keys stable.
         "channels": [c.lower() for c in channels],
         "base_urls": base_urls,
         "request_delay_seconds": delay,
         "timezone": cfg.get("timezone", "Africa/Tripoli"),
+        "backfill_since": since,  # datetime.date or None (no date limit)
+        "max_pages": max_pages,
     }
 
 

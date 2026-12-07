@@ -7,3 +7,9 @@ request_delay_seconds: 1.5
 
 # Used only to decide which daily file (data/raw/YYYY-MM-DD.jsonl) a message goes to.
 timezone: Africa/Tripoli
+
+# Backfill (python src/backfill.py): walk back from the oldest stored post.
+# Stops at posts older than this date (Tripoli time) ...
+backfill_since: 2023-01-01
+# ... or after this many pages per channel per run (one page = ~20 posts).
+max_pages: 2000
