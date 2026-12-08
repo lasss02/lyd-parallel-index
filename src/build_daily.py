@@ -11,7 +11,8 @@ Writes  data/ref/official_rates.csv      central bank rate per day: posted, carr
         data/logs/failure_log.csv        every rejected or flagged value: the check and why
 Every limit is in config.yaml under `daily:`. data/raw is only read.
 
-The checks, in order. 1-3 reject a value, 4-8 flag it (it still counts, the day is flagged):
+The checks, in order. 1-3 reject a value, 4-8 flag it and the day. A flagged value still counts,
+except one outside the band (6): it is left out of every number of the day and only logged.
   1 grounding    the value is not in the text where the parser says it is
   2 hard_range   outside daily.hard_range
   3 kind         the post is not a market price post (news, official rate)
@@ -337,12 +338,23 @@ class OfficialPost:
         return f"{self.channel}:{self.message_id}"
 
 
+@dataclass(frozen=True)
+class AcceptedPrice:
+    """A price the index uses: a cash quote kept in its day, or a cheque that passed checks 1-3."""
+    channel: str
+    message_id: int
+    time: datetime
+    instrument: str  # "cash" or "cheque"
+    value: float
+
+
 @dataclass
 class BuildResult:
     daily: list[dict]
     official: list[dict]
     failures: list[dict]
     official_posts: list[OfficialPost]
+    accepted: list[AcceptedPrice] = field(default_factory=list)
 
 
 def _fmt(x: float | None, places: int = 4) -> str:
@@ -436,6 +448,7 @@ def build(posts, settings: Settings, events: list[RegimeEvent]) -> BuildResult:
 
     quotes: list[Quote] = []
     cheques: list[tuple[date, str, float]] = []
+    accepted: list[AcceptedPrice] = []
     official_posts: list[OfficialPost] = []
     for p in posts:
         day = p.date_utc.astimezone(tz).date()
@@ -473,6 +486,7 @@ def build(posts, settings: Settings, events: list[RegimeEvent]) -> BuildResult:
             if (check_grounding(price.value, result.normalized, price.value_span) is None
                     and check_hard_range(price.value, settings) is None and result.kind == "price"):
                 cheques.append((day, source, price.value))
+                accepted.append(AcceptedPrice(p.channel, p.message_id, p.date_utc, "cheque", price.value))
 
     # The same value from another channel within copy_minutes is a copy: same source.
     window = timedelta(minutes=settings.copy_minutes)
@@ -506,13 +520,17 @@ def build(posts, settings: Settings, events: list[RegimeEvent]) -> BuildResult:
         day_quotes = quotes_by_day.get(d, [])
         previous = history[-1] if history else None
         recent = history[-settings.band_days:]
-        for q in day_quotes:
+        # A value outside the band is left out of every number of the day (it cannot confirm
+        # another value either). It stays in the failure log and still flags the day.
+        band_reasons = [check_band(q.value, recent, settings) for q in day_quotes]
+        kept = [q for q, band in zip(day_quotes, band_reasons) if band is None]
+        for q, band in zip(day_quotes, band_reasons):
             confirmed = any(o.source != q.source and _pct(o.value, q.value) <= settings.agree_pct
-                            for o in day_quotes)
+                            for o in kept)
             for check, reason in (
                 ("official_near", check_official_near(q.value, base, settings)),
                 ("stale_date", check_stale_date(q.text, d, settings)),
-                ("band", check_band(q.value, recent, settings)),
+                ("band", band),
                 ("big_move", check_big_move(q.value, previous, confirmed, settings)),
             ):
                 if reason:
@@ -528,33 +546,38 @@ def build(posts, settings: Settings, events: list[RegimeEvent]) -> BuildResult:
             "official_base": _fmt(base), "official_with_tax": _fmt(with_tax),
             "status": "no_data",
         })
-        if day_quotes:
-            closes: dict[str, Quote] = {}
-            for q in day_quotes:  # time order: the last quote of a source is its close
+        # Any flagged value flags the day, not only the closes; one left out of the day does too.
+        flags = {check for q in day_quotes for check, _ in q.flags}
+        accepted += [AcceptedPrice(q.channel, q.message_id, q.time, "cash", q.value) for q in kept]
+        closes: dict[str, Quote] = {}
+        if kept:
+            for q in kept:  # time order: the last quote of a source is its close
                 closes[q.source] = q
             rate = round(median([q.value for q in closes.values()]), 4)
-            # Any flagged value flags the day, not only the closes: rate_open/min/max use them all.
-            flags = {check for q in day_quotes for check, _ in q.flags}
             disagree = check_sources({s: q.value for s, q in closes.items()}, settings)
             if disagree:
                 flags.add("sources_disagree")
                 fail(d, None, "", "", rate, "sources_disagree", disagree)
-            values = [q.value for q in day_quotes]
+            values = [q.value for q in kept]
             row.update({
                 "rate": _fmt(rate), "rate_open": _fmt(values[0]),
                 "rate_min": _fmt(min(values)), "rate_max": _fmt(max(values)),
-                "sources_independent": str(len(closes)), "quotes_count": str(len(day_quotes)),
+                "sources_independent": str(len(closes)), "quotes_count": str(len(kept)),
                 "premium_pct": _fmt(premium(rate, base), 2) if base else "",
                 "premium_with_tax_pct": _fmt(premium(rate, with_tax), 2) if with_tax else "",
-                "status": "flagged" if flags else "confirmed" if len(closes) >= 2 else "ok",
-                "flags": ";".join(c for c in CHECKS if c in flags),
-                "raw_ids": ";".join(q.key for q in day_quotes),
+                "raw_ids": ";".join(q.key for q in kept),
             })
             history.append(rate)
+        if day_quotes:  # a day whose every value fell outside the band is flagged, with no number
+            row.update({
+                "status": "flagged" if flags else "confirmed" if len(closes) >= 2 else "ok",
+                "flags": ";".join(c for c in CHECKS if c in flags),
+            })
         daily.append(row)
 
     failures.sort(key=lambda item: item[0])
-    return BuildResult(daily, official_rows, [row for _, row in failures], official_posts)
+    accepted.sort(key=lambda a: (a.time, a.channel, a.message_id, a.instrument))
+    return BuildResult(daily, official_rows, [row for _, row in failures], official_posts, accepted)
 
 
 # --------------------------------------------------------------------------- #
@@ -635,7 +658,8 @@ def report(result: BuildResult, event_lines: list[str], published: list[tuple[da
     out += ["", "### Rejected and flagged values (data/logs/failure_log.csv)", "",
             "| check | effect | count |", "|---|---|---:|"]
     for check, n in sorted(checks.items(), key=lambda kv: (-kv[1], kv[0])):
-        effect = "rejected" if check in rejecting else "flags the day" if check == "sources_disagree" else "flagged"
+        effect = ("rejected" if check in rejecting else "flags the day" if check == "sources_disagree"
+                  else "flagged, left out of the day" if check == "band" else "flagged")
         out.append(f"| {check} | {effect} | {n} |")
 
     status = Counter(r["status"] for r in result.official)

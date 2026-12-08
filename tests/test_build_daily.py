@@ -212,14 +212,69 @@ def test_system_rolling_band_and_big_move():
     assert row["status"] == "flagged" and row["flags"] == "band;big_move"
 
 
-def test_a_flagged_value_that_is_not_the_close_still_flags_the_day():
-    # Real case (lydollar 17381): an exchange-company rate far below the market, then market prices.
+def test_a_big_move_that_is_not_the_close_still_counts_and_flags_the_day():
     posts = [post("lydollar", i, f"2026-02-{i:02d}", "10:00", "الدولار=9.40") for i in range(1, 8)]
-    posts += [post("lydollar", 8, "2026-02-08", "10:00", "الدولار=7.415"),
+    posts += [post("lydollar", 8, "2026-02-08", "10:00", "الدولار=8.80"),   # -6.4%: big move, in the band
               post("lydollar", 9, "2026-02-08", "12:00", "الدولار=9.45")]
     row = day_row(build(posts), "2026-02-08")
-    assert row["rate"] == "9.4500" and row["rate_min"] == "7.4150"
+    assert row["rate"] == "9.4500" and row["rate_open"] == "8.8000" and row["rate_min"] == "8.8000"
+    assert row["quotes_count"] == "2"
+    assert row["status"] == "flagged" and row["flags"] == "big_move"
+
+
+# The real 2026-02-11 (data/raw): 7 days before it, then the day's posts as they were.
+REAL_DAILY_RATES_2026_02 = {4: 9.14, 5: 9.11, 6: 9.11, 7: 9.115, 8: 9.115, 9: 9.24, 10: 9.385}
+EXCHANGE_COMPANY_17381 = ("🟢 اليوم الأربعاء 11 - 02 - 2026. \n\n💵 سعر الدولار في أغلب شركات الصرافة اليوم:\n"
+                          "7.415 دينار\n\n🏦 سعر الإيداع\n14,830 دينار\n\n"
+                          "🔸 ملاحظة: سعر الإيداع يختلف من شركة صرافة لأخرى.")
+SUQ_1342 = ("#سوق_المشير_للعملات_والذهب_طرابلس_ليبيا\n\n(اليوم الاربعاء)2026/2/11{اخر تحديث}الساعة6:15\n\n"
+            "دولار =9.70\n\n#دمتم_بخير_في_حفظ_الله_ورعايته")
+
+
+def real_2026_02_11():
+    posts = [post("lydollar", day, f"2026-02-{day:02d}", "12:00", f"الدولار={rate}")
+             for day, rate in REAL_DAILY_RATES_2026_02.items()]
+    posts.append(post("lydollar", 17381, "2026-02-11", "12:01", EXCHANGE_COMPANY_17381))
+    for mid, hhmm, value in ((17383, "12:43", "9.47"), (17385, "14:41", "9.58"), (17387, "15:06", "9.61"),
+                             (17390, "16:22", "9.58"), (17392, "17:29", "9.67")):
+        posts.append(post("lydollar", mid, "2026-02-11", hhmm, f"الدولار={value}"))
+    posts.append(post("suqalmushir", 1342, "2026-02-11", "18:17", SUQ_1342))
+    posts.append(post("lydollar", 17395, "2026-02-11", "18:47", "الدولار=9.66"))
+    return build(posts)
+
+
+def test_real_2026_02_11_value_outside_the_band_is_left_out_of_the_day():
+    result = real_2026_02_11()
+    row = day_row(result, "2026-02-11")
+    assert row["rate_open"] != "7.4150" and row["rate_min"] != "7.4150"
+    assert (row["rate"], row["rate_open"], row["rate_min"], row["rate_max"]) == ("9.6800", "9.4700", "9.4700", "9.7000")
+    assert row["quotes_count"] == "7" and row["sources_independent"] == "2"
+    assert "lydollar:17381" not in row["raw_ids"]
     assert row["status"] == "flagged" and row["flags"] == "band;big_move"
+    logged = {(f["message_id"], f["check"]) for f in result.failures if f["date"] == "2026-02-11"}
+    assert logged == {("17381", "band"), ("17381", "big_move")}
+
+
+def test_a_day_with_only_values_outside_the_band_is_flagged_with_no_number():
+    posts = [post("lydollar", i, f"2026-11-{i:02d}", "10:00", "الدولار=10.00") for i in range(1, 8)]
+    posts.append(post("lydollar", 8, "2026-11-08", "10:00", "الدولار=12.00"))
+    posts.append(post("lydollar", 9, "2026-11-09", "10:00", "الدولار=10.10"))
+    result = build(posts)
+    row = day_row(result, "2026-11-08")
+    assert row["status"] == "flagged" and row["flags"] == "band;big_move"
+    assert row["rate"] == row["rate_open"] == row["rate_min"] == row["raw_ids"] == ""
+    assert row["quotes_count"] == "0" and row["sources_independent"] == "0"
+    # the left-out value is not history either: the next day compares with 10.00, not 12.00
+    assert day_row(result, "2026-11-09")["status"] == "ok"
+
+
+def test_a_value_outside_the_band_cannot_confirm_a_big_move():
+    posts = [post("lydollar", i, f"2026-11-{i:02d}", "10:00", "الدولار=10.00") for i in range(1, 8)]
+    posts += [post("lydollar", 8, "2026-11-08", "10:00", "الدولار=11.40"),     # +14%: big move, in the band
+              post("suqalmushir", 9, "2026-11-08", "11:00", "الدولار=11.60")]  # +16%: outside the band
+    row = day_row(build(posts), "2026-11-08")
+    assert row["rate"] == "11.4000" and row["sources_independent"] == "1"
+    assert row["flags"] == "band;big_move"
 
 
 def test_big_move_confirmed_by_a_second_source_is_not_flagged():
