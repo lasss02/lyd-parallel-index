@@ -3,8 +3,8 @@
 An open daily record of the Libyan dinar's parallel-market (black-market) dollar rate,
 built from public Telegram channels that post prices.
 
-**Stage 1 (this code): collect and archive raw posts.** No prices are extracted yet.
-Price extraction, validation and the published daily index come in later stages.
+**Done so far:** collect and archive raw posts, extract prices with rules (no LLM), check them, and
+build one rate per day (`data/clean/daily.csv`). A public page and scheduled runs come later.
 
 Sources (see `config.yaml`): [`suqalmushir`](https://t.me/s/suqalmushir), [`lydollar`](https://t.me/s/lydollar).
 
@@ -196,6 +196,110 @@ How far back the public preview goes (checked 2026-12-07): `suqalmushir` down to
 - `src/check_archive.py` runs the parser on the whole archive: `usd_cash` per channel and year,
   values outside 3–30 dinars, and the most common dollar lines that no rule read or skipped.
 
+## Daily index
+
+```powershell
+.\.venv\Scripts\python.exe src\build_daily.py                  # rebuild the files below, print the report
+.\.venv\Scripts\python.exe src\build_daily.py --update-readme  # same, and refresh the report in this README
+```
+
+`build_daily.py` rebuilds everything from `data/raw` on every run (latest version of each post);
+the same archive always gives the same files. It only reads `data/raw`. Every limit is in
+`config.yaml` under `daily:`.
+
+| file | what |
+|---|---|
+| `data/ref/official_rates.csv` | central bank rate per day from the channels' official posts: buy, sell, base (sell, or the only number), the tax the post states, the rate with tax, the post it came from. A day with no post reuses the last rate for up to 3 work days (`carried`), then it is `stale` and not used. |
+| `data/ref/regime_events.csv` | exchange regime events, **kept by hand** from news reports. A dated event with a `tax_pct` sets the tax from that day on (2026-01-18: tax ended). |
+| `data/ref/published_rates.csv` | rates quoted in the news, only to compare against (kept by hand). |
+| `data/clean/daily.csv` | one row per day (see below). |
+| `data/logs/failure_log.csv` | every rejected or flagged value: date, channel, message_id, value, check, reason. |
+
+**Checks.** 1–3 reject a value; 4–8 flag it (it still counts, and the day is `flagged`).
+
+1. `grounding`: the number is not in the text where the parser says it is.
+2. `hard_range`: outside 3–30 dinars.
+3. `kind`: the post is news or the official rate, not a market price.
+4. `official_near`: within 2% of the same day's official rate.
+5. `stale_date`: the post carries a date more than 1 day away from its own date (broken dates such as
+   `25025/1/19` are ignored).
+6. `band`: more than ±15% from the median of the last 7 daily rates.
+7. `big_move`: more than 5% from the last daily rate, and no other independent source that day agrees
+   within 2%.
+8. `sources_disagree`: the closes of two independent sources differ by more than 2%.
+
+**Sources.** The source is the market, not the channel: a `lydollar` post marked `#سوق_المشير` is
+`suqalmushir`. The same value from the two channels within 30 minutes counts as one source.
+
+**A day.** Each source's close is its last accepted price of the day (Africa/Tripoli time);
+`rate` is the median of the closes. `rate_open` / `rate_min` / `rate_max` / `quotes_count` use every
+accepted price. `premium_pct` is how far `rate` is above the official rate (with and without tax).
+`status`: `confirmed` (two or more sources within 2%), `ok` (one source, nothing flagged), `flagged`
+(a check flagged a price, or the sources disagree), `no_data` (no price that day; no number is made up).
+Days with a `stale` official rate have no official rate and no premium.
+
+**Limits.** Public holidays are counted as work days for the official rate. A flagged price still
+counts in the rate (the flag says to look at it). The rolling band and the big-move check compare with
+the earlier daily rates, flagged days included, so the index follows a real jump instead of flagging
+every day after it.
+
+The report below is written by `build_daily.py --update-readme`:
+
+<!-- daily-report:start -->
+### Days by status
+
+| year | days | confirmed | ok | flagged | no_data |
+|---|---:|---:|---:|---:|---:|
+| 2023 | 365 | 110 | 213 | 2 | 40 |
+| 2024 | 366 | 39 | 321 | 3 | 3 |
+| 2025 | 365 | 130 | 228 | 0 | 7 |
+| 2026 | 341 | 151 | 179 | 6 | 5 |
+| all | 1437 | 430 | 941 | 11 | 55 |
+
+### Rejected and flagged values (data/logs/failure_log.csv)
+
+| check | effect | count |
+|---|---|---:|
+| big_move | flagged | 21 |
+| sources_disagree | flags the day | 2 |
+| band | flagged | 1 |
+| official | rejected | 1 |
+| stale_date | flagged | 1 |
+
+### Official rate days (data/ref/official_rates.csv)
+
+posted 912, carried 478, stale 39.
+
+### Compared with rates quoted in the news (external, may differ a little)
+
+| date | news | ours | difference | status | sources |
+|---|---:|---:|---:|---|---:|
+| 2026-01-19 | 9.08 | 9.0750 | -0.1% | confirmed | 2 |
+| 2026-04-16 | 7.9 | 7.8750 | -0.3% | confirmed | 2 |
+| 2026-10-15 | 10.3 | 10.1900 | -1.1% | ok | 1 |
+| 2026-12-03 | 11.32 | 11.3200 | +0.0% | ok | 1 |
+
+### Five flagged days
+
+| date | rate | flags | why |
+|---|---:|---|---|
+| 2023-11-06 | 6.0600 | big_move | big_move: 6.06 moved +5.0% from the last daily rate 5.77 (limit 5%), no other source confirms |
+| 2024-01-30 | 6.0200 | big_move | big_move: 6.03 moved -6.7% from the last daily rate 6.465 (limit 5%), no other source confirms; big_move: 5.97 moved -7.7% from the last daily rate 6.465 (limit 5%), no other source confirms; big_move: 6 moved -7.2% from |
+| 2026-02-11 | 9.6800 | band;big_move | band: 7.415 is -18.7% from the rolling median 9.115 of the last 7 days (limit ±15%); big_move: 7.415 moved -21.0% from the last daily rate 9.385 (limit 5%), no other source confirms |
+| 2026-03-29 | 9.4050 | sources_disagree | sources_disagree: sources disagree by 3.1% (limit 2%): lydollar 9.26, suqalmushir 9.55 |
+| 2026-08-10 | 9.1750 | big_move | big_move: 9.58 moved +7.9% from the last daily rate 8.875 (limit 5%), no other source confirms |
+
+### Regime events (data/ref/regime_events.csv) against the archive
+
+- 2024-03 ضريبة 27% على بيع النقد الأجنبي: first official post with 27% tax 2024-03-24 (lydollar:6024), last 2024-09-30 (lydollar:9123); first news post 2024-03-04 (lydollar:5558)
+- 2024-10 الضريبة 20%: first official post with 20% tax 2024-10-07 (lydollar:9272), last 2024-11-20 (lydollar:10089); first news post 2024-10-07 (lydollar:9268)
+- 2024-11 الضريبة 15%: first official post with 15% tax 2024-11-21 (lydollar:10110), last 2026-01-29 (lydollar:17157); first news post 2024-10-07 (lydollar:9268)
+- 2025-04-06 تخفيض الدينار 13.3%: official rate 4.8492 (2025-03-27) -> 5.5677 (2025-04-06): dinar -12.9% (list says 13.3%); first news post 2025-03-19 (lydollar:11955)
+- 2026-01-18 تخفيض 14.7% وإلغاء الضريبة: official posts still state a tax after it: until 2026-01-29 (15%, lydollar:17157), 9 posts; official rate 5.4473 (2026-01-15) -> 6.3896 (2026-01-19): dinar -14.7% (list says 14.7%); first news post 2026-01-18 (lydollar:16970)
+- 2026-04 ضخ ملياري دولار: first news post 2026-04-30 (lydollar:18716)
+- 2026-11-29 قرار تقليص الفجوة: first news post 2026-11-30 (lydollar:21746)
+<!-- daily-report:end -->
+
 ## Layout
 
 ```
@@ -209,8 +313,13 @@ src/normalize.py            number normalization (digits, 5.23.25, =10:13, comma
 src/parse.py                rule-based price extraction, vocabulary at the top
 src/evaluate.py             score parse.py against the hand labels (dev / test)
 src/check_archive.py        run parse.py over the whole archive (prints only)
-config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages
+src/build_daily.py          checks + official rate + daily index, rebuilt from data/raw every run
+config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages,
+                            and every limit of the daily index (daily:)
 data/raw/                   the archive (committed)
+data/ref/                   official_rates.csv (built), regime_events.csv and published_rates.csv (by hand)
+data/clean/daily.csv        the daily index (built)
+data/logs/failure_log.csv   every rejected or flagged value (built)
 labeling/labels.xlsx        the labeling workbook
 tests/                      offline pytest suite; tests/fixtures/ holds real saved pages
 ```
