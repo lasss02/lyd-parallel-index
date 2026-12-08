@@ -163,6 +163,38 @@ How far back the public preview goes (checked 2026-12-07): `suqalmushir` down to
   to 50) and writes `tests/fixtures/labels.csv` (UTF-8). If any row is wrong it prints each row and
   reason and writes nothing.
 - Keep `test` rows out of sight while building the extractor; use them once, at the end.
+- التصنيف الأولي بمساعدة AI، وراجعه المؤلف.
+
+## Price extraction (rules, no LLM)
+
+```powershell
+.\.venv\Scripts\python.exe src\evaluate.py               # dev rows: scores + every mistake
+.\.venv\Scripts\python.exe src\evaluate.py --split test  # test rows: scores only
+.\.venv\Scripts\python.exe src\check_archive.py          # whole archive, prints only
+```
+
+- `src/normalize.py` makes a normalized copy of the text (the raw text is never changed):
+  Arabic-Indic / Persian digits → 0-9 and `٫` → `.`; `5.23.25` → `5.2325`; `=10:13` → `=10.13`
+  (only right after `=`, so `الساعة1:55` stays); `3,174.8` → `3174.8` (thousands) but
+  `4,7741` → `4.7741` (decimal comma).
+- `src/parse.py` reads every price line into a `Price`: currency, instrument (cash / cheque /
+  transfer), bank, city, destination (Turkey, Dubai), denomination (`فئة 50`, `خمسينات`, `ابيض`),
+  value, and the exact normalized text it came from (`span`, `source`). A price whose number is not
+  at that place in the normalized text is dropped (grounding).
+  - `usd_cash`: first dollar cash price with no bank, no transfer destination, no banknote kind,
+    and no city other than Tripoli (`طرابلس & زليتن` counts as Tripoli).
+  - `usd_cheque`: first dollar cheque (`دولار بشيك`, `💳الصك`, `بالصكوك`) with no named bank and
+    not Turkey.
+  - `kind`: `price` if a price line was read, else `official` for the central bank rate, else
+    `price` for other `= number` lines (Tunisian dinar, gold), else `news` for a link, else `other`.
+  - A range `5.1525 ~ 5.1500` gives the first number. Card rates, percentages, tax lines, gold and
+    silver, other currencies' rates and amounts like `100 دولار =` are skipped on purpose.
+  - Every channel word is in the VOCABULARY block at the top of `parse.py`.
+- `src/evaluate.py` compares with `tests/fixtures/labels.csv`: precision / recall for `usd_cash` and
+  `usd_cheque`, accuracy for `kind`. Dev prints every mistake; test prints totals only.
+  The dev bar is `usd_cash` precision ≥ 98% and recall ≥ 90%.
+- `src/check_archive.py` runs the parser on the whole archive: `usd_cash` per channel and year,
+  values outside 3–30 dinars, and the most common dollar lines that no rule read or skipped.
 
 ## Layout
 
@@ -173,6 +205,10 @@ src/stats.py                coverage per channel (read-only)
 src/sample_for_labeling.py  pick 40 posts and write labeling/labels.xlsx (read-only on data/raw)
 src/import_labels.py        check the filled labels.xlsx and write tests/fixtures/labels.csv
 src/labeling.py             sheet names, columns and allowed values shared by the two above
+src/normalize.py            number normalization (digits, 5.23.25, =10:13, commas)
+src/parse.py                rule-based price extraction, vocabulary at the top
+src/evaluate.py             score parse.py against the hand labels (dev / test)
+src/check_archive.py        run parse.py over the whole archive (prints only)
 config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages
 data/raw/                   the archive (committed)
 labeling/labels.xlsx        the labeling workbook
