@@ -1,0 +1,27 @@
+date,channel,message_id,value,check,reason
+2023-03-15,lydollar,2309,48.184,official,official rate 48.184 outside 3-30
+2023-11-06,lydollar,3391,6.06,big_move,"6.06 moved +5.0% from the last daily rate 5.77 (limit 5%), no other source confirms"
+2023-11-08,lydollar,3416,5.66,big_move,"5.66 moved -6.2% from the last daily rate 6.035 (limit 5%), no other source confirms"
+2023-11-08,lydollar,3417,5.56,big_move,"5.56 moved -7.9% from the last daily rate 6.035 (limit 5%), no other source confirms"
+2023-11-08,lydollar,3419,5.6,big_move,"5.6 moved -7.2% from the last daily rate 6.035 (limit 5%), no other source confirms"
+2023-11-08,suqalmushir,552,5.62,big_move,"5.62 moved -6.9% from the last daily rate 6.035 (limit 5%), no other source confirms"
+2023-11-08,lydollar,3422,5.63,big_move,"5.63 moved -6.7% from the last daily rate 6.035 (limit 5%), no other source confirms"
+2024-01-30,lydollar,4789,6.03,big_move,"6.03 moved -6.7% from the last daily rate 6.465 (limit 5%), no other source confirms"
+2024-01-30,lydollar,4790,5.97,big_move,"5.97 moved -7.7% from the last daily rate 6.465 (limit 5%), no other source confirms"
+2024-01-30,lydollar,4791,6.0,big_move,"6 moved -7.2% from the last daily rate 6.465 (limit 5%), no other source confirms"
+2024-01-30,lydollar,4793,5.97,big_move,"5.97 moved -7.7% from the last daily rate 6.465 (limit 5%), no other source confirms"
+2024-01-30,suqalmushir,704,6.04,big_move,"6.04 moved -6.6% from the last daily rate 6.465 (limit 5%), no other source confirms"
+2024-01-30,lydollar,4795,6.02,big_move,"6.02 moved -6.9% from the last daily rate 6.465 (limit 5%), no other source confirms"
+2024-02-27,lydollar,5381,7.26,big_move,"7.26 moved -5.6% from the last daily rate 7.69 (limit 5%), no other source confirms"
+2024-02-27,lydollar,5384,7.3,big_move,"7.3 moved -5.1% from the last daily rate 7.69 (limit 5%), no other source confirms"
+2024-03-03,lydollar,5549,7.85,big_move,"7.85 moved +5.4% from the last daily rate 7.45 (limit 5%), no other source confirms"
+2024-03-03,lydollar,5551,7.86,big_move,"7.86 moved +5.5% from the last daily rate 7.45 (limit 5%), no other source confirms"
+2026-02-11,lydollar,17381,7.415,band,7.415 is -18.7% from the rolling median 9.115 of the last 7 days (limit ±15%)
+2026-02-11,lydollar,17381,7.415,big_move,"7.415 moved -21.0% from the last daily rate 9.385 (limit 5%), no other source confirms"
+2026-02-25,lydollar,17613,10.03,big_move,"10.03 moved -5.2% from the last daily rate 10.58 (limit 5%), no other source confirms"
+2026-03-29,,,9.405,sources_disagree,"sources disagree by 3.1% (limit 2%): lydollar 9.26, suqalmushir 9.55"
+2026-04-06,lydollar,18238,8.12,big_move,"8.12 moved -7.7% from the last daily rate 8.795 (limit 5%), no other source confirms"
+2026-04-06,lydollar,18243,8.16,big_move,"8.16 moved -7.2% from the last daily rate 8.795 (limit 5%), no other source confirms"
+2026-04-06,,,8.32,sources_disagree,"sources disagree by 3.9% (limit 2%): lydollar 8.16, suqalmushir 8.48"
+2026-06-05,suqalmushir,1441,8.46,stale_date,date in the text 2026-06-03 is -2 days from the post date
+2026-08-10,lydollar,20326,9.58,big_move,"9.58 moved +7.9% from the last daily rate 8.875 (limit 5%), no other source confirms"
