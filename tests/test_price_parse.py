@@ -161,6 +161,11 @@ def test_city_named_in_a_header_line_applies_to_the_post():  # suqalmushir 408
     assert usd(r)[0].city == "بنغازي" and usd(r)[0].value == 5.245
 
 
+def test_cities_separated_by_arabic_commas():  # lydollar 3375
+    r = parse_post("💵الدولار =5.77 ~ 5.78 🔺 دينار\n{طرابلس، زليتن، ~ بنغازي}\n1 دينــار = 8.35 جنــيه مصــري")
+    assert r.usd_cash == 5.77
+
+
 def test_channel_name_is_not_a_city_hint():
     r = parse_post(SUQ_HEADER + "دولار =7.05")
     assert r.usd_cash == 7.05 and r.prices[0].city is None

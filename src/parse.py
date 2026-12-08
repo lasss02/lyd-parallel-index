@@ -25,7 +25,9 @@ from normalize import normalize
 # =========================================================================== #
 # VOCABULARY. Every word list the rules use. Regex fragments, Arabic only.
 
-_AR = "؀-ۿ"  # Arabic letters block
+# Arabic letters only, for word edges. Not the whole Arabic block: that also holds
+# punctuation such as the Arabic comma "،", and "طرابلس،" must still end a word.
+_AR = "ء-يٮ-ۓ"
 
 CURRENCY_WORDS = {
     "USD": r"دولار",
