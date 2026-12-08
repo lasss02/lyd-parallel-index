@@ -1,0 +1,432 @@
+"""src/build_daily.py: checks, sources, official rate and the daily index (offline, synthetic posts)."""
+
+from __future__ import annotations
+
+import csv
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+
+import build_daily as bd
+from parse import dates_in_text, parse_official
+from sample_for_labeling import Post
+
+UTC = timezone.utc
+TRIPOLI_OFFSET = timedelta(hours=2)  # Africa/Tripoli has no DST
+SETTINGS = bd.Settings()
+OFFICIAL_TEXT = "سعر الدولار بمصرف ليبيا المركزي لهذا اليوم {} دينار."
+
+
+def post(channel: str, mid: int, day: str, hhmm: str, text: str) -> Post:
+    local = datetime.fromisoformat(f"{day}T{hhmm}")
+    return Post(channel, mid, (local - TRIPOLI_OFFSET).replace(tzinfo=UTC), text, False)
+
+
+def build(posts, events=()):
+    return bd.build(posts, SETTINGS, list(events))
+
+
+def day_row(result, day: str) -> dict:
+    return next(r for r in result.daily if r["date"] == day)
+
+
+def failures(result, check: str) -> list[dict]:
+    return [f for f in result.failures if f["check"] == check]
+
+
+# --------------------------------------------------------------------------- #
+# Small pieces
+
+
+def test_median_of_three_takes_the_middle():
+    assert bd.median([11.30, 11.32, 113.0]) == 11.32
+    assert bd.median([11.30, 11.32]) == pytest.approx(11.31)
+
+
+def test_premium_over_the_official_rate():
+    assert bd.premium(11.32, 6.4985) == 74.19
+
+
+def test_a_lydollar_post_marked_suq_almushir_comes_from_suqalmushir():
+    text = "#سوق_المشير_للعملات_والذهب_طرابلس_ليبيا\nالدولار=7.10"
+    assert bd.source_of("lydollar", text, SETTINGS.source_markers) == "suqalmushir"
+    assert bd.source_of("lydollar", "الدولار=7.10", SETTINGS.source_markers) == "lydollar"
+
+
+def test_settings_come_from_config_and_are_checked(tmp_path):
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text("daily:\n  hard_range: [3, 30]\n  band_pct: 15\n", encoding="utf-8")
+    assert bd.load_settings(cfg).band_pct == 15
+    cfg.write_text("daily:\n  hard_range: [30, 3]\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="hard_range"):
+        bd.load_settings(cfg)
+    cfg.write_text("daily:\n  band_pct: -1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="band_pct"):
+        bd.load_settings(cfg)
+
+
+def test_the_project_config_matches_the_defaults():
+    assert bd.load_settings(bd.ROOT / "config.yaml") == bd.Settings()
+
+
+# --------------------------------------------------------------------------- #
+# The eight checks, one by one
+
+
+def test_check_1_grounding_rejects_a_value_not_in_the_text():
+    assert bd.check_grounding(7.10, "الدولار=7.10", (8, 12)) is None
+    assert "not in the text" in bd.check_grounding(7.15, "الدولار=7.10", (8, 12))
+    assert bd.check_grounding(7.10, "الدولار=7.10", (0, 4)) is not None
+
+
+def test_check_2_hard_range_rejects():
+    assert bd.check_hard_range(7.1, SETTINGS) is None
+    assert "outside 3-30" in bd.check_hard_range(113.0, SETTINGS)
+    assert bd.check_hard_range(2.5, SETTINGS) is not None
+
+
+def test_check_3_only_price_posts():
+    assert bd.check_kind("price") is None
+    assert "news" in bd.check_kind("news")
+    assert "official" in bd.check_kind("official")
+
+
+def test_check_4_close_to_the_official_rate_is_flagged():
+    assert "official" in bd.check_official_near(6.55, 6.4985, SETTINGS)
+    assert bd.check_official_near(11.32, 6.4985, SETTINGS) is None
+    assert bd.check_official_near(6.55, None, SETTINGS) is None
+
+
+def test_check_5_old_date_in_the_text_is_flagged_and_broken_dates_are_ignored():
+    day = date(2026, 11, 25)
+    assert "2026-11-21" in bd.check_stale_date("#اليوم 2026/11/21{اخر تحديث}\nالدولار=11.3", day, SETTINGS)
+    assert bd.check_stale_date("#اليوم 2026/11/24\nالدولار=11.3", day, SETTINGS) is None   # one day: fine
+    assert bd.check_stale_date("#اليوم 25025/11/21\nالدولار=11.3", day, SETTINGS) is None  # broken date
+    assert bd.check_stale_date("اليوم 21 - 11 - 2026\nالدولار=11.3", day, SETTINGS) is not None
+    assert bd.check_stale_date("الدولار=11.3", day, SETTINGS) is None
+
+
+def test_check_6_outside_the_rolling_band_is_flagged():
+    history = [7.0, 7.1, 7.0, 6.9, 7.0, 7.2, 7.0]
+    assert "rolling" in bd.check_band(8.2, history, SETTINGS)
+    assert bd.check_band(7.9, history, SETTINGS) is None
+    assert bd.check_band(8.2, [], SETTINGS) is None
+
+
+def test_check_7_big_move_is_flagged_unless_another_source_confirms():
+    assert "5%" in bd.check_big_move(7.5, 7.0, confirmed=False, settings=SETTINGS)
+    assert bd.check_big_move(7.5, 7.0, confirmed=True, settings=SETTINGS) is None
+    assert bd.check_big_move(7.2, 7.0, confirmed=False, settings=SETTINGS) is None
+    assert bd.check_big_move(7.5, None, confirmed=False, settings=SETTINGS) is None
+
+
+def test_check_8_sources_that_disagree_flag_the_day():
+    assert "lydollar" in bd.check_sources({"lydollar": 7.0, "suqalmushir": 7.2}, SETTINGS)
+    assert bd.check_sources({"lydollar": 7.0, "suqalmushir": 7.1}, SETTINGS) is None
+    assert bd.check_sources({"lydollar": 7.0}, SETTINGS) is None
+
+
+# --------------------------------------------------------------------------- #
+# The whole build
+
+
+def test_system_rejects_113_and_takes_the_median_of_the_closes():
+    result = build([
+        post("suqalmushir", 1, "2026-12-03", "10:00", "الدولار=11.30"),
+        post("lydollar", 2, "2026-12-03", "10:05", "الدولار=11.32"),
+        post("lydollar", 3, "2026-12-03", "11:00", "الدولار=113.0"),
+    ])
+    row = day_row(result, "2026-12-03")
+    assert row["rate"] == "11.3100"
+    assert row["status"] == "confirmed"
+    assert row["sources_independent"] == "2" and row["quotes_count"] == "2"
+    assert row["raw_ids"] == "suqalmushir:1;lydollar:2"
+    [rejected] = failures(result, "hard_range")
+    assert (rejected["channel"], rejected["message_id"], rejected["value"]) == ("lydollar", "3", "113.0")
+
+
+def test_a_day_without_posts_is_no_data_with_no_number():
+    result = build([
+        post("lydollar", 1, "2026-12-01", "10:00", "الدولار=11.30"),
+        post("lydollar", 2, "2026-12-03", "10:00", "الدولار=11.32"),
+    ])
+    row = day_row(result, "2026-12-02")
+    assert row["status"] == "no_data"
+    assert row["rate"] == "" and row["rate_min"] == "" and row["premium_pct"] == ""
+    assert [r["date"] for r in result.daily] == ["2026-12-01", "2026-12-02", "2026-12-03"]
+
+
+def test_one_source_with_clean_checks_is_ok_and_the_close_is_the_last_quote():
+    result = build([
+        post("lydollar", 1, "2026-12-01", "10:00", "الدولار=11.20"),
+        post("lydollar", 2, "2026-12-01", "18:00", "الدولار=11.30"),
+    ])
+    row = day_row(result, "2026-12-01")
+    assert (row["rate"], row["rate_open"], row["rate_min"], row["rate_max"]) == ("11.3000", "11.2000", "11.2000", "11.3000")
+    assert row["status"] == "ok" and row["flags"] == ""
+
+
+def test_lydollar_repost_of_suq_almushir_is_not_a_second_source():
+    result = build([
+        post("suqalmushir", 1, "2026-12-01", "10:00", "الدولار=11.30"),
+        post("lydollar", 2, "2026-12-01", "12:00", "#سوق_المشير_للعملات\nالدولار=11.30"),
+    ])
+    row = day_row(result, "2026-12-01")
+    assert row["sources_independent"] == "1" and row["status"] == "ok"
+
+
+def test_same_value_from_two_channels_within_30_minutes_is_one_source():
+    close = build([
+        post("suqalmushir", 1, "2026-12-01", "10:00", "الدولار=11.30"),
+        post("lydollar", 2, "2026-12-01", "10:20", "الدولار=11.30"),
+    ])
+    assert day_row(close, "2026-12-01")["sources_independent"] == "1"
+    apart = build([
+        post("suqalmushir", 1, "2026-12-01", "10:00", "الدولار=11.30"),
+        post("lydollar", 2, "2026-12-01", "10:45", "الدولار=11.30"),
+    ])
+    assert day_row(apart, "2026-12-01")["sources_independent"] == "2"
+    assert day_row(apart, "2026-12-01")["status"] == "confirmed"
+
+
+def test_system_flags_a_price_next_to_the_official_rate():
+    result = build([
+        post("lydollar", 1, "2026-12-01", "09:00", OFFICIAL_TEXT.format("6.4985")),
+        post("lydollar", 2, "2026-12-01", "10:00", "الدولار=6.55"),
+    ])
+    row = day_row(result, "2026-12-01")
+    assert row["status"] == "flagged" and row["flags"] == "official_near"
+    assert row["official_base"] == "6.4985"
+    assert failures(result, "official_near")[0]["message_id"] == "2"
+
+
+def test_system_flags_an_old_date_in_the_post():
+    result = build([post("suqalmushir", 1, "2026-06-05", "10:00", "#اليوم 2026/6/3{اخر تحديث}\nالدولار=9.30")])
+    assert day_row(result, "2026-06-05")["flags"] == "stale_date"
+
+
+def test_system_rolling_band_and_big_move():
+    posts = [post("lydollar", i, f"2026-11-{i:02d}", "10:00", "الدولار=10.00") for i in range(1, 8)]
+    posts.append(post("lydollar", 8, "2026-11-08", "10:00", "الدولار=12.00"))
+    row = day_row(build(posts), "2026-11-08")
+    assert row["status"] == "flagged" and row["flags"] == "band;big_move"
+
+
+def test_a_flagged_value_that_is_not_the_close_still_flags_the_day():
+    # Real case (lydollar 17381): an exchange-company rate far below the market, then market prices.
+    posts = [post("lydollar", i, f"2026-02-{i:02d}", "10:00", "الدولار=9.40") for i in range(1, 8)]
+    posts += [post("lydollar", 8, "2026-02-08", "10:00", "الدولار=7.415"),
+              post("lydollar", 9, "2026-02-08", "12:00", "الدولار=9.45")]
+    row = day_row(build(posts), "2026-02-08")
+    assert row["rate"] == "9.4500" and row["rate_min"] == "7.4150"
+    assert row["status"] == "flagged" and row["flags"] == "band;big_move"
+
+
+def test_big_move_confirmed_by_a_second_source_is_not_flagged():
+    posts = [post("lydollar", i, f"2026-11-{i:02d}", "10:00", "الدولار=10.00") for i in range(1, 8)]
+    posts += [post("lydollar", 8, "2026-11-08", "10:00", "الدولار=10.60"),
+              post("suqalmushir", 9, "2026-11-08", "11:00", "الدولار=10.62")]
+    row = day_row(build(posts), "2026-11-08")
+    assert row["status"] == "confirmed" and row["flags"] == ""
+
+
+def test_two_sources_that_disagree_flag_the_day():
+    result = build([
+        post("suqalmushir", 1, "2026-12-01", "10:00", "الدولار=11.00"),
+        post("lydollar", 2, "2026-12-01", "10:05", "الدولار=11.40"),
+    ])
+    row = day_row(result, "2026-12-01")
+    assert row["status"] == "flagged" and row["flags"] == "sources_disagree"
+    [f] = failures(result, "sources_disagree")
+    assert f["date"] == "2026-12-01" and "3.6%" in f["reason"]
+
+
+def test_news_and_official_posts_never_become_a_market_rate():
+    result = build([
+        post("lydollar", 1, "2026-12-01", "09:00", OFFICIAL_TEXT.format("6.4985")),
+        post("lydollar", 2, "2026-12-01", "10:00", "الدولار يرتفع\nhttps://example.com/x"),
+    ])
+    assert day_row(result, "2026-12-01")["status"] == "no_data"
+
+
+def test_cheque_rate_and_premiums():
+    result = build([
+        post("lydollar", 1, "2026-12-03", "09:00", OFFICIAL_TEXT.format("6.4985")),
+        post("lydollar", 2, "2026-12-03", "10:00", "الدولار=11.32\nدولار بشيك=12.10"),
+    ])
+    row = day_row(result, "2026-12-03")
+    assert row["cheque_rate"] == "12.1000"
+    assert row["premium_pct"] == "74.19" and row["premium_with_tax_pct"] == "74.19"
+
+
+def test_the_build_is_the_same_every_time():
+    posts = [
+        post("lydollar", 2, "2026-12-01", "10:05", "الدولار=11.32"),
+        post("suqalmushir", 1, "2026-12-01", "10:00", "الدولار=11.30"),
+        post("lydollar", 3, "2026-12-02", "10:00", "الدولار=113.0"),
+    ]
+    assert build(posts) == build(list(reversed(posts)))
+
+
+# --------------------------------------------------------------------------- #
+# Official rate
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("سعر الدولار من مصرف ليبيا المركزي - اليوم الاربعاء\n\n4.7741 د . ل للبيع - 4.7503 د . ل للشراء",
+     (4.7503, 4.7741, 4.7741, None)),
+    ("💵 سعر الدولار من مصرف ليبيا المركزي - اليوم الخميس\n\nبيع: 4.9134 د.ل\nشراء: 4.8889 د.ل",
+     (4.8889, 4.9134, 4.9134, None)),
+    ("💸 سعر الدولار في مصرف ليبيا المركزي - اليوم الاحد\n\n4.8157 د . ل للبيع \n\n4.7917 د . ل للشراء",
+     (4.7917, 4.8157, 4.8157, None)),
+    ("💲سعر الدولار بمصرف ليبيا المركزي لهذا اليوم:\n\nسعر البيع: 6.3786 دينار.\nسعر الشراء: 6.3467 دينار.",
+     (6.3467, 6.3786, 6.3786, None)),
+    ("💵 سعر الدولار من مصرف ليبيا المركزي - اليوم الاثنين \n\n4.8621 د . ل4.8378 د . ل",
+     (4.8378, 4.8621, 4.8621, None)),
+    ("💲سعر الدولار بمصرف ليبيا المركزي لهذا اليوم \n6.3334 دينار.", (None, None, 6.3334, None)),
+    ("💲سعر الدولار بمصرف ليبيا المركزي لهذا اليوم 4.8288 دينار.\n\n🟢  يضاف إلى هذا السعر ضريبة 15%.\n\n"
+     "أي أنه يساوي 5.55312 بعد إضافة الضريبة.", (None, None, 4.8288, 15.0)),
+    ("💲سعر الدولار بمصرف ليبيا المركزي لهذا اليوم 4.8735 دينار🔺\n\n📣(تنويه: يضاف إلى هذا السعر ضريبة 27%)",
+     (None, None, 4.8735, 27.0)),
+    ("سعر الدولار بمصرف #ليبيا_المركزي لهذا اليوم 4.8240\nيعني تودع في بطاقة 10 دولار = 48.240 دينار\n"
+     "إيداع البطاقات مصرف #الامان =48.290 دينار", (None, None, 4.824, None)),
+])
+def test_official_rate_from_real_post_layouts(text, expected):
+    rate = parse_official(text)
+    assert (rate.buy, rate.sell, rate.base, rate.tax_pct) == expected
+
+
+def test_a_conditional_tax_line_is_not_a_stated_tax():
+    text = ("💲سعر الدولار بمصرف ليبيا المركزي لهذا اليوم 6.3311 دينار.\n\n🟢  في حال اضيف ضريبة 15% "
+            "(للأغراض الشخصية).\n\nفإنه يساوي 7,280765 دينار بعد إضافة الضريبة.")
+    assert parse_official(text).tax_pct is None
+
+
+def test_an_unreadable_official_post_gives_nothing():
+    assert parse_official("سعر الدولار من مصرف ليبيا المركزي اليوم") is None
+
+
+def test_official_outside_the_hard_range_is_rejected_and_logged():
+    text = "سعر الدولار من مصرف ليبيا المركزي بدون عمولة المصارف\n\n48,184د.ل🏛 للبيع. 4.7944 د. ل للشراء"
+    result = build([post("lydollar", 1, "2023-03-15", "10:00", text)])
+    assert result.official == []
+    [f] = failures(result, "official")
+    assert f["value"] == "48.184" and "outside" in f["reason"]
+
+
+def test_official_is_carried_three_work_days_then_marked_stale():
+    # 2026-12-03 is a Thursday; Friday and Saturday are not work days.
+    result = build([
+        post("lydollar", 1, "2026-12-03", "09:00", OFFICIAL_TEXT.format("6.5253")),
+        post("lydollar", 2, "2026-12-10", "10:00", "الدولار=11.30"),
+    ])
+    status = {r["date"]: r["status"] for r in result.official}
+    assert status == {"2026-12-03": "posted", "2026-12-04": "carried", "2026-12-05": "carried",
+                      "2026-12-06": "carried", "2026-12-07": "carried", "2026-12-08": "carried",
+                      "2026-12-09": "stale", "2026-12-10": "stale"}
+    stale = next(r for r in result.official if r["date"] == "2026-12-09")
+    assert stale["official_base"] == "6.5253" and stale["source"] == "lydollar:1"
+    assert day_row(result, "2026-12-10")["official_base"] == ""  # a stale official rate is not used
+
+
+def test_tax_from_the_post_then_carried_then_ended_by_a_regime_event():
+    events = [bd.RegimeEvent("2026-01-18", "end of tax", 0.0, None, "", "news")]
+    result = build([
+        post("lydollar", 1, "2026-01-13", "09:00", OFFICIAL_TEXT.format("5.4447") + "\nيضاف إلى هذا السعر ضريبة 15%."),
+        post("lydollar", 2, "2026-01-14", "09:00", OFFICIAL_TEXT.format("5.4478")),
+        post("lydollar", 3, "2026-01-19", "09:00", OFFICIAL_TEXT.format("6.3896") + "\nيضاف إلى هذا السعر ضريبة 15%."),
+    ], events)
+    rows = {r["date"]: r for r in result.official}
+    assert (rows["2026-01-13"]["tax_pct"], rows["2026-01-13"]["tax_from"]) == ("15", "post")
+    assert rows["2026-01-13"]["official_with_tax"] == "6.2614"
+    assert (rows["2026-01-14"]["tax_pct"], rows["2026-01-14"]["tax_from"]) == ("", "carried")
+    assert rows["2026-01-14"]["official_with_tax"] == "6.2650"
+    # The post still says 15%, the regime event says the tax ended on 2026-01-18.
+    assert rows["2026-01-19"]["tax_pct"] == "15" and rows["2026-01-19"]["tax_from"] == "regime_events"
+    assert rows["2026-01-19"]["tax_used_pct"] == "0" and rows["2026-01-19"]["official_with_tax"] == "6.3896"
+
+
+def test_dates_in_text():
+    assert dates_in_text("اليوم 2026/11/21{اخر تحديث}") == [date(2026, 11, 21)]
+    assert dates_in_text("اليوم الأحد 16 - 03 - 2025.") == [date(2025, 3, 16)]
+    assert dates_in_text("2026/13/40 و 25025/1/19 و 5.2325") == []
+
+
+# --------------------------------------------------------------------------- #
+# Regime events and files
+
+
+def test_regime_events_are_checked_against_official_posts():
+    events = [bd.RegimeEvent("2024-03", "tax 27%", 27.0, None, "", "news"),
+              bd.RegimeEvent("2025-04-06", "devaluation", None, 13.3, "", "news")]
+    posts = [
+        post("lydollar", 1, "2024-03-21", "09:00", OFFICIAL_TEXT.format("4.8271")),
+        post("lydollar", 2, "2024-03-24", "09:00", OFFICIAL_TEXT.format("4.8542") + "\nيضاف إلى هذا السعر ضريبة 27%"),
+        post("lydollar", 3, "2025-03-27", "09:00", OFFICIAL_TEXT.format("4.8492")),
+        post("lydollar", 4, "2025-04-06", "09:00", OFFICIAL_TEXT.format("5.5677")),
+    ]
+    lines = bd.verify_events(events, build(posts).official_posts, posts, SETTINGS)
+    assert "2024-03-24" in lines[0] and "lydollar:2" in lines[0]
+    assert "12.9%" in lines[1] and "13.3%" in lines[1]
+
+
+def test_main_writes_the_three_files_and_reads_events(tmp_path, capsys):
+    import json
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    recs = [
+        {"channel": "lydollar", "message_id": 1, "message_date_utc": "2026-12-03T07:00:00+00:00",
+         "text_raw": OFFICIAL_TEXT.format("6.4985"), "has_photo": False, "forwarded_from": None,
+         "content_hash": "0" * 64, "mask_version": 1, "is_edited": False, "tg_edited": False,
+         "fetched_at": "2026-12-03T08:00:00+00:00"},
+        {"channel": "lydollar", "message_id": 2, "message_date_utc": "2026-12-03T08:00:00+00:00",
+         "text_raw": "الدولار=11.32", "has_photo": False, "forwarded_from": None,
+         "content_hash": "0" * 64, "mask_version": 1, "is_edited": False, "tg_edited": False,
+         "fetched_at": "2026-12-03T08:00:00+00:00"},
+    ]
+    (raw / "2026-12-03.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs),
+                                          encoding="utf-8")
+    out = tmp_path / "data"
+    (out / "ref").mkdir(parents=True)
+    (out / "ref" / "regime_events.csv").write_text(
+        "date,event,tax_pct,devaluation_pct,keyword,source\n2026-11-29,gap,,,تقليص,news\n", encoding="utf-8")
+    before = (raw / "2026-12-03.jsonl").read_bytes()
+
+    assert bd.main(["--raw-dir", str(raw), "--data-dir", str(out)]) == 0
+    assert (raw / "2026-12-03.jsonl").read_bytes() == before
+    with (out / "clean" / "daily.csv").open(encoding="utf-8", newline="") as fh:
+        [row] = list(csv.DictReader(fh))
+    assert list(row) == bd.DAILY_COLUMNS
+    assert row["rate"] == "11.3200" and row["premium_pct"] == "74.19"
+    with (out / "ref" / "official_rates.csv").open(encoding="utf-8", newline="") as fh:
+        assert next(csv.reader(fh)) == bd.OFFICIAL_COLUMNS
+    with (out / "logs" / "failure_log.csv").open(encoding="utf-8", newline="") as fh:
+        assert next(csv.reader(fh)) == ["date", "channel", "message_id", "value", "check", "reason"]
+    first = (out / "clean" / "daily.csv").read_bytes()
+    assert bd.main(["--raw-dir", str(raw), "--data-dir", str(out)]) == 0
+    assert (out / "clean" / "daily.csv").read_bytes() == first
+    report = capsys.readouterr().out
+    assert "Days by status" in report and "Regime events" in report
+
+
+def test_main_refuses_a_broken_events_file(tmp_path, capsys):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    out = tmp_path / "data"
+    (out / "ref").mkdir(parents=True)
+    (out / "ref" / "regime_events.csv").write_text("date,event\nnot-a-date,x\n", encoding="utf-8")
+    assert bd.main(["--raw-dir", str(raw), "--data-dir", str(out)]) == 2
+    assert "regime_events" in capsys.readouterr().err
+    assert not (out / "clean").exists()
+
+
+def test_update_readme_replaces_only_the_marked_section(tmp_path):
+    readme = tmp_path / "README.md"
+    readme.write_text("top\n<!-- daily-report:start -->\nold\n<!-- daily-report:end -->\nbottom\n",
+                      encoding="utf-8")
+    bd.update_readme(readme, "new report")
+    assert readme.read_text(encoding="utf-8") == (
+        "top\n<!-- daily-report:start -->\nnew report\n<!-- daily-report:end -->\nbottom\n")
+    readme.write_text("no markers\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="markers"):
+        bd.update_readme(readme, "x")

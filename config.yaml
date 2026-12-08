@@ -17,3 +17,18 @@ timezone: Africa/Tripoli
 backfill_since: 2023-01-01
 # ... or after this many pages per channel per run (one page = ~20 posts).
 max_pages: 2000
+
+# Daily index (python src/build_daily.py). Every limit the checks use.
+daily:
+  hard_range: [3, 30]          # dinars per dollar; a usd_cash value outside is rejected
+  official_carry_workdays: 3   # a day with no official post reuses the last rate this many work days
+  weekend: [Friday, Saturday]  # not work days in Libya (public holidays are not modelled)
+  official_near_pct: 2         # usd_cash closer than this to the same day's official rate is flagged
+  stale_date_days: 1           # a date in the post more than this many days from the post date is flagged
+  band_days: 7                 # rolling band: median of the last N daily rates ...
+  band_pct: 15                 # ... a value further than this from it is flagged
+  big_move_pct: 5              # a move bigger than this from the last daily rate is flagged, unless
+  agree_pct: 2                 # another source agrees within this; also the limit for sources to agree
+  copy_minutes: 30             # the same value from two channels this close in time is one source
+  source_markers:              # a post whose text matches comes from that market, whatever channel posted it
+    suqalmushir: "سوق[_\\s]المشير"
