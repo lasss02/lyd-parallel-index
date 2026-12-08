@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import date
 
 from normalize import normalize
 
@@ -101,6 +102,14 @@ OFFICIAL_POST = (
     r"سعر\s+(?:ال)?دولار\s*(?:في|ب|من)\s*(?:ال)?(?:مصرف|بنك)\s*#?(?:ليبيا[\s_])?المركزي"
     r"|المركزي\s+لهذا\s+اليوم"
 )
+# Inside an official post: "سعر البيع: 6.3786", "4.7741 د . ل للبيع", "ضريبة 15%".
+OFFICIAL_SELL = r"بيع"
+OFFICIAL_BUY = r"شراء"
+TAX_WORDS = r"ضريب[ةه]"
+# "في حال اضيف ضريبة 15%": a tax that may apply is not a stated tax.
+CONDITIONAL = r"في\s*حال|[إا]ذا\s"
+# Lines after the official rate that hold other numbers (tax, card deposits).
+OFFICIAL_END = r"ضريب|يساوي|بطاق|[إا]يداع"
 NEWS_MARKERS = r"https?://|تفاصي"
 # The channel's name ("#سوق_المشير_للعملات_والذهب_طرابلس_ليبيا") is not a city hint.
 CHANNEL_HEADER = r"سوق[_\s]المشير"
@@ -350,6 +359,97 @@ def is_general_cheque(p: Price) -> bool:
     return (p.currency == "USD" and p.instrument == "cheque" and p.bank is None and p.destination is None
             and p.city in (None, TRIPOLI)
             and (p.denomination is None or p.denomination in GENERAL_DENOMINATIONS))
+
+
+# --------------------------------------------------------------------------- #
+# Official central bank rate
+
+
+@dataclass(frozen=True)
+class OfficialRate:
+    buy: float | None
+    sell: float | None
+    base: float               # the sell rate, or the only number given
+    tax_pct: float | None     # tax stated in the post ("يضاف إلى هذا السعر ضريبة 15%")
+
+
+_DEC = r"(?<![\d.])(\d+\.\d+)(?![\d.])"
+_SELL_RES = (re.compile(rf"(?<!لل)(?:ال)?(?:{OFFICIAL_SELL})[ \t]*[:=]?[ \t]*{_DEC}"),
+             re.compile(rf"{_DEC}[^\d\n]{{0,12}}لل(?:{OFFICIAL_SELL})"))
+_BUY_RES = (re.compile(rf"(?<!لل)(?:ال)?(?:{OFFICIAL_BUY})[ \t]*[:=]?[ \t]*{_DEC}"),
+            re.compile(rf"{_DEC}[^\d\n]{{0,12}}لل(?:{OFFICIAL_BUY})"))
+_TAX_RE = re.compile(rf"(?:{TAX_WORDS})[^\d\n%]{{0,10}}(\d+(?:\.\d+)?)\s*%")
+_CONDITIONAL_RE = re.compile(CONDITIONAL)
+_OFFICIAL_END_RE = re.compile(OFFICIAL_END)
+_DEC_RE = re.compile(_DEC)
+
+
+def _labeled(patterns: tuple[re.Pattern, ...], text: str) -> float | None:
+    for rx in patterns:
+        m = rx.search(text)
+        if m:
+            return float(m.group(1))
+    return None
+
+
+def parse_official(text: str) -> OfficialRate | None:
+    """Buy / sell / tax from a central bank rate post, or None if no rate is readable.
+
+    Labeled numbers first ("بيع: 4.9134", "4.7741 د . ل للبيع"). Otherwise the decimal
+    numbers after the "سعر الدولار ... المركزي" header, up to the tax or card lines:
+    two numbers are sell (the larger) and buy, one number is the rate. No range check
+    here: the caller decides what is plausible.
+    """
+    normalized = normalize(text)
+    sell, buy = _labeled(_SELL_RES, normalized), _labeled(_BUY_RES, normalized)
+    base = sell
+    if base is None:
+        header = _OFFICIAL_POST_RE.search(normalized)
+        numbers: list[float] = []
+        if header:
+            line_end = normalized.find("\n", header.end())
+            rest = [normalized[header.end():]] if line_end < 0 else \
+                [normalized[header.end():line_end]] + normalized[line_end + 1:].split("\n")
+            for line in rest:
+                if _OFFICIAL_END_RE.search(line):
+                    break
+                numbers += [float(m.group(1)) for m in _DEC_RE.finditer(line)]
+        if len(numbers) >= 2 and buy is None:
+            sell, buy = max(numbers[:2]), min(numbers[:2])
+            base = sell
+        elif numbers:
+            base = numbers[0]
+    if base is None:
+        return None
+    tax = None
+    for line in normalized.split("\n"):
+        m = _TAX_RE.search(line)
+        if m and not _CONDITIONAL_RE.search(line):
+            tax = float(m.group(1))
+            break
+    return OfficialRate(buy=buy, sell=sell, base=base, tax_pct=tax)
+
+
+# Dates written in a post: "2026/11/21", "2024/05/08{اخر تحديث}", "16 - 03 - 2025", "13/3/2023".
+_DATE_RE = re.compile(
+    r"(?<![\d.])(\d{4})\s*[/-]\s*(\d{1,2})\s*[/-]\s*(\d{1,2})(?!\d|\.\d)"
+    r"|(?<![\d.])(\d{1,2})\s*[/-]\s*(\d{1,2})\s*[/-]\s*(\d{4})(?!\d|\.\d)"
+)
+
+
+def dates_in_text(text: str) -> list[date]:
+    """Every valid day-month-year date in the text, in order. Broken ones ("25025/1/19") are skipped."""
+    out = []
+    for m in _DATE_RE.finditer(normalize(text)):
+        y, mo, d = (m.group(1), m.group(2), m.group(3)) if m.group(1) else (m.group(6), m.group(5), m.group(4))
+        try:
+            out.append(date(int(y), int(mo), int(d)))
+        except ValueError:
+            continue
+    return out
+
+
+# --------------------------------------------------------------------------- #
 
 
 def parse_post(text: str) -> ParseResult:
