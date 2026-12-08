@@ -122,6 +122,13 @@ Nothing else is normalized: no trimming, no digit conversion, no emoji removal.
 - If a post is really edited in the same window in which the masking rules change, the new line is
   stored with `is_edited: false` (it looks like a re-mask). This does not affect prices, because later
   stages always use the latest version of each post.
+- About 30 posts from 2023 put the central bank rate in the middle of market prices. The parser takes
+  them as `price` posts, so `build_daily.py` does not read the official rate from them. On 6 days
+  (2023-01-13, 01-14, 01-20, 01-21, 01-22 and 02-17) `data/ref/official_rates.csv` therefore shows
+  the rate `carried` from a day or two before instead of `posted`. Left as is on purpose.
+- One `lydollar` post (17381, 2026-02-11) gives the dollar rate "in most exchange companies" (7.415),
+  not the parallel market; the parser reads it as `usd_cash`. The `band` check catches it and leaves
+  it out of that day.
 
 ## Data coverage
 
@@ -215,7 +222,8 @@ the same archive always gives the same files. It only reads `data/raw`. Every li
 | `data/clean/daily.csv` | one row per day (see below). |
 | `data/logs/failure_log.csv` | every rejected or flagged value: date, channel, message_id, value, check, reason. |
 
-**Checks.** 1–3 reject a value; 4–8 flag it (it still counts, and the day is `flagged`).
+**Checks.** 1–3 reject a value; 4–8 flag it and the day is `flagged`. A flagged value still counts,
+except one outside the band (6): it is left out of every number of the day and is only in the log.
 
 1. `grounding`: the number is not in the text where the parser says it is.
 2. `hard_range`: outside 3–30 dinars.
@@ -232,15 +240,17 @@ the same archive always gives the same files. It only reads `data/raw`. Every li
 `suqalmushir`. The same value from the two channels within 30 minutes counts as one source.
 
 **A day.** Each source's close is its last accepted price of the day (Africa/Tripoli time);
-`rate` is the median of the closes. `rate_open` / `rate_min` / `rate_max` / `quotes_count` use every
-accepted price. `premium_pct` is how far `rate` is above the official rate (with and without tax).
+`rate` is the median of the closes. `rate_open` / `rate_min` / `rate_max` / `quotes_count` / `raw_ids`
+use every accepted price except those outside the band. A day whose only prices were outside the band
+is `flagged` with no number. `premium_pct` is how far `rate` is above the official rate (with and
+without tax).
 `status`: `confirmed` (two or more sources within 2%), `ok` (one source, nothing flagged), `flagged`
 (a check flagged a price, or the sources disagree), `no_data` (no price that day; no number is made up).
 Days with a `stale` official rate have no official rate and no premium.
 
 **Limits.** Public holidays are counted as work days for the official rate. A flagged price still
-counts in the rate (the flag says to look at it). The rolling band and the big-move check compare with
-the earlier daily rates, flagged days included, so the index follows a real jump instead of flagging
+counts in the rate (the flag says to look at it), unless it is outside the band. The rolling band and
+the big-move check compare with the earlier daily rates, flagged days included, so the index follows a real jump instead of flagging
 every day after it.
 
 The report below is written by `build_daily.py --update-readme`:
@@ -262,7 +272,7 @@ The report below is written by `build_daily.py --update-readme`:
 |---|---|---:|
 | big_move | flagged | 21 |
 | sources_disagree | flags the day | 2 |
-| band | flagged | 1 |
+| band | flagged, left out of the day | 1 |
 | official | rejected | 1 |
 | stale_date | flagged | 1 |
 
@@ -300,6 +310,31 @@ posted 912, carried 478, stale 39.
 - 2026-11-29 قرار تقليص الفجوة: first news post 2026-11-30 (lydollar:21746)
 <!-- daily-report:end -->
 
+## Price audit (50 random prices)
+
+A hand check of prices the index actually uses, on posts the parser was not built on.
+
+```powershell
+# 1. already done once; makes labeling\audit.xlsx (refuses to overwrite it without --force)
+.\.venv\Scripts\python.exe src\sample_for_audit.py
+# 2. after filling the yellow columns in Excel and saving
+.\.venv\Scripts\python.exe src\import_audit.py
+```
+
+- `sample_for_audit.py` runs `build_daily.py`'s checks on the same fixed snapshot as the labeling
+  sample and draws from the accepted prices: `usd_cash` quotes kept in their day and `usd_cheque`
+  prices that passed checks 1–3. Seed `20261208`; no post from `tests/fixtures/labels.csv` (nor the 4
+  solved examples of the labeling instructions); at most one price per post; spread equally over
+  channel × year (6 or 7 each), then shuffled. New posts never change the pick (fixed snapshot), but
+  a later change to the parser or the checks can; the committed `labeling/audit.xlsx` is the one to fill.
+- The sheet shows the date, channel, full text, field (`cash` / `cheque`) and the program's value.
+  The reviewer fills `correct` (yes / no), `correct_value` (only for `no`: the right price, or blank if
+  the post has no such price at all) and `notes`. Nothing is pre-filled.
+- `import_audit.py` checks every row (all-or-nothing, like `import_labels.py`), writes
+  `tests/fixtures/audit.csv` and prints the accuracy with a 95% Wilson interval, overall and per
+  field and channel. Because the rows are spread equally over channel × year, this is the accuracy
+  of that spread, not weighted by how many prices each group has.
+
 ## Layout
 
 ```
@@ -314,6 +349,9 @@ src/parse.py                rule-based price extraction, vocabulary at the top
 src/evaluate.py             score parse.py against the hand labels (dev / test)
 src/check_archive.py        run parse.py over the whole archive (prints only)
 src/build_daily.py          checks + official rate + daily index, rebuilt from data/raw every run
+src/sample_for_audit.py     pick 50 accepted prices and write labeling/audit.xlsx (read-only on data/raw)
+src/import_audit.py         check the filled audit.xlsx, print the accuracy, write tests/fixtures/audit.csv
+src/audit_sheet.py          sheet names, columns and allowed values shared by the two above
 config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages,
                             and every limit of the daily index (daily:)
 data/raw/                   the archive (committed)
@@ -321,5 +359,6 @@ data/ref/                   official_rates.csv (built), regime_events.csv and pu
 data/clean/daily.csv        the daily index (built)
 data/logs/failure_log.csv   every rejected or flagged value (built)
 labeling/labels.xlsx        the labeling workbook
+labeling/audit.xlsx         the price audit workbook (50 prices, answers filled by hand)
 tests/                      offline pytest suite; tests/fixtures/ holds real saved pages
 ```
