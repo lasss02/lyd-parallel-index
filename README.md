@@ -335,6 +335,21 @@ A hand check of prices the index actually uses, on posts the parser was not buil
   field and channel. Because the rows are spread equally over channel × year, this is the accuracy
   of that spread, not weighted by how many prices each group has.
 
+**Result** (`tests/fixtures/audit.csv`): 50 of 50 prices correct = 100%, 95% Wilson interval
+92.9% – 100%.
+
+| group | correct | 95% Wilson |
+|---|---:|---|
+| all | 50/50 | 92.9% – 100% |
+| field cash | 48/48 | 92.6% – 100% |
+| field cheque | 2/2 | 34.2% – 100% |
+| channel lydollar | 25/25 | 86.7% – 100% |
+| channel suqalmushir | 25/25 | 86.7% – 100% |
+
+With only 2 cheque prices, the cheque figure says little.
+
+11 سعر راجعهم المؤلف، و39 بمساعدة AI وراجعهم المؤلف.
+
 ## Layout
 
 ```
