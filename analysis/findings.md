@@ -8,7 +8,7 @@ To get exactly these numbers again:
 python src/run_sql.py sql/01_yearly.sql --today 2026-12-09
 ```
 
-(same for 02 to 05). Without `--today` the queries use today in Tripoli, so the last year's numbers
+(same for the other files in `sql/`). Without `--today` the queries use today in Tripoli, so the last year's numbers
 move as new days come in. What each query keeps or leaves out (flagged and no_data days) is written
 at the top of its file.
 
@@ -130,9 +130,94 @@ The 27%, 20% and 15% periods start on the day of the first official post that st
 on 2026-01-19: the new official rate was first posted that day, and the index changes the tax
 and the rate together (see section 6).
 
+## 6. Around the devaluation of 2026-01-18
+
+**Queries:** `sql/06_event_jan2026.sql` (averages before and after, 14- and 30-day windows) and
+`sql/06_event_jan2026_days.sql` (day by day, -14 to +14).
+
+On 2026-01-18 (a Sunday) the central bank devalued the dinar by 14.7% and ended the tax on selling
+foreign currency. Day 0 is left out of the averages: the decision came that afternoon.
+
+**What "14.7%" means for the dollar.** The devaluation is a fall in the dinar's value; the dollar's
+price in dinars rises by more. With the official rates in the archive (the last one before,
+5.4473 posted on 2026-01-15, and the first one after, 6.3896 on 2026-01-19):
+
+| | before | after | change |
+|---|---:|---:|---:|
+| one dinar, in dollars (1 / rate) | 0.18358 | 0.15650 | 5.4473 / 6.3896 − 1 = **−14.7%** |
+| one dollar, in dinars | 5.4473 | 6.3896 | 6.3896 / 5.4473 − 1 = **+17.3%** |
+
+In general a fall of d in the dinar is a rise of d / (1 − d) in the dollar: 0.147 / 0.853 = 17.2%
+(17.3% with the unrounded 14.75%). And because the 15% tax ended at the same time, the real cost
+of a dollar at the official rate rose only 2.0% (6.2644 with tax, then 6.3896 without).
+
+**Answer:** in the 14 days after, the parallel rate averaged 2.4% more than in the 14 days before,
+and the premium with tax 1.4 points more (40.6% → 42.0%). With 30-day windows the rise is larger
+(5.8% and 6.1 points), so the size of the change depends on the window chosen.
+
+| window | period | days | parallel avg | official with tax avg | premium with tax avg | parallel change | official change | premium change |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 14 | before (01-04 to 01-17) | 14 | 8.7991 | 6.2563 | 40.64% | | | |
+| 14 | after (01-19 to 02-01) | 14 | 9.0079 | 6.3434 | 42.0% | +2.37% | +1.39% | +1.36 pts (+3.34%) |
+| 30 | before (2025-12-19 to 01-17) | 30 | 8.711 | 6.2493 | 39.39% | | | |
+| 30 | after (01-19 to 02-17) | 30 | 9.2178 | 6.337 | 45.47% | +5.82% | +1.4% | +6.07 pts (+15.42%) |
+
+Every day in both windows has a price and an official rate. One day is flagged (2026-02-11,
+band;big_move, in the 30-day "after"); it is kept, as in the other questions.
+
+Day by day (`06_event_jan2026_days.sql`):
+
+| day | date | parallel | official with tax | tax | premium with tax |
+|---:|---|---:|---:|---:|---:|
+| −14 | 2026-01-04 | 8.7075 | 6.2476 | 15% | 39.37% |
+| −13 | 2026-01-05 | 8.79 | 6.2534 | 15% | 40.56% |
+| −12 | 2026-01-06 | 8.835 | 6.2392 | 15% | 41.6% |
+| −11 | 2026-01-07 | 8.84 | 6.2477 | 15% | 41.49% |
+| −10 | 2026-01-08 | 8.82 | 6.2529 | 15% | 41.05% |
+| −9 | 2026-01-09 | 8.83 | 6.2529 | 15% | 41.21% |
+| −8 | 2026-01-10 | 8.885 | 6.2529 | 15% | 42.09% |
+| −7 | 2026-01-11 | 8.94 | 6.2646 | 15% | 42.71% |
+| −6 | 2026-01-12 | 8.96 | 6.2576 | 15% | 43.19% |
+| −5 | 2026-01-13 | 8.71 | 6.2614 | 15% | 39.11% |
+| −4 | 2026-01-14 | 8.725 | 6.265 | 15% | 39.27% |
+| −3 | 2026-01-15 | 8.775 | 6.2644 | 15% | 40.08% |
+| −2 | 2026-01-16 | 8.7 | 6.2644 | 15% | 38.88% |
+| −1 | 2026-01-17 | 8.67 | 6.2644 | 15% | 38.4% |
+| 0 | 2026-01-18 | 8.85 | 6.2644 | 15% | 41.27% |
+| 1 | 2026-01-19 | 9.075 | 6.3896 | 0% | 42.03% |
+| 2 | 2026-01-20 | 9.055 | 6.3836 | 0% | 41.85% |
+| 3 | 2026-01-21 | 9.125 | 6.3737 | 0% | 43.17% |
+| 4 | 2026-01-22 | 9.165 | 6.3807 | 0% | 43.64% |
+| 5 | 2026-01-23 | 9.15 | 6.3807 | 0% | 43.4% |
+| 6 | 2026-01-24 | 9.055 | 6.3807 | 0% | 41.91% |
+| 7 | 2026-01-25 | 9.0 | 6.3422 | 0% | 41.91% |
+| 8 | 2026-01-26 | 9.07 | 6.3306 | 0% | 43.27% |
+| 9 | 2026-01-27 | 9.125 | 6.3274 | 0% | 44.21% |
+| 10 | 2026-01-28 | 9.03 | 6.2958 | 0% | 43.43% |
+| 11 | 2026-01-29 | 8.95 | 6.2974 | 0% | 42.12% |
+| 12 | 2026-01-30 | 8.8 | 6.2974 | 0% | 39.74% |
+| 13 | 2026-01-31 | 8.75 | 6.2974 | 0% | 38.95% |
+| 14 | 2026-02-01 | 8.76 | 6.3311 | 0% | 38.36% |
+
+**What this does not show.** It shows what changed around the date, not that the devaluation
+caused it. Other news fell inside the windows (headlines of news posts in the archive, by the
+date they were posted, Tripoli time; only the headline was read):
+
+- 2025-12-30: the central bank closes the personal-purposes currency system for 2025 (lydollar:16661). 30-day window.
+- 2026-01-04 (day −14): the central bank injects one billion dollars and starts settling the banks' requests (lydollar:16749).
+- 2026-01-13 (day −5): the central bank approves a package of measures to support the exchange rate (lydollar:16890).
+- 2026-01-18 (day 0, same afternoon): the end of the tax comes with new taxes on consumption and production (lydollar:16973), and the House of Representatives approves a new map of taxes on the exchange rate (lydollar:16975).
+- 2026-01-19 to 2026-01-29: the channel's daily official posts still add "a 15% tax (for personal purposes)"; on 2026-02-01 the line reads "if a 15% tax is added"; from 2026-02-02 there is no tax line. The index uses no tax from 2026-01-19 (see odd thing 9).
+- 2026-02-02 (day 15): the personal-purposes system reopens (lydollar:17240). 30-day window.
+- 2026-02-04 (day 17): the official posts start giving a selling and a buying rate. 30-day window.
+- 2026-02-08 and 09 (days 21-22): the currency system restarts through exchange companies "at a new dollar price"; a headline the next day says the dollar rose 1.22% (lydollar:17322, 17354). 30-day window.
+- 2026-02-15 (day 28): headlines say the personal-purposes system stopped (lydollar:17453, 17461). 30-day window.
+
+The 14-day window holds fewer of these than the 30-day one, but not none.
+
 ## Definitions change the answer
 
-The same data gives different answers depending on a definition. Two examples from these queries:
+The same data gives different answers depending on a definition. Three examples from these queries:
 
 1. **The tax in the premium** (03, 05). Without the tax, the average premium of 2024, 2025 and 2026
    is 40.3%, 39.1% and 45.8%: flat. With the tax it is 19.6%, 20.9% and 44.6%: the real gap more
@@ -152,6 +237,9 @@ The same data gives different answers depending on a definition. Two examples fr
 
    Leaving a day out does not only remove its move: the change is then taken over two days, from
    the day before it to the day after it, which can make a month look more volatile, not less.
+3. **The window around an event** (06). Around 2026-01-18, 14 days on each side give a parallel
+   rate 2.37% higher after and a premium 1.36 points higher; 30 days give 5.82% and 6.07 points.
+   Same event, same data: the longer window takes in more days, and more other news.
 
 ## Things that look odd (not explained here)
 
@@ -172,3 +260,9 @@ The same data gives different answers depending on a definition. Two examples fr
    average with tax (6.1%) is the lowest of all periods (03, 05).
 8. **43 days with a rate have no official rate** (03); 19 of them are in 2023. README's *Known
    limitations* lists 6 days of 2023 whose official rate is carried from an older post.
+9. **The tax after 2026-01-18.** regime_events.csv says the tax ended on 2026-01-18, and the index
+   uses none from the 19th. But the channel's daily official posts from 2026-01-19 to 2026-01-29
+   still say a 15% tax is added "for personal purposes" (for example lydollar:16985), the post of
+   2026-02-01 says "if a 15% tax is added", and from 2026-02-02 there is no tax line. If buyers
+   for personal purposes still paid it, the premium with tax in those days is too high:
+   for 2026-01-19, 9.075 / (6.3896 x 1.15) - 1 = 23.5% instead of 42.03%.

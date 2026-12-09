@@ -35,9 +35,10 @@ def real_days() -> pd.DataFrame:
     return df[(df["date"] < pd.Timestamp(TODAY)) & df["rate"].notna()].sort_values("date")
 
 
-def test_there_are_five_queries():
+def test_the_queries_are_these():
     assert [p.name for p in SQL_FILES] == ["01_yearly.sql", "02_volatility.sql", "03_premium.sql", "04_weekday.sql",
-                                           "05_premium_by_tax_period.sql"]
+                                           "05_premium_by_tax_period.sql", "06_event_jan2026.sql",
+                                           "06_event_jan2026_days.sql"]
 
 
 @pytest.mark.parametrize("sql_file", SQL_FILES, ids=lambda p: p.name)
@@ -244,3 +245,68 @@ def test_weekday_matches_pandas():
         assert got.loc[name, "days_with_price"] == g["rate"].notna().sum()
         assert got.loc[name, "no_data_days"] == (g["status"] == "no_data").sum()
         assert got.loc[name, "avg_quotes"] == rounded(g.loc[g["rate"].notna(), "quotes_count"].mean(), 2)
+
+
+# --------------------------------------------------------------------------- 06: around 2026-01-18
+
+
+def test_the_event_day_is_the_devaluation_in_regime_events():
+    with (ROOT / "data" / "ref" / "regime_events.csv").open(encoding="utf-8") as fh:
+        days = [r["date"] for r in csv.DictReader(fh) if r["devaluation_pct"] == "14.7"]
+    assert days == ["2026-01-18"]
+    for name in ("06_event_jan2026.sql", "06_event_jan2026_days.sql"):
+        assert "DATE '2026-01-18' AS event_day" in (ROOT / "sql" / name).read_text(encoding="utf-8")
+
+
+def test_event_windows_match_pandas():
+    df = pd.read_csv(DAILY, parse_dates=["date"])
+    df = df[df["date"] < pd.Timestamp(TODAY)]
+    rel = (df["date"] - pd.Timestamp("2026-01-18")).dt.days
+    got = run("06_event_jan2026.sql")
+    assert list(zip(got["window_days"], got["period"])) == [(14, "before"), (14, "after"), (30, "before"), (30, "after")]
+    for n in (14, 30):
+        periods = {"before": df[rel.between(-n, -1)], "after": df[rel.between(1, n)]}  # day 0 in neither
+        for period, g in periods.items():
+            row = got[(got["window_days"] == n) & (got["period"] == period)].iloc[0]
+            assert len(g) == n                                     # every calendar day is in daily.csv
+            assert (row["first_day"], row["last_day"]) == (g["date"].min().date(), g["date"].max().date())
+            assert row["days_with_price"] == g["rate"].count()
+            assert row["days_with_premium"] == g["premium_with_tax_pct"].count()
+            assert row["parallel_avg"] == rounded(g["rate"].mean(), 4)
+            assert row["official_with_tax_avg"] == rounded(g["official_with_tax"].mean(), 4)
+            assert row["premium_with_tax_avg"] == rounded(g["premium_with_tax_pct"].mean(), 2)
+        before, after = periods["before"], periods["after"]
+        row = got[(got["window_days"] == n) & (got["period"] == "after")].iloc[0]
+        assert row["parallel_change_pct"] == rounded((after["rate"].mean() / before["rate"].mean() - 1) * 100, 2)
+        assert row["official_change_pct"] == rounded(
+            (after["official_with_tax"].mean() / before["official_with_tax"].mean() - 1) * 100, 2)
+        p_before, p_after = before["premium_with_tax_pct"].mean(), after["premium_with_tax_pct"].mean()
+        assert row["premium_change_pct"] == rounded((p_after / p_before - 1) * 100, 2)
+        assert row["premium_change_pts"] == rounded(p_after - p_before, 2)
+        assert got[(got["window_days"] == n) & (got["period"] == "before")]["parallel_change_pct"].isna().all()
+
+
+def test_event_numbers_are_the_ones_reported():
+    # analysis/findings.md, section 6 and "Definitions change the answer"
+    got = run("06_event_jan2026.sql").set_index(["window_days", "period"])
+    assert tuple(got.loc[(14, "after"), ["parallel_change_pct", "premium_change_pts"]]) == (2.37, 1.36)
+    assert tuple(got.loc[(30, "after"), ["parallel_change_pct", "premium_change_pts"]]) == (5.82, 6.07)
+    assert tuple(got.loc[(14, "before"), ["parallel_avg", "premium_with_tax_avg"]]) == (8.7991, 40.64)
+
+
+def test_event_day_by_day():
+    got = run("06_event_jan2026_days.sql")
+    assert got["rel_day"].tolist() == list(range(-14, 15))       # day 0 shown here
+    day = got.set_index("rel_day")
+    # The tax and the official rate change together, on day 1 (the first post of the new rate).
+    assert (day.loc[-14:0, "tax_pct"] == 15.0).all() and (day.loc[1:, "tax_pct"] == 0.0).all()
+    assert (day.loc[0, "official_base"], day.loc[1, "official_base"]) == (5.4473, 6.3896)
+    assert day.loc[0, "premium_with_tax_pct"] == 41.27
+
+
+def test_the_devaluation_in_percent_of_the_dollar():
+    # 14.7% off the dinar is 17.3% on the dollar (findings.md, section 6), with the archive's rates.
+    old, new = 5.4473, 6.3896
+    assert round((old / new - 1) * 100, 1) == -14.7
+    assert round((new / old - 1) * 100, 1) == 17.3
+    assert round(0.147 / (1 - 0.147) * 100, 1) == 17.2

@@ -456,9 +456,11 @@ python src/run_sql.py sql/01_yearly.sql --today 2026-12-09  # as if run that day
 - `sql/01_yearly.sql` first and last rate of each year · `02_volatility.sql` the 5 most volatile
   months · `03_premium.sql` premium over the official rate per year, without and with the tax on
   foreign currency · `04_weekday.sql` prices per day of the week · `05_premium_by_tax_period.sql`
-  both premiums per tax period (before the tax, 27%, 20%, 15%, after it ended). Each file says at
-  the top which days it keeps (flagged, no_data) and why.
-- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–05
+  both premiums per tax period (before the tax, 27%, 20%, 15%, after it ended) ·
+  `06_event_jan2026.sql` averages in the 14 and 30 days before and after the devaluation of
+  2026-01-18 (the day itself left out) · `06_event_jan2026_days.sql` the same days one by one.
+  Each file says at the top which days it keeps (flagged, no_data) and why.
+- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–06
   with pandas.
 
 **Exercise.** In `sql/02_volatility.sql`, change the line `      AND rate IS NOT NULL` (in `days`)

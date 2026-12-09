@@ -10,9 +10,10 @@
 --   * the periods are named and dated from regime_events (the table run_sql.py loads from
 --     data/ref/regime_events.csv): the event with the same tax_pct; a 0% tax before the event that
 --     ended the tax is "before the tax", on or after it "after the tax ended".
---   * event_date is the date as written in regime_events (some only give the month, like 2024-10);
+--   * event_date is the date as written in regime_events (one only gives the month: 2026-04);
 --     first_day is when the index really started using that tax. Both are shown so a difference
---     can be seen. A tax that no event lists would show with an empty event_date.
+--     can be seen (the tax ended on 2026-01-18, but the index ends it on the 19th, with the new
+--     official rate). A tax that no event lists would show with an empty event_date.
 --
 -- Which days count:
 --   * today is left out (not over yet).
