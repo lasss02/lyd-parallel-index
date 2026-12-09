@@ -458,9 +458,11 @@ python src/run_sql.py sql/01_yearly.sql --today 2026-12-09  # as if run that day
   foreign currency · `04_weekday.sql` prices per day of the week · `05_premium_by_tax_period.sql`
   both premiums per tax period (before the tax, 27%, 20%, 15%, after it ended) ·
   `06_event_jan2026.sql` averages in the 14 and 30 days before and after the devaluation of
-  2026-01-18 (the day itself left out) · `06_event_jan2026_days.sql` the same days one by one.
+  2026-01-18 (the day itself left out) · `06_event_jan2026_days.sql` the same days one by one ·
+  `07_event_tax_sensitivity.sql` the same windows with the 15% kept for personal purposes until
+  2026-02-26, next to the index's no-tax rule (daily.csv is not changed).
   Each file says at the top which days it keeps (flagged, no_data) and why.
-- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–06
+- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–07
   with pandas.
 
 **Exercise.** In `sql/02_volatility.sql`, change the line `      AND rate IS NOT NULL` (in `days`)

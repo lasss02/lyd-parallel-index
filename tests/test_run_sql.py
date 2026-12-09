@@ -38,7 +38,7 @@ def real_days() -> pd.DataFrame:
 def test_the_queries_are_these():
     assert [p.name for p in SQL_FILES] == ["01_yearly.sql", "02_volatility.sql", "03_premium.sql", "04_weekday.sql",
                                            "05_premium_by_tax_period.sql", "06_event_jan2026.sql",
-                                           "06_event_jan2026_days.sql"]
+                                           "06_event_jan2026_days.sql", "07_event_tax_sensitivity.sql"]
 
 
 @pytest.mark.parametrize("sql_file", SQL_FILES, ids=lambda p: p.name)
@@ -310,3 +310,78 @@ def test_the_devaluation_in_percent_of_the_dollar():
     assert round((old / new - 1) * 100, 1) == -14.7
     assert round((new / old - 1) * 100, 1) == 17.3
     assert round(0.147 / (1 - 0.147) * 100, 1) == 17.2
+
+
+# --------------------------------------------------------------------------- 07: when did the tax end?
+
+
+def run_07(alt_until: str | None = None, tmp_path: Path | None = None) -> pd.DataFrame:
+    """07 as it is, or with another last day for the 15% (alt_until)."""
+    if alt_until is None:
+        return run("07_event_tax_sensitivity.sql")
+    sql = (ROOT / "sql" / "07_event_tax_sensitivity.sql").read_text(encoding="utf-8")
+    assert sql.count("DATE '2026-02-26' AS alt_until") == 1
+    path = tmp_path / "07.sql"
+    path.write_text(sql.replace("DATE '2026-02-26' AS alt_until", f"DATE '{alt_until}' AS alt_until"), encoding="utf-8")
+    columns, rows = rs.run(path, DAILY, TODAY)
+    return pd.DataFrame(rows, columns=columns)
+
+
+def test_the_index_side_of_07_is_query_06():
+    got, base = run_07(), run("06_event_jan2026.sql")
+    pairs = {"first_day": "first_day", "last_day": "last_day", "days_with_premium": "days_with_premium",
+             "parallel_avg": "parallel_avg", "parallel_change_pct": "parallel_change_pct",
+             "official_index_avg": "official_with_tax_avg", "official_change_pct_index": "official_change_pct",
+             "premium_index_avg": "premium_with_tax_avg", "premium_change_pts_index": "premium_change_pts"}
+    for mine, theirs in pairs.items():
+        pd.testing.assert_series_equal(got[mine], base[theirs], check_names=False)
+
+
+def test_the_alt_tax_starts_on_the_first_day_without_tax():
+    df = pd.read_csv(DAILY, parse_dates=["date"]).set_index("date")
+    no_tax = df[(df.index > "2026-01-18") & (df["official_with_tax"] == df["official_base"])].index
+    assert no_tax.min() == pd.Timestamp("2026-01-19")
+    assert df.loc["2026-01-18", "official_with_tax"] != df.loc["2026-01-18", "official_base"]
+    sql = (ROOT / "sql" / "07_event_tax_sensitivity.sql").read_text(encoding="utf-8")
+    assert "DATE '2026-01-18' AS event_day" in sql and "DATE '2026-01-19' AS alt_from" in sql
+
+
+def test_tax_sensitivity_matches_pandas():
+    df = pd.read_csv(DAILY, parse_dates=["date"])
+    df = df[df["date"] < pd.Timestamp(TODAY)]
+    taxed = df["date"].between("2026-01-19", "2026-02-26")
+    df["official_alt"] = df["official_with_tax"].where(~taxed, (df["official_base"] * 1.15).round(4))
+    df["premium_alt"] = df["premium_with_tax_pct"].where(~taxed, ((df["rate"] / df["official_alt"] - 1) * 100).round(2))
+    rel = (df["date"] - pd.Timestamp("2026-01-18")).dt.days
+    got = run_07()
+    for n in (14, 30):
+        before, after = df[rel.between(-n, -1)], df[rel.between(1, n)]
+        b = got[(got["window_days"] == n) & (got["period"] == "before")].iloc[0]
+        a = got[(got["window_days"] == n) & (got["period"] == "after")].iloc[0]
+        assert (b["alt_taxed_days"], a["alt_taxed_days"]) == (0, n)   # every "after" day is taxed in alt
+        for row, g in ((b, before), (a, after)):
+            assert row["official_alt_avg"] == rounded(g["official_alt"].mean(), 4)
+            assert row["premium_alt_avg"] == rounded(g["premium_alt"].mean(), 2)
+        assert a["official_change_pct_alt"] == rounded(
+            (after["official_alt"].mean() / before["official_alt"].mean() - 1) * 100, 2)
+        assert a["premium_change_pts_alt"] == rounded(after["premium_alt"].mean() - before["premium_alt"].mean(), 2)
+
+
+def test_tax_sensitivity_numbers_are_the_ones_reported():
+    # analysis/findings.md, section 6: the sign of the premium change depends on the tax rule.
+    got = run_07().set_index(["window_days", "period"])
+    cols = ["premium_index_avg", "premium_alt_avg", "premium_change_pts_index", "premium_change_pts_alt"]
+    assert tuple(got.loc[(14, "after"), cols]) == (42.0, 23.48, 1.36, -17.17)
+    assert tuple(got.loc[(30, "after"), cols]) == (45.47, 26.49, 6.07, -12.9)
+    assert tuple(got.loc[(14, "after"), ["official_change_pct_index", "official_change_pct_alt"]]) == (1.39, 16.6)
+
+
+def test_any_alt_end_from_the_last_window_day_on_gives_the_same_numbers(tmp_path):
+    base = run_07()
+    for later in ("2026-02-17", "2026-03-14", "2026-12-31"):
+        pd.testing.assert_frame_equal(run_07(later, tmp_path), base)
+    # Ending earlier does change it: 2026-01-29 is the last official post with the tax line.
+    early = run_07("2026-01-29", tmp_path).set_index(["window_days", "period"])
+    assert early.loc[(14, "after"), "alt_taxed_days"] == 11
+    assert early.loc[(14, "after"), "premium_alt_avg"] != base.set_index(["window_days", "period"]).loc[
+        (14, "after"), "premium_alt_avg"]
