@@ -468,6 +468,16 @@ to `      AND rate IS NOT NULL AND status <> 'flagged'` and run the file again. 
 the top 5, January 2024 comes in, and March 2026 becomes first: which days a query keeps changes
 its answer. Undo the change afterwards (`git checkout sql/02_volatility.sql`).
 
+**Practice.** `sql/practice/06_event_blank.sql` is the 14-day part of `06_event_jan2026.sql` with
+three blanks (`____`) to fill, each with a hint above it. Then:
+
+```powershell
+python src/check_practice.py
+```
+
+It runs the filled-in copy and the original, and prints "مطابق ✅" or what differs; an SQL
+error is explained in plain words, with DuckDB's message under it.
+
 ## Layout
 
 ```
@@ -487,7 +497,8 @@ src/import_audit.py         check the filled audit.xlsx, print the accuracy, wri
 src/audit_sheet.py          sheet names, columns and allowed values shared by the two above
 src/check_health.py         fail on no new post (26 h) or no price (4 days); warn on one silent channel (72 h)
 src/run_sql.py              run one sql/*.sql file on daily.csv (DuckDB in memory, read-only), print a table
-sql/                        the analysis queries (see Analysis)
+sql/                        the analysis queries (see Analysis); sql/practice/ the practice copies
+src/check_practice.py       check a filled-in practice query against the original
 analysis/findings.md        the answers, with the query each number comes from
 .github/workflows/daily.yml the scheduled run on GitHub Actions (see Automation)
 config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages,
