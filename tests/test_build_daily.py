@@ -277,6 +277,88 @@ def test_a_value_outside_the_band_cannot_confirm_a_big_move():
     assert row["flags"] == "band;big_move"
 
 
+def test_level_shift_side_needs_most_values_out_on_one_side():
+    history = [10.0] * 7
+    assert bd.level_shift_side([8.0, 8.1, 7.9], history, SETTINGS) == -1
+    assert bd.level_shift_side([12.0, 12.1, 10.0], history, SETTINGS) == 1     # 2 of 3 out, above
+    assert bd.level_shift_side([8.0, 10.0], history, SETTINGS) == 0            # half is not most
+    assert bd.level_shift_side([8.0, 12.0, 8.1, 12.1], history, SETTINGS) == 0  # split sides
+    assert bd.level_shift_side([8.0], [], SETTINGS) == 0                       # no band yet
+    assert bd.level_shift_side([], history, SETTINGS) == 0
+
+
+def series(rates: dict[str, list[float]], channel: str = "lydollar"):
+    """Posts from {day: [values]}: one post per value, an hour apart from 10:00."""
+    posts, mid = [], 0
+    for day, values in rates.items():
+        for i, v in enumerate(values):
+            mid += 1
+            posts.append(post(channel, mid, day, f"{10 + i:02d}:00", f"الدولار={v}"))
+    return posts
+
+
+def test_a_20pct_drop_over_3_days_is_followed_not_stuck():
+    rates = {f"2026-11-{d:02d}": [10.0, 10.0] for d in range(1, 8)}
+    rates |= {"2026-11-08": [9.3, 9.3], "2026-11-09": [8.6, 8.6], "2026-11-10": [8.0, 8.0],
+              "2026-11-11": [8.0, 7.98], "2026-11-12": [8.0, 8.02], "2026-11-13": [7.95, 8.0]}
+    result = build(series(rates))
+    rows = {r["date"]: r for r in result.daily}
+    # Day 1 outside the band: flagged, left out (no number), as before.
+    assert rows["2026-11-10"]["status"] == "flagged" and rows["2026-11-10"]["rate"] == ""
+    assert "band" in rows["2026-11-10"]["flags"]
+    # Day 2 outside the band on the same side: the new level is taken.
+    assert rows["2026-11-11"]["rate"] == "7.9800" and rows["2026-11-11"]["quotes_count"] == "2"
+    assert rows["2026-11-11"]["status"] == "flagged" and "level_shift" in rows["2026-11-11"]["flags"]
+    assert "band" not in rows["2026-11-11"]["flags"]
+    # After it the band sits at the new level: the index goes on.
+    assert (rows["2026-11-12"]["rate"], rows["2026-11-12"]["status"]) == ("8.0200", "ok")
+    assert (rows["2026-11-13"]["rate"], rows["2026-11-13"]["status"]) == ("8.0000", "ok")
+    assert {f["check"] for f in result.failures if f["date"] == "2026-11-11"} >= {"level_shift"}
+
+
+def test_a_sudden_20pct_drop_is_taken_on_day_two_and_then_ok():
+    # Without the rule every day at the new level would be outside the band and left out, and the
+    # band (made of kept days only) would never move: the index would be stuck.
+    rates = {f"2026-11-{d:02d}": [10.0] for d in range(1, 8)}
+    rates |= {f"2026-11-{d:02d}": [8.0] for d in range(8, 16)}
+    rows = {r["date"]: r for r in build(series(rates)).daily}
+    assert rows["2026-11-08"]["rate"] == ""
+    assert rows["2026-11-09"]["rate"] == "8.0000" and "level_shift" in rows["2026-11-09"]["flags"]
+    assert all(rows[f"2026-11-{d}"]["status"] == "ok" for d in range(10, 16))
+
+
+def test_one_day_outside_the_band_then_back_is_no_level_shift():
+    rates = {f"2026-11-{d:02d}": [10.0] for d in range(1, 8)}
+    rates |= {"2026-11-08": [8.0], "2026-11-09": [10.05]}
+    rows = {r["date"]: r for r in build(series(rates)).daily}
+    assert rows["2026-11-08"]["rate"] == "" and rows["2026-11-09"]["rate"] == "10.0500"
+    assert rows["2026-11-09"]["status"] == "ok"
+
+
+def test_two_days_outside_the_band_on_opposite_sides_is_no_level_shift():
+    rates = {f"2026-11-{d:02d}": [10.0] for d in range(1, 8)}
+    rates |= {"2026-11-08": [8.0], "2026-11-09": [12.0]}
+    rows = {r["date"]: r for r in build(series(rates)).daily}
+    assert rows["2026-11-09"]["rate"] == "" and rows["2026-11-09"]["flags"] == "band;big_move"
+
+
+def test_a_day_without_posts_between_the_two_days_still_counts_as_in_a_row():
+    rates = {f"2026-11-{d:02d}": [10.0] for d in range(1, 8)}
+    rates |= {"2026-11-08": [8.0], "2026-11-10": [8.0]}   # 2026-11-09: no post (no_data)
+    rows = {r["date"]: r for r in build(series(rates)).daily}
+    assert rows["2026-11-09"]["status"] == "no_data"
+    assert rows["2026-11-10"]["rate"] == "8.0000" and "level_shift" in rows["2026-11-10"]["flags"]
+
+
+def test_on_a_level_shift_day_a_value_outside_on_the_other_side_is_still_left_out():
+    rates = {f"2026-11-{d:02d}": [10.0] for d in range(1, 8)}
+    rates |= {"2026-11-08": [8.0, 8.0], "2026-11-09": [8.0, 8.05, 12.5]}
+    result = build(series(rates))
+    row = day_row(result, "2026-11-09")
+    assert row["quotes_count"] == "2" and row["rate_max"] == "8.0500"
+    assert row["flags"].split(";")[:2] == ["band", "level_shift"]
+
+
 def test_big_move_confirmed_by_a_second_source_is_not_flagged():
     posts = [post("lydollar", i, f"2026-11-{i:02d}", "10:00", "الدولار=10.00") for i in range(1, 8)]
     posts += [post("lydollar", 8, "2026-11-08", "10:00", "الدولار=10.60"),
@@ -458,10 +540,33 @@ def test_main_writes_the_three_files_and_reads_events(tmp_path, capsys):
     with (out / "logs" / "failure_log.csv").open(encoding="utf-8", newline="") as fh:
         assert next(csv.reader(fh)) == ["date", "channel", "message_id", "value", "check", "reason"]
     first = (out / "clean" / "daily.csv").read_bytes()
-    assert bd.main(["--raw-dir", str(raw), "--data-dir", str(out)]) == 0
+    assert bd.main(["--raw-dir", str(raw), "--data-dir", str(out), "--now", "2026-12-04T08:17:00+00:00"]) == 0
     assert (out / "clean" / "daily.csv").read_bytes() == first
     report = capsys.readouterr().out
     assert "Days by status" in report and "Regime events" in report
+    status = json.loads((out / "clean" / "status.json").read_text(encoding="utf-8"))
+    assert status == {
+        "last_run_utc": "2026-12-04T08:17:00Z",
+        "channels": {"lydollar": {"last_message_id": 2, "last_message_utc": "2026-12-03T08:00:00Z"}},
+        "last_complete_day": {"date": "2026-12-03", "status": "ok", "rate": "11.3200", "flags": ""},
+    }
+    assert bd.main(["--raw-dir", str(raw), "--data-dir", str(out), "--now", "2026-12-04T08:17"]) == 2
+
+
+def test_status_leaves_out_today_and_takes_the_newest_post_per_channel():
+    posts = [post("lydollar", 5, "2026-12-08", "10:00", "الدولار=11.30"),
+             post("lydollar", 4, "2026-12-09", "09:00", "الدولار=11.31"),
+             post("suqalmushir", 9, "2026-12-07", "18:00", "دولار =11.29")]
+    result = build(posts)
+    # 2026-12-09 01:30 in Tripoli: the 9th is today, so the last complete day is the 8th.
+    now = datetime(2026, 12, 8, 23, 30, tzinfo=UTC)
+    status = bd.build_status(posts, result.daily, now, SETTINGS)
+    assert status["last_run_utc"] == "2026-12-08T23:30:00Z"
+    assert status["channels"]["lydollar"] == {"last_message_id": 4, "last_message_utc": "2026-12-09T07:00:00Z"}
+    assert status["channels"]["suqalmushir"]["last_message_id"] == 9
+    assert status["last_complete_day"]["date"] == "2026-12-08"
+    assert bd.build_status([], [], now, SETTINGS) == {"last_run_utc": "2026-12-08T23:30:00Z", "channels": {},
+                                                       "last_complete_day": None}
 
 
 def test_main_refuses_a_broken_events_file(tmp_path, capsys):

@@ -9,6 +9,8 @@ Reads   data/raw/*.jsonl                 latest version of each post (newest fet
 Writes  data/ref/official_rates.csv      central bank rate per day: posted, carried or stale
         data/clean/daily.csv             one row per day, with status and flags
         data/logs/failure_log.csv        every rejected or flagged value: the check and why
+        data/clean/status.json           time of this run, newest post per channel, last complete day
+                                         (the only output that changes with the clock, not the input)
 Every limit is in config.yaml under `daily:`. data/raw is only read.
 
 The checks, in order. 1-3 reject a value, 4-8 flag it and the day. A flagged value still counts,
@@ -19,6 +21,8 @@ except one outside the band (6): it is left out of every number of the day and o
   4 official_near        within official_near_pct of the same day's official rate
   5 stale_date           the post carries a date more than stale_date_days from its own date
   6 band                 outside ±band_pct of the median of the last band_days daily rates
+    level_shift          the second day in a row (with prices) with most values outside the band on
+                         the same side: those values are kept as the new level, the band restarts
   7 big_move             more than big_move_pct from the last daily rate, and no other
                          independent source the same day agrees within agree_pct
   8 sources_disagree     the closes of two independent sources differ by more than agree_pct
@@ -28,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import os
 import re
 import statistics
@@ -47,7 +52,7 @@ from parse import OfficialRate, dates_in_text, parse_official, parse_post
 from sample_for_labeling import load_posts
 
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-CHECKS = ("grounding", "hard_range", "kind", "official_near", "stale_date", "band", "big_move",
+CHECKS = ("grounding", "hard_range", "kind", "official_near", "stale_date", "band", "level_shift", "big_move",
           "sources_disagree", "official")
 DAILY_COLUMNS = ["date", "rate", "rate_open", "rate_min", "rate_max", "sources_independent", "quotes_count",
                  "cheque_rate", "official_base", "official_with_tax", "premium_pct", "premium_with_tax_pct",
@@ -78,6 +83,8 @@ class Settings:
     big_move_pct: float = 5.0
     agree_pct: float = 2.0
     copy_minutes: int = 30
+    # Level shift: a day with more than this share of its values outside the band on one side.
+    level_shift_share: float = 0.5
     # A post whose text matches the pattern comes from that market, whatever channel posted it.
     source_markers: tuple[tuple[str, str], ...] = (("suqalmushir", r"سوق[_\s]المشير"),)
 
@@ -93,7 +100,7 @@ def load_settings(path: Path) -> Settings:
     daily = cfg.get("daily") or {}
     if not isinstance(daily, dict):
         raise ValueError("config: 'daily' must be a mapping")
-    known = {"hard_range", "weekend", "source_markers", *_PCT_KEYS, *_INT_KEYS}
+    known = {"hard_range", "weekend", "source_markers", "level_shift_share", *_PCT_KEYS, *_INT_KEYS}
     unknown = set(daily) - known
     if unknown:
         raise ValueError(f"config: unknown daily setting(s): {', '.join(sorted(unknown))}")
@@ -122,6 +129,11 @@ def load_settings(path: Path) -> Settings:
             if type(v) is not int or v < low:
                 raise ValueError(f"config: 'daily.{key}' must be an integer >= {low}")
             out[key] = v
+    if "level_shift_share" in daily:
+        v = daily["level_shift_share"]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v < 1:
+            raise ValueError("config: 'daily.level_shift_share' must be a number from 0 up to (not including) 1")
+        out["level_shift_share"] = float(v)
     if "weekend" in daily:
         wk = daily["weekend"]
         if not isinstance(wk, list) or not all(d in WEEKDAYS for d in wk):
@@ -285,6 +297,19 @@ def check_band(value: float, history: list[float], settings: Settings) -> str | 
         return None
     return (f"{value:g} is {(value / mid - 1) * 100:+.1f}% from the rolling median {mid:g} "
             f"of the last {len(history)} days (limit ±{settings.band_pct:g}%)")
+
+
+def level_shift_side(values: list[float], history: list[float], settings: Settings) -> int:
+    """+1 or -1 if more than level_shift_share of the values are outside the band above (+1) or
+    below (-1) the rolling median, else 0."""
+    if not values or not history:
+        return 0
+    mid = median(history)
+    for side in (1, -1):
+        out = sum(1 for v in values if check_band(v, history, settings) and (v > mid) == (side > 0))
+        if out > settings.level_shift_share * len(values):
+            return side
+    return 0
 
 
 def check_big_move(value: float, previous: float | None, confirmed: bool, settings: Settings) -> str | None:
@@ -512,6 +537,7 @@ def build(posts, settings: Settings, events: list[RegimeEvent]) -> BuildResult:
 
     daily = []
     history: list[float] = []
+    pending_side = 0  # side of the last day with prices, if it was mostly outside the band
     for d in _days(first_day, last_day):
         off = official_by_day.get(d.isoformat())
         fresh = off is not None and off["status"] != "stale"
@@ -523,14 +549,28 @@ def build(posts, settings: Settings, events: list[RegimeEvent]) -> BuildResult:
         # A value outside the band is left out of every number of the day (it cannot confirm
         # another value either). It stays in the failure log and still flags the day.
         band_reasons = [check_band(q.value, recent, settings) for q in day_quotes]
-        kept = [q for q, band in zip(day_quotes, band_reasons) if band is None]
-        for q, band in zip(day_quotes, band_reasons):
+        # Level shift: the second day in a row (days with no price do not break the row) with most
+        # values outside the band on the same side. Those values are kept, flagged level_shift, and
+        # the band starts again from this day, so the index follows the new level.
+        side = level_shift_side([q.value for q in day_quotes], recent, settings)
+        shifted = side != 0 and side == pending_side
+        if day_quotes:
+            pending_side = 0 if shifted else side
+        mid = median(recent) if recent else None
+        band_checks = [
+            ("level_shift", f"{band}; the second day in a row mostly outside the band on this side: "
+                            f"taken as the new level")
+            if band and shifted and (q.value > mid) == (side > 0) else ("band", band)
+            for q, band in zip(day_quotes, band_reasons)
+        ]
+        kept = [q for q, (check, reason) in zip(day_quotes, band_checks) if check == "level_shift" or reason is None]
+        for q, band_check in zip(day_quotes, band_checks):
             confirmed = any(o.source != q.source and _pct(o.value, q.value) <= settings.agree_pct
                             for o in kept)
             for check, reason in (
                 ("official_near", check_official_near(q.value, base, settings)),
                 ("stale_date", check_stale_date(q.text, d, settings)),
-                ("band", band),
+                band_check,
                 ("big_move", check_big_move(q.value, previous, confirmed, settings)),
             ):
                 if reason:
@@ -567,7 +607,8 @@ def build(posts, settings: Settings, events: list[RegimeEvent]) -> BuildResult:
                 "premium_with_tax_pct": _fmt(premium(rate, with_tax), 2) if with_tax else "",
                 "raw_ids": ";".join(q.key for q in kept),
             })
-            history.append(rate)
+            # After a level shift the band starts again from the new level.
+            history = [rate] if shifted else history + [rate]
         if day_quotes:  # a day whose every value fell outside the band is flagged, with no number
             row.update({
                 "status": "flagged" if flags else "confirmed" if len(closes) >= 2 else "ok",
@@ -659,7 +700,8 @@ def report(result: BuildResult, event_lines: list[str], published: list[tuple[da
             "| check | effect | count |", "|---|---|---:|"]
     for check, n in sorted(checks.items(), key=lambda kv: (-kv[1], kv[0])):
         effect = ("rejected" if check in rejecting else "flags the day" if check == "sources_disagree"
-                  else "flagged, left out of the day" if check == "band" else "flagged")
+                  else "flagged, left out of the day" if check == "band"
+                  else "flagged, taken as the new level" if check == "level_shift" else "flagged")
         out.append(f"| {check} | {effect} | {n} |")
 
     status = Counter(r["status"] for r in result.official)
@@ -694,6 +736,29 @@ def report(result: BuildResult, event_lines: list[str], published: list[tuple[da
     out += ["", "### Regime events (data/ref/regime_events.csv) against the archive", ""]
     out += [f"- {line}" for line in event_lines] or ["- no events listed"]
     return "\n".join(out)
+
+
+def build_status(posts, daily: list[dict], now: datetime, settings: Settings) -> dict:
+    """data/clean/status.json: when this ran, the newest post per channel, the last complete day."""
+    newest: dict[str, object] = {}
+    for p in posts:
+        best = newest.get(p.channel)
+        if best is None or (p.date_utc, p.message_id) > (best.date_utc, best.message_id):
+            newest[p.channel] = p
+    today = now.astimezone(ZoneInfo(settings.timezone)).date().isoformat()
+    complete = [r for r in daily if r["date"] < today]  # today is not over yet
+    last = complete[-1] if complete else None
+    return {
+        "last_run_utc": _utc_text(now),
+        "channels": {ch: {"last_message_id": p.message_id, "last_message_utc": _utc_text(p.date_utc)}
+                     for ch, p in sorted(newest.items())},
+        "last_complete_day": None if last is None else
+        {"date": last["date"], "status": last["status"], "rate": last["rate"], "flags": last["flags"]},
+    }
+
+
+def _utc_text(t: datetime) -> str:
+    return t.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def update_readme(path: Path, text: str) -> None:
@@ -741,7 +806,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--readme", type=Path, default=ROOT / "README.md")
     parser.add_argument("--update-readme", action="store_true",
                         help="put the report between the daily-report markers in README.md")
+    parser.add_argument("--now", type=datetime.fromisoformat, default=None,
+                        help="time of this run for status.json, ISO with a timezone (default: the clock)")
     args = parser.parse_args(argv)
+    now = args.now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        print("ERROR: --now needs a timezone, like 2026-12-09T08:17:00+00:00", file=sys.stderr)
+        return 2
     ref = args.data_dir / "ref"
     try:
         settings = load_settings(args.config)
@@ -757,6 +828,8 @@ def main(argv: list[str] | None = None) -> int:
     write_csv(ref / "official_rates.csv", OFFICIAL_COLUMNS, result.official)
     write_csv(args.data_dir / "clean" / "daily.csv", DAILY_COLUMNS, result.daily)
     write_csv(args.data_dir / "logs" / "failure_log.csv", FAILURE_COLUMNS, result.failures)
+    status = build_status(posts.values(), result.daily, now, settings)
+    _atomic_write(args.data_dir / "clean" / "status.json", json.dumps(status, indent=2, ensure_ascii=False) + "\n")
     text = report(result, event_lines, published)
     print(text)
     if args.update_readme:

@@ -18,6 +18,10 @@ backfill_since: 2023-01-01
 # ... or after this many pages per channel per run (one page = ~20 posts).
 max_pages: 2000
 
+# Health check (python src/check_health.py, run by the scheduled workflow): fail when no channel
+# has a post newer than this many hours.
+health_max_silence_hours: 26
+
 # Daily index (python src/build_daily.py). Every limit the checks use.
 daily:
   hard_range: [3, 30]          # dinars per dollar; a usd_cash value outside is rejected
@@ -27,6 +31,8 @@ daily:
   stale_date_days: 1           # a date in the post more than this many days from the post date is flagged
   band_days: 7                 # rolling band: median of the last N daily rates ...
   band_pct: 15                 # ... a value further than this from it is flagged
+  level_shift_share: 0.5       # 2 days in a row with more than this share outside the band, same side:
+                               # the 2nd day is taken as the new level (level_shift)
   big_move_pct: 5              # a move bigger than this from the last daily rate is flagged, unless
   agree_pct: 2                 # another source agrees within this; also the limit for sources to agree
   copy_minutes: 30             # the same value from two channels this close in time is one source
