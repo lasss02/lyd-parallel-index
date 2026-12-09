@@ -439,6 +439,31 @@ With only 2 cheque prices, the cheque figure says little.
 
 11 سعر راجعهم المؤلف، و39 بمساعدة AI وراجعهم المؤلف.
 
+## Analysis (SQL)
+
+Questions asked of `data/clean/daily.csv` in SQL, so every number of an answer comes from a query
+file that can be run again. Results and odd things found: [`analysis/findings.md`](analysis/findings.md).
+
+```powershell
+python src/run_sql.py sql/01_yearly.sql                     # print the result as a table
+python src/run_sql.py sql/01_yearly.sql --today 2026-12-09  # as if run that day (exact same numbers again)
+```
+
+- `src/run_sql.py` loads daily.csv into an in-memory DuckDB table named `daily` (no database file),
+  then switches file access off, so a query can neither read nor write any file: the analysis only
+  reads, and never writes to `data/`.
+- Today (Tripoli time) is not over, so every query keeps `date < getvariable('today')`.
+- `sql/01_yearly.sql` first and last rate of each year · `02_volatility.sql` the 5 most volatile
+  months · `03_premium.sql` premium over the official rate per year · `04_weekday.sql` prices per
+  day of the week. Each file says at the top which days it keeps (flagged, no_data) and why.
+- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–04
+  with pandas.
+
+**Exercise.** In `sql/02_volatility.sql`, change the line `      AND rate IS NOT NULL` (in `days`)
+to `      AND rate IS NOT NULL AND status <> 'flagged'` and run the file again. November 2023 leaves
+the top 5, January 2024 comes in, and March 2026 becomes first: which days a query keeps changes
+its answer. Undo the change afterwards (`git checkout sql/02_volatility.sql`).
+
 ## Layout
 
 ```
@@ -457,6 +482,9 @@ src/sample_for_audit.py     pick 50 accepted prices and write labeling/audit.xls
 src/import_audit.py         check the filled audit.xlsx, print the accuracy, write tests/fixtures/audit.csv
 src/audit_sheet.py          sheet names, columns and allowed values shared by the two above
 src/check_health.py         fail on no new post (26 h) or no price (4 days); warn on one silent channel (72 h)
+src/run_sql.py              run one sql/*.sql file on daily.csv (DuckDB in memory, read-only), print a table
+sql/                        the analysis queries (see Analysis)
+analysis/findings.md        the answers, with the query each number comes from
 .github/workflows/daily.yml the scheduled run on GitHub Actions (see Automation)
 config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages,
                             the health check limits (health_*), and every limit of the daily index (daily:)

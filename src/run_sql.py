@@ -1,0 +1,110 @@
+"""Run one SQL file against data/clean/daily.csv and print the result as a table.
+
+    python src/run_sql.py sql/01_yearly.sql
+    python src/run_sql.py sql/01_yearly.sql --today 2026-12-01   # as if run on that day
+
+What the SQL sees (DuckDB, in memory; no database file is made):
+  daily                 every row of daily.csv, read with read_csv and fixed column types
+  getvariable('today')  today's date in Tripoli (config.yaml timezone), or --today. Today is not
+                        over yet, so every query keeps `date < getvariable('today')`.
+
+Read-only: after daily.csv is loaded, file access is switched off and locked, so a query cannot
+read or write any file (data/ included). The file must hold one statement that returns rows.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import date, datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import duckdb
+import yaml
+
+from fetch import ROOT
+
+# daily.csv's columns, as build_daily.py writes them; empty cells are NULL.
+DAILY_TYPES = {
+    "date": "DATE", "rate": "DOUBLE", "rate_open": "DOUBLE", "rate_min": "DOUBLE", "rate_max": "DOUBLE",
+    "sources_independent": "INTEGER", "quotes_count": "INTEGER", "cheque_rate": "DOUBLE",
+    "official_base": "DOUBLE", "official_with_tax": "DOUBLE", "premium_pct": "DOUBLE",
+    "premium_with_tax_pct": "DOUBLE", "status": "VARCHAR", "flags": "VARCHAR", "raw_ids": "VARCHAR",
+}
+
+
+def tripoli_today(config: Path) -> date:
+    with Path(config).open(encoding="utf-8") as fh:
+        tz = (yaml.safe_load(fh) or {}).get("timezone", "Africa/Tripoli")
+    return datetime.now(ZoneInfo(tz)).date()
+
+
+def connect(daily_csv: Path, today: date) -> duckdb.DuckDBPyConnection:
+    """In-memory DuckDB with `daily` loaded and every file closed to the queries."""
+    if not Path(daily_csv).is_file():
+        raise FileNotFoundError(f"no such file: {daily_csv}")
+    con = duckdb.connect(":memory:")
+    columns = ", ".join(f"'{name}': '{kind}'" for name, kind in DAILY_TYPES.items())
+    path = str(daily_csv).replace("'", "''")
+    con.execute(f"CREATE TABLE daily AS SELECT * FROM read_csv('{path}', header = true, columns = {{{columns}}})")
+    con.execute(f"SET VARIABLE today = DATE '{today.isoformat()}'")
+    con.execute("SET enable_external_access = false")
+    con.execute("SET lock_configuration = true")
+    return con
+
+
+def run(sql_file: Path, daily_csv: Path, today: date) -> tuple[list[str], list[tuple]]:
+    """(column names, rows) of the SQL file's result."""
+    sql = Path(sql_file).read_text(encoding="utf-8")
+    con = connect(daily_csv, today)
+    try:
+        cur = con.execute(sql)
+        if cur.description is None:
+            raise ValueError(f"{sql_file}: the last statement returns no rows (is it a SELECT?)")
+        return [d[0] for d in cur.description], cur.fetchall()
+    finally:
+        con.close()
+
+
+def _cell(value) -> str:
+    """The value as it is (str of a float is its shortest exact form: no digit is dropped)."""
+    return "" if value is None else str(value)
+
+
+def format_table(columns: list[str], rows: list[tuple]) -> str:
+    """Plain text table: text left, numbers right."""
+    cells = [[_cell(v) for v in row] for row in rows]
+    widths = [max([len(c)] + [len(r[i]) for r in cells]) for i, c in enumerate(columns)]
+    numeric = [all(isinstance(row[i], (int, float)) or row[i] is None for row in rows) for i in range(len(columns))]
+
+    def line(values):
+        return " | ".join(v.rjust(w) if num else v.ljust(w) for v, w, num in zip(values, widths, numeric)).rstrip()
+
+    return "\n".join([line(columns), "-+-".join("-" * w for w in widths)] + [line(r) for r in cells])
+
+
+def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("sql_file", type=Path)
+    parser.add_argument("--daily", type=Path, default=ROOT / "data" / "clean" / "daily.csv")
+    parser.add_argument("--config", type=Path, default=ROOT / "config.yaml")
+    parser.add_argument("--today", type=date.fromisoformat, default=None,
+                        help="treat this day as today (it and later days are left out); default: today in Tripoli")
+    args = parser.parse_args(argv)
+    try:
+        today = args.today or tripoli_today(args.config)
+        columns, rows = run(args.sql_file, args.daily, today)
+    except (OSError, ValueError, yaml.YAMLError, duckdb.Error) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    print(f"-- {args.sql_file.as_posix()} on {args.daily.name}, days before {today} (today, not over, left out)")
+    print(format_table(columns, rows))
+    print(f"({len(rows)} rows)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

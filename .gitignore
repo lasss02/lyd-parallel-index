@@ -12,3 +12,7 @@ Thumbs.db
 
 # Secrets (none needed today, ignore just in case)
 .env
+
+# DuckDB database files (src/run_sql.py works in memory and makes none; just in case)
+*.duckdb
+*.duckdb.wal

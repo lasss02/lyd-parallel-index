@@ -6,3 +6,7 @@ pytest==9.2.0
 tzdata==2026.6
 # Writes and reads the manual labeling workbook (labeling/labels.xlsx).
 openpyxl==3.1.5
+# SQL analysis of data/clean/daily.csv (src/run_sql.py, sql/).
+duckdb==2.0.1
+# Only for tests/test_run_sql.py: checks the SQL results against a second computation.
+pandas==3.1.2
