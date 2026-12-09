@@ -1,0 +1,79 @@
+# Fetch new posts, rebuild the daily index and commit the result, three times a day.
+# See "Automation" in README.md.
+name: Daily update
+
+on:
+  schedule:
+    # 08:17, 12:17 and 16:17 UTC = 10:17, 14:17 and 18:17 in Libya (UTC+2, no daylight saving).
+    - cron: "17 8,12,16 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+# One run at a time; a run that starts while another is going waits for it.
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # full history, so "git pull --rebase" always finds the common commit
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install requirements
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        run: python -m pytest -q
+
+      - name: Fetch new posts
+        id: fetch
+        # A failed fetch still keeps what it stored: note the exit code, go on, fail at the end.
+        run: |
+          set +e
+          python src/fetch.py
+          code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -ne 0 ]; then
+            echo "::error::fetch.py exited with $code. Going on so that what it fetched is kept; the job fails at the end."
+          fi
+
+      - name: Build the daily index
+        run: python src/build_daily.py --update-readme
+
+      - name: Commit and push if anything changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data README.md
+          # status.json changes on every run (its clock); alone it is not worth a commit.
+          if git diff --cached --quiet -- . ':(exclude)data/clean/status.json'; then
+            echo "Nothing new to commit."
+            git reset -q
+            exit 0
+          fi
+          git commit -q -m "Scheduled update $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git pull --rebase
+          git push
+          git log -1 --stat
+
+      - name: Health check (a new post in the last 26 hours)
+        run: python src/check_health.py
+
+      - name: Fail if fetch failed
+        if: ${{ !cancelled() && steps.fetch.outcome == 'success' && steps.fetch.outputs.exit_code != '0' }}
+        run: |
+          echo "::error::fetch.py failed (exit code ${{ steps.fetch.outputs.exit_code }}). See the 'Fetch new posts' step."
+          exit 1

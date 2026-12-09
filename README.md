@@ -4,7 +4,11 @@ An open daily record of the Libyan dinar's parallel-market (black-market) dollar
 built from public Telegram channels that post prices.
 
 **Done so far:** collect and archive raw posts, extract prices with rules (no LLM), check them, and
-build one rate per day (`data/clean/daily.csv`). A public page and scheduled runs come later.
+build one rate per day (`data/clean/daily.csv`), three times a day on GitHub Actions (see
+[Automation](#automation)). A public page comes later.
+
+> **Since the scheduled runs started: do not run `fetch.py` on your own machine, and always
+> `git pull` before any work.** GitHub fetches and commits `data/` and this README by itself.
 
 Sources (see `config.yaml`): [`suqalmushir`](https://t.me/s/suqalmushir), [`lydollar`](https://t.me/s/lydollar).
 
@@ -64,6 +68,44 @@ Progress is printed every 25 pages. It stops, per channel, at the first of:
 
 Read-only. Per channel: distinct posts, first and last date, days with at least one post, and the
 longest run of days with no post.
+
+## Automation
+
+`.github/workflows/daily.yml` runs on GitHub Actions **three times a day: 10:17, 14:17 and 18:17
+Libya time** (08:17, 12:17, 16:17 UTC; GitHub may start a scheduled run some minutes late).
+One run at a time. Each run:
+
+1. checks out the repository, sets up Python 3.12 (pip cache) and installs `requirements.txt`;
+2. runs the tests (a failure stops the run before anything is fetched);
+3. runs `src/fetch.py`. If it fails, the exit code is kept and the run goes on, so the posts it did
+   store are not lost;
+4. runs `src/build_daily.py --update-readme` (daily index, official rates, failure log,
+   `data/clean/status.json`, and the report in this README);
+5. commits `data/` and `README.md` as `github-actions[bot]` with the message
+   `Scheduled update <date and time UTC>`, **only if something changed** (a new `status.json` alone
+   is not committed), then `git pull --rebase` and `git push`;
+6. health check, `src/check_health.py`: fails if **no** channel has a post newer than 26 hours
+   (`health_max_silence_hours` in `config.yaml`), with a message naming each channel's newest post;
+7. fails (red) if `fetch.py` failed in step 3.
+
+**Run it by hand:** on GitHub, Actions → *Daily update* → *Run workflow*, or
+
+```powershell
+gh workflow run daily.yml
+gh run watch
+```
+
+**How to know it stopped:**
+- a red run on the Actions page; GitHub e-mails failed scheduled runs to the person who last changed
+  the workflow's schedule (Settings → Notifications → Actions on github.com);
+- `data/clean/status.json`: `last_message_utc` of each channel, and `last_complete_day`, should be
+  recent (the newest commit by `github-actions[bot]` should be from today);
+- if GitHub shows *This scheduled workflow is disabled* (it does that to repositories with no activity
+  for a long time), press *Enable workflow* on the Actions page.
+
+**Rule: since the scheduled runs started, do not run `fetch.py` on your own machine, and always
+`git pull` before any work.** Two machines writing `data/raw` would give two copies of new posts in
+different commits and merge conflicts.
 
 ## Raw data
 
@@ -221,6 +263,7 @@ the same archive always gives the same files. It only reads `data/raw`. Every li
 | `data/ref/published_rates.csv` | rates quoted in the news, only to compare against (kept by hand). |
 | `data/clean/daily.csv` | one row per day (see below). |
 | `data/logs/failure_log.csv` | every rejected or flagged value: date, channel, message_id, value, check, reason. |
+| `data/clean/status.json` | when `build_daily.py` last ran (UTC), the newest post of each channel, and the last complete day in `daily.csv` (before today, Tripoli time) with its status and rate. The only output that depends on the clock. |
 
 **Checks.** 1–3 reject a value; 4–8 flag it and the day is `flagged`. A flagged value still counts,
 except one outside the band (6): it is left out of every number of the day and is only in the log.
@@ -232,6 +275,13 @@ except one outside the band (6): it is left out of every number of the day and i
 5. `stale_date`: the post carries a date more than 1 day away from its own date (broken dates such as
    `25025/1/19` are ignored).
 6. `band`: more than ±15% from the median of the last 7 daily rates.
+   - `level_shift`: the band would trap the index after a real jump of more than 15%: every new price
+     falls outside it and is left out, and the band (made of kept days only) never moves. So when two
+     days in a row that have prices (a day with no price between them does not break the row) have
+     **more than half** of their prices outside the band **on the same side**, the second day's prices
+     on that side are kept, flagged `level_shift`, and the band starts again from that day. The first
+     day stays `flagged` (left out, as above). Share in `config.yaml`: `daily.level_shift_share`.
+     It has never fired on the archive so far.
 7. `big_move`: more than 5% from the last daily rate, and no other independent source that day agrees
    within 2%.
 8. `sources_disagree`: the closes of two independent sources differ by more than 2%.
@@ -250,8 +300,8 @@ Days with a `stale` official rate have no official rate and no premium.
 
 **Limits.** Public holidays are counted as work days for the official rate. A flagged price still
 counts in the rate (the flag says to look at it), unless it is outside the band. The rolling band and
-the big-move check compare with the earlier daily rates, flagged days included, so the index follows a real jump instead of flagging
-every day after it.
+the big-move check compare with the earlier daily rates, flagged days included, so the index follows
+a real jump instead of flagging every day after it.
 
 The report below is written by `build_daily.py --update-readme`:
 
@@ -367,11 +417,14 @@ src/build_daily.py          checks + official rate + daily index, rebuilt from d
 src/sample_for_audit.py     pick 50 accepted prices and write labeling/audit.xlsx (read-only on data/raw)
 src/import_audit.py         check the filled audit.xlsx, print the accuracy, write tests/fixtures/audit.csv
 src/audit_sheet.py          sheet names, columns and allowed values shared by the two above
+src/check_health.py         fail if no channel has a post in the last 26 hours (reads status.json)
+.github/workflows/daily.yml the scheduled run on GitHub Actions (see Automation)
 config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages,
-                            and every limit of the daily index (daily:)
+                            health_max_silence_hours, and every limit of the daily index (daily:)
 data/raw/                   the archive (committed)
 data/ref/                   official_rates.csv (built), regime_events.csv and published_rates.csv (by hand)
 data/clean/daily.csv        the daily index (built)
+data/clean/status.json      last run, newest post per channel, last complete day (built)
 data/logs/failure_log.csv   every rejected or flagged value (built)
 labeling/labels.xlsx        the labeling workbook
 labeling/audit.xlsx         the price audit workbook (50 prices, answers filled by hand)
