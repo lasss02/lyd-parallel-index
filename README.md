@@ -86,8 +86,17 @@ One run at a time. Each run:
 5. commits `data/`, `docs/data/` and `README.md` as `github-actions[bot]` with the message
    `Scheduled update <date and time UTC>`, **only if something changed** (a new `status.json` or
    `meta.json` alone is not committed), then `git pull --rebase` and `git push`;
-6. health check, `src/check_health.py`: fails if **no** channel has a post newer than 26 hours
-   (`health_max_silence_hours` in `config.yaml`), with a message naming each channel's newest post;
+6. health check, `src/check_health.py` (limits in `config.yaml`), with a message naming each
+   channel's newest post and the last day with a price:
+   - fails if **no** channel has a post newer than 26 hours (`health_max_silence_hours`);
+   - fails if the last day with a price is more than 4 days back, Tripoli time
+     (`health_max_price_gap_days`). This catches a channel that keeps posting in a shape the parser
+     no longer reads. 4 is the smallest limit with no false alarm on the archive: replayed at the
+     three run times over 2023–2026, the longest gap with no price was 4 days, five times (Eid
+     al-Fitr 2023 and 2025, Eid al-Adha 2025 and 2026, and Storm Daniel in September 2023, when the
+     channels posted only official rates and news). A limit of 3 would have raised those five alarms;
+   - warns, without failing, if one channel has no post newer than 72 hours
+     (`health_channel_warn_hours`); the warning shows on the run's page;
 7. fails (red) if `fetch.py` failed in step 3.
 
 **Run it by hand:** on GitHub, Actions → *Daily update* → *Run workflow*, or
@@ -100,8 +109,8 @@ gh run watch
 **How to know it stopped:**
 - a red run on the Actions page; GitHub e-mails failed scheduled runs to the person who last changed
   the workflow's schedule (Settings → Notifications → Actions on github.com);
-- `data/clean/status.json`: `last_message_utc` of each channel, and `last_complete_day`, should be
-  recent (the newest commit by `github-actions[bot]` should be from today);
+- `data/clean/status.json`: `last_message_utc` of each channel, `last_complete_day` and
+  `last_price_day` should be recent (the newest commit by `github-actions[bot]` should be from today);
 - if GitHub shows *This scheduled workflow is disabled* (it does that to repositories with no activity
   for a long time), press *Enable workflow* on the Actions page.
 
@@ -291,9 +300,9 @@ the same archive always gives the same files. It only reads `data/raw`. Every li
 | `data/ref/official_rates.csv` | central bank rate per day from the channels' official posts: buy, sell, base (sell, or the only number), the tax the post states, the rate with tax, the post it came from. A day with no post reuses the last rate for up to 3 work days (`carried`), then it is `stale` and not used. |
 | `data/ref/regime_events.csv` | exchange regime events, **kept by hand** from news reports. A dated event with a `tax_pct` sets the tax from that day on (2026-01-18: tax ended). |
 | `data/ref/published_rates.csv` | rates quoted in the news, only to compare against (kept by hand). |
-| `data/clean/daily.csv` | one row per day (see below). |
+| `data/clean/daily.csv` | one row per day (see below). The last row is usually today, Tripoli time: that day is not over and its numbers still move until the next day's first run. The public page shows complete days only. |
 | `data/logs/failure_log.csv` | every rejected or flagged value: date, channel, message_id, value, check, reason. |
-| `data/clean/status.json` | when `build_daily.py` last ran (UTC), the newest post of each channel, and the last complete day in `daily.csv` (before today, Tripoli time) with its status and rate. The only output that depends on the clock. |
+| `data/clean/status.json` | when `build_daily.py` last ran (UTC), the newest post of each channel, the last complete day in `daily.csv` (before today, Tripoli time) with its status and rate, and the last day with a price (today included), which the health check reads. The only output that depends on the clock. |
 
 **Checks.** 1–3 reject a value; 4–8 flag it and the day is `flagged`. A flagged value still counts,
 except one outside the band (6): it is left out of every number of the day and is only in the log.
@@ -447,14 +456,14 @@ src/build_daily.py          checks + official rate + daily index, rebuilt from d
 src/sample_for_audit.py     pick 50 accepted prices and write labeling/audit.xlsx (read-only on data/raw)
 src/import_audit.py         check the filled audit.xlsx, print the accuracy, write tests/fixtures/audit.csv
 src/audit_sheet.py          sheet names, columns and allowed values shared by the two above
-src/check_health.py         fail if no channel has a post in the last 26 hours (reads status.json)
+src/check_health.py         fail on no new post (26 h) or no price (4 days); warn on one silent channel (72 h)
 .github/workflows/daily.yml the scheduled run on GitHub Actions (see Automation)
 config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages,
-                            health_max_silence_hours, and every limit of the daily index (daily:)
+                            the health check limits (health_*), and every limit of the daily index (daily:)
 data/raw/                   the archive (committed)
 data/ref/                   official_rates.csv (built), regime_events.csv and published_rates.csv (by hand)
 data/clean/daily.csv        the daily index (built)
-data/clean/status.json      last run, newest post per channel, last complete day (built)
+data/clean/status.json      last run, newest post per channel, last complete day, last day with a price (built)
 docs/index.html             the public page (GitHub Pages, from docs/ on main)
 docs/data/                  daily.json and meta.json for the page (built)
 data/logs/failure_log.csv   every rejected or flagged value (built)

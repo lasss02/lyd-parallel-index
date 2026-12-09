@@ -18,9 +18,15 @@ backfill_since: 2023-01-01
 # ... or after this many pages per channel per run (one page = ~20 posts).
 max_pages: 2000
 
-# Health check (python src/check_health.py, run by the scheduled workflow): fail when no channel
-# has a post newer than this many hours.
+# Health check (python src/check_health.py, run by the scheduled workflow).
+# Fail when no channel has a post newer than this many hours.
 health_max_silence_hours: 26
+# Fail when the last day with a price is more than this many days back (Tripoli time): posts may keep
+# coming while none is read as a price. 4 = the smallest value with no false alarm on the archive
+# (2023-2026, replayed at the three run times): the longest real gap was 4 days (Eid, Storm Daniel).
+health_max_price_gap_days: 4
+# Warn (do not fail) when one channel has no post newer than this many hours.
+health_channel_warn_hours: 72
 
 # Daily index (python src/build_daily.py). Every limit the checks use.
 daily:

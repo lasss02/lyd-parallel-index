@@ -9,7 +9,8 @@ Reads   data/raw/*.jsonl                 latest version of each post (newest fet
 Writes  data/ref/official_rates.csv      central bank rate per day: posted, carried or stale
         data/clean/daily.csv             one row per day, with status and flags
         data/logs/failure_log.csv        every rejected or flagged value: the check and why
-        data/clean/status.json           time of this run, newest post per channel, last complete day
+        data/clean/status.json           time of this run, newest post per channel, last complete day,
+                                         last day with a price (read by check_health.py)
                                          (the only output that changes with the clock, not the input)
 Every limit is in config.yaml under `daily:`. data/raw is only read.
 
@@ -747,12 +748,16 @@ def build_status(posts, daily: list[dict], now: datetime, settings: Settings) ->
             newest[p.channel] = p
     complete = complete_days(daily, now, settings)
     last = complete[-1] if complete else None
+    # Today counts here: check_health.py fails when this is too old (posts arrive, no price is read).
+    priced = next((r for r in reversed(daily) if r["rate"]), None)
     return {
         "last_run_utc": _utc_text(now),
         "channels": {ch: {"last_message_id": p.message_id, "last_message_utc": _utc_text(p.date_utc)}
                      for ch, p in sorted(newest.items())},
         "last_complete_day": None if last is None else
         {"date": last["date"], "status": last["status"], "rate": last["rate"], "flags": last["flags"]},
+        "last_price_day": None if priced is None else
+        {"date": priced["date"], "status": priced["status"], "rate": priced["rate"]},
     }
 
 

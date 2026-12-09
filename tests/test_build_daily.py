@@ -550,6 +550,7 @@ def test_main_writes_the_three_files_and_reads_events(tmp_path, capsys):
         "last_run_utc": "2026-12-04T08:17:00Z",
         "channels": {"lydollar": {"last_message_id": 2, "last_message_utc": "2026-12-03T08:00:00Z"}},
         "last_complete_day": {"date": "2026-12-03", "status": "ok", "rate": "11.3200", "flags": ""},
+        "last_price_day": {"date": "2026-12-03", "status": "ok", "rate": "11.3200"},
     }
     page = json.loads((tmp_path / "docs" / "data" / "daily.json").read_text(encoding="utf-8"))
     assert [d["date"] for d in page] == ["2026-12-03"]
@@ -619,8 +620,10 @@ def test_status_leaves_out_today_and_takes_the_newest_post_per_channel():
     assert status["channels"]["lydollar"] == {"last_message_id": 4, "last_message_utc": "2026-12-09T07:00:00Z"}
     assert status["channels"]["suqalmushir"]["last_message_id"] == 9
     assert status["last_complete_day"]["date"] == "2026-12-08"
+    # The last day with a price counts today: the health check wants the newest price there is.
+    assert status["last_price_day"] == {"date": "2026-12-09", "status": "ok", "rate": "11.3100"}
     assert bd.build_status([], [], now, SETTINGS) == {"last_run_utc": "2026-12-08T23:30:00Z", "channels": {},
-                                                       "last_complete_day": None}
+                                                       "last_complete_day": None, "last_price_day": None}
 
 
 def test_main_refuses_a_broken_events_file(tmp_path, capsys):
