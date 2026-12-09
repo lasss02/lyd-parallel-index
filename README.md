@@ -381,10 +381,10 @@ posted 914, carried 478, stale 39.
 
 ### Regime events (data/ref/regime_events.csv) against the archive
 
-- 2024-03 ضريبة 27% على بيع النقد الأجنبي: first official post with 27% tax 2024-03-24 (lydollar:6024), last 2024-09-30 (lydollar:9123); first news post 2024-03-04 (lydollar:5558)
+- 2024-03-24 ضريبة 27% على بيع النقد الأجنبي: first official post with 27% tax 2024-03-24 (lydollar:6024), last 2024-09-30 (lydollar:9123); first news post 2024-03-04 (lydollar:5558)
 - 2024-10 الضريبة 20%: first official post with 20% tax 2024-10-07 (lydollar:9272), last 2024-11-20 (lydollar:10089); first news post 2024-10-07 (lydollar:9268)
 - 2024-11 الضريبة 15%: first official post with 15% tax 2024-11-21 (lydollar:10110), last 2026-01-29 (lydollar:17157); first news post 2024-10-07 (lydollar:9268)
-- 2025-04-06 تخفيض الدينار 13.3%: official rate 4.8492 (2025-03-27) -> 5.5677 (2025-04-06): dinar -12.9% (list says 13.3%); first news post 2025-03-19 (lydollar:11955)
+- 2025-04-06 تخفيض الدينار 12.9% (الأخبار قالت 13.3%): official rate 4.8492 (2025-03-27) -> 5.5677 (2025-04-06): dinar -12.9% (list says 12.9%); first news post 2025-03-19 (lydollar:11955)
 - 2026-01-18 تخفيض 14.7% وإلغاء الضريبة: official posts still state a tax after it: until 2026-01-29 (15%, lydollar:17157), 9 posts; official rate 5.4473 (2026-01-15) -> 6.3896 (2026-01-19): dinar -14.7% (list says 14.7%); first news post 2026-01-18 (lydollar:16970)
 - 2026-04 ضخ ملياري دولار: first news post 2026-04-30 (lydollar:18716)
 - 2026-11-29 قرار تقليص الفجوة: first news post 2026-11-30 (lydollar:21746)

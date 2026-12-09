@@ -1,5 +1,5 @@
 {
-  "last_run_utc": "2026-12-09T11:48:28Z",
+  "last_run_utc": "2026-12-09T12:19:28Z",
   "first_day": "2023-01-01",
   "last_complete_day": {
     "date": "2026-12-08",
@@ -56,7 +56,7 @@
   ],
   "regime_events": [
     {
-      "date": "2024-03",
+      "date": "2024-03-24",
       "event": "ضريبة 27% على بيع النقد الأجنبي",
       "tax_pct": 27.0,
       "devaluation_pct": null
@@ -75,9 +75,9 @@
     },
     {
       "date": "2025-04-06",
-      "event": "تخفيض الدينار 13.3%",
+      "event": "تخفيض الدينار 12.9% (الأخبار قالت 13.3%)",
       "tax_pct": null,
-      "devaluation_pct": 13.3
+      "devaluation_pct": 12.9
     },
     {
       "date": "2026-01-18",
