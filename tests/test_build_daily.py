@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -550,7 +551,60 @@ def test_main_writes_the_three_files_and_reads_events(tmp_path, capsys):
         "channels": {"lydollar": {"last_message_id": 2, "last_message_utc": "2026-12-03T08:00:00Z"}},
         "last_complete_day": {"date": "2026-12-03", "status": "ok", "rate": "11.3200", "flags": ""},
     }
+    page = json.loads((tmp_path / "docs" / "data" / "daily.json").read_text(encoding="utf-8"))
+    assert [d["date"] for d in page] == ["2026-12-03"]
+    assert json.loads((tmp_path / "docs" / "data" / "meta.json").read_text(encoding="utf-8"))["last_complete_day"]
     assert bd.main(["--raw-dir", str(raw), "--data-dir", str(out), "--now", "2026-12-04T08:17"]) == 2
+
+
+def test_page_data_has_every_complete_day_and_not_today():
+    posts = [post("lydollar", 1, "2026-12-01", "09:00", OFFICIAL_TEXT.format("6.4985")),
+             post("lydollar", 2, "2026-12-01", "10:00", "الدولار=11.32"),
+             post("lydollar", 3, "2026-12-03", "10:00", "الدولار=11.30"),
+             post("lydollar", 4, "2026-12-04", "10:00", "الدولار=11.40")]
+    result = build(posts)
+    events = [bd.RegimeEvent("2026-11-29", "gap", None, None, "x", "news"),
+              bd.RegimeEvent("2026-04", "injection", None, None, "y", "news")]
+    published = [(date(2026, 12, 3), 11.32, "news"), (date(2026, 12, 4), 11.5, "news")]
+    audit = {"correct": 50, "total": 50, "wilson_low": 0.9287, "wilson_high": 1.0}
+    now = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)  # 10:00 on 2026-12-04 in Tripoli
+    days, meta = bd.page_data(result.daily, now, SETTINGS, events, published, audit)
+    assert [d["date"] for d in days] == ["2026-12-01", "2026-12-02", "2026-12-03"]
+    assert days[0] == {"date": "2026-12-01", "rate": 11.32, "cheque_rate": None, "official_base": 6.4985,
+                       "premium_pct": 74.19, "status": "ok"}
+    assert days[1]["status"] == "no_data" and days[1]["rate"] is None
+    assert meta["last_complete_day"]["date"] == "2026-12-03" and meta["last_complete_day"]["rate"] == 11.3
+    assert meta["status_counts"] == {"confirmed": 0, "ok": 2, "flagged": 0, "no_data": 1}
+    assert meta["audit"] == audit and meta["last_run_utc"] == "2026-12-04T08:00:00Z"
+    assert meta["published"][0] == {"date": "2026-12-03", "news": 11.32, "ours": 11.3, "diff_pct": -0.18,
+                                    "status": "ok"}
+    assert meta["published"][1]["ours"] is None  # 2026-12-04 is today: not shown yet
+    assert [e["date"] for e in meta["regime_events"]] == ["2026-11-29", "2026-04"]
+    text = bd.page_json(days)
+    assert text.splitlines()[1].startswith('{"date": "2026-12-01"') and len(text.splitlines()) == 5
+    assert json.loads(text) == days
+
+
+def test_the_published_daily_json_has_every_complete_day_and_not_the_run_day():
+    docs = bd.ROOT / "docs" / "data"
+    days = json.loads((docs / "daily.json").read_text(encoding="utf-8"))
+    meta = json.loads((docs / "meta.json").read_text(encoding="utf-8"))
+    run = datetime.fromisoformat(meta["last_run_utc"])
+    with (bd.ROOT / "data" / "clean" / "daily.csv").open(encoding="utf-8", newline="") as fh:
+        all_days = [r["date"] for r in csv.DictReader(fh)]
+    run_day = run.astimezone(bd.ZoneInfo("Africa/Tripoli")).date().isoformat()
+    assert run_day not in [d["date"] for d in days]                         # the day of the run is not over
+    assert [d["date"] for d in days] == [d for d in all_days if d < run_day]  # every day before it is there
+    assert days[0]["date"] == "2023-01-01"
+
+
+def test_audit_result_comes_from_audit_csv(tmp_path):
+    path = tmp_path / "audit.csv"
+    path.write_text("row,correct\n1,yes\n2,no\n", encoding="utf-8")
+    result = bd.load_audit(path)
+    assert (result["correct"], result["total"]) == (1, 2)
+    assert bd.load_audit(tmp_path / "missing.csv") is None
+    assert bd.load_audit(bd.ROOT / "tests" / "fixtures" / "audit.csv")["wilson_low"] == 0.9287
 
 
 def test_status_leaves_out_today_and_takes_the_newest_post_per_channel():

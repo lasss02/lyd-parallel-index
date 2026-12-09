@@ -745,8 +745,7 @@ def build_status(posts, daily: list[dict], now: datetime, settings: Settings) ->
         best = newest.get(p.channel)
         if best is None or (p.date_utc, p.message_id) > (best.date_utc, best.message_id):
             newest[p.channel] = p
-    today = now.astimezone(ZoneInfo(settings.timezone)).date().isoformat()
-    complete = [r for r in daily if r["date"] < today]  # today is not over yet
+    complete = complete_days(daily, now, settings)
     last = complete[-1] if complete else None
     return {
         "last_run_utc": _utc_text(now),
@@ -755,6 +754,75 @@ def build_status(posts, daily: list[dict], now: datetime, settings: Settings) ->
         "last_complete_day": None if last is None else
         {"date": last["date"], "status": last["status"], "rate": last["rate"], "flags": last["flags"]},
     }
+
+
+# --------------------------------------------------------------------------- #
+# Data for the public page (docs/data)
+
+PAGE_DAY_FIELDS = ("date", "rate", "cheque_rate", "official_base", "premium_pct", "status")
+
+
+def _num(text: str) -> float | None:
+    return float(text) if text else None
+
+
+def complete_days(daily: list[dict], now: datetime, settings: Settings) -> list[dict]:
+    """Rows of days that are over (before today in Tripoli). Today's rate still moves."""
+    today = now.astimezone(ZoneInfo(settings.timezone)).date().isoformat()
+    return [r for r in daily if r["date"] < today]
+
+
+def load_audit(path: Path) -> dict | None:
+    """Result of the hand audit (tests/fixtures/audit.csv), or None if there is none yet."""
+    from import_audit import wilson
+    try:
+        with Path(path).open(encoding="utf-8", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+    except FileNotFoundError:
+        return None
+    if not rows:
+        return None
+    correct = sum(1 for r in rows if r["correct"] == "yes")
+    low, high = wilson(correct, len(rows))
+    return {"correct": correct, "total": len(rows), "wilson_low": round(low, 4), "wilson_high": round(high, 4)}
+
+
+def page_data(daily: list[dict], now: datetime, settings: Settings, events: list[RegimeEvent],
+              published: list[tuple[date, float, str]], audit: dict | None) -> tuple[list[dict], dict]:
+    """(daily.json, meta.json) for docs/data: complete days only."""
+    days = complete_days(daily, now, settings)
+    page_days = [{f: (r[f] if f in ("date", "status") else _num(r[f])) for f in PAGE_DAY_FIELDS} for r in days]
+    last = next((r for r in reversed(days) if r["status"] != "no_data"), None)
+    counts = Counter(r["status"] for r in days)
+    by_date = {r["date"]: r for r in days}
+    compared = []
+    for d, rate, _ in published:
+        r = by_date.get(d.isoformat())
+        ours = _num(r["rate"]) if r else None
+        compared.append({"date": d.isoformat(), "news": rate, "ours": ours,
+                         "diff_pct": round((ours / rate - 1) * 100, 2) if ours else None,
+                         "status": r["status"] if r else None})
+    meta = {
+        "last_run_utc": _utc_text(now),
+        "first_day": days[0]["date"] if days else None,
+        "last_complete_day": None if last is None else {
+            "date": last["date"], "rate": _num(last["rate"]), "status": last["status"],
+            "flags": last["flags"], "sources_independent": int(last["sources_independent"]),
+            "official_base": _num(last["official_base"]), "official_with_tax": _num(last["official_with_tax"]),
+            "premium_pct": _num(last["premium_pct"]), "premium_with_tax_pct": _num(last["premium_with_tax_pct"]),
+        },
+        "status_counts": {s: counts[s] for s in STATUSES},
+        "audit": audit,
+        "published": compared,
+        "regime_events": [{"date": e.date, "event": e.event, "tax_pct": e.tax_pct,
+                           "devaluation_pct": e.devaluation_pct} for e in events],
+    }
+    return page_days, meta
+
+
+def page_json(days: list[dict]) -> str:
+    """One day per line, so a new day is a one-line diff."""
+    return "[\n" + ",\n".join(json.dumps(d, ensure_ascii=False) for d in days) + "\n]\n"
 
 
 def _utc_text(t: datetime) -> str:
@@ -806,9 +874,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--readme", type=Path, default=ROOT / "README.md")
     parser.add_argument("--update-readme", action="store_true",
                         help="put the report between the daily-report markers in README.md")
+    parser.add_argument("--docs-dir", type=Path, default=None,
+                        help="where the page's daily.json and meta.json go (default: docs/data next to --data-dir)")
+    parser.add_argument("--audit", type=Path, default=ROOT / "tests" / "fixtures" / "audit.csv")
     parser.add_argument("--now", type=datetime.fromisoformat, default=None,
                         help="time of this run for status.json, ISO with a timezone (default: the clock)")
     args = parser.parse_args(argv)
+    docs = args.docs_dir or args.data_dir.parent / "docs" / "data"
     now = args.now or datetime.now(timezone.utc)
     if now.tzinfo is None:
         print("ERROR: --now needs a timezone, like 2026-12-09T08:17:00+00:00", file=sys.stderr)
@@ -819,6 +891,7 @@ def main(argv: list[str] | None = None) -> int:
         events = load_events(ref / "regime_events.csv")
         published = load_published(ref / "published_rates.csv")
         posts = load_posts(args.raw_dir, datetime.max.replace(tzinfo=timezone.utc))
+        audit = load_audit(args.audit)
     except (ValueError, OSError, KeyError, yaml.YAMLError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
@@ -830,6 +903,9 @@ def main(argv: list[str] | None = None) -> int:
     write_csv(args.data_dir / "logs" / "failure_log.csv", FAILURE_COLUMNS, result.failures)
     status = build_status(posts.values(), result.daily, now, settings)
     _atomic_write(args.data_dir / "clean" / "status.json", json.dumps(status, indent=2, ensure_ascii=False) + "\n")
+    page_days, meta = page_data(result.daily, now, settings, events, published, audit)
+    _atomic_write(docs / "daily.json", page_json(page_days))
+    _atomic_write(docs / "meta.json", json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
     text = report(result, event_lines, published)
     print(text)
     if args.update_readme:

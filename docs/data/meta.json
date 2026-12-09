@@ -1,0 +1,101 @@
+{
+  "last_run_utc": "2026-12-09T11:48:28Z",
+  "first_day": "2023-01-01",
+  "last_complete_day": {
+    "date": "2026-12-08",
+    "rate": 11.52,
+    "status": "ok",
+    "flags": "",
+    "sources_independent": 1,
+    "official_base": 6.5145,
+    "official_with_tax": 6.5145,
+    "premium_pct": 76.84,
+    "premium_with_tax_pct": 76.84
+  },
+  "status_counts": {
+    "confirmed": 430,
+    "ok": 942,
+    "flagged": 11,
+    "no_data": 55
+  },
+  "audit": {
+    "correct": 50,
+    "total": 50,
+    "wilson_low": 0.9287,
+    "wilson_high": 1.0
+  },
+  "published": [
+    {
+      "date": "2026-01-19",
+      "news": 9.08,
+      "ours": 9.075,
+      "diff_pct": -0.06,
+      "status": "confirmed"
+    },
+    {
+      "date": "2026-04-16",
+      "news": 7.9,
+      "ours": 7.875,
+      "diff_pct": -0.32,
+      "status": "confirmed"
+    },
+    {
+      "date": "2026-10-15",
+      "news": 10.3,
+      "ours": 10.19,
+      "diff_pct": -1.07,
+      "status": "ok"
+    },
+    {
+      "date": "2026-12-03",
+      "news": 11.32,
+      "ours": 11.32,
+      "diff_pct": 0.0,
+      "status": "ok"
+    }
+  ],
+  "regime_events": [
+    {
+      "date": "2024-03",
+      "event": "ضريبة 27% على بيع النقد الأجنبي",
+      "tax_pct": 27.0,
+      "devaluation_pct": null
+    },
+    {
+      "date": "2024-10",
+      "event": "الضريبة 20%",
+      "tax_pct": 20.0,
+      "devaluation_pct": null
+    },
+    {
+      "date": "2024-11",
+      "event": "الضريبة 15%",
+      "tax_pct": 15.0,
+      "devaluation_pct": null
+    },
+    {
+      "date": "2025-04-06",
+      "event": "تخفيض الدينار 13.3%",
+      "tax_pct": null,
+      "devaluation_pct": 13.3
+    },
+    {
+      "date": "2026-01-18",
+      "event": "تخفيض 14.7% وإلغاء الضريبة",
+      "tax_pct": 0.0,
+      "devaluation_pct": 14.7
+    },
+    {
+      "date": "2026-04",
+      "event": "ضخ ملياري دولار",
+      "tax_pct": null,
+      "devaluation_pct": null
+    },
+    {
+      "date": "2026-11-29",
+      "event": "قرار تقليص الفجوة",
+      "tax_pct": null,
+      "devaluation_pct": null
+    }
+  ]
+}
