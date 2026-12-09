@@ -81,8 +81,8 @@ def test_no_price_for_more_than_n_days_fails_even_when_posts_keep_coming():
     assert not health.ok
     assert health.errors == [
         "no price for 5 days: the last day with a price is 2026-12-04 (rate 11.5000, ok), limit 4 days "
-        "(Tripoli time). Posts still arrive but none is read as a price: has a channel changed how it "
-        "writes its prices? Compare the newest posts in data/raw with parse.py."]
+        "(Tripoli time). If posts still arrive, none of them is read as a price: has a channel changed "
+        "how it writes its prices? Compare the newest posts in data/raw with parse.py."]
 
 
 def test_a_price_n_days_old_is_still_fine():

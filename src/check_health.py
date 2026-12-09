@@ -103,8 +103,8 @@ def check(status: dict, channels: list[str], now: datetime, limits: Limits) -> H
             health.errors.append(
                 f"no price for {gap} days: the last day with a price is {last['date']} "
                 f"(rate {last['rate']}, {last['status']}), limit {limits.max_price_gap_days} days (Tripoli time). "
-                "Posts still arrive but none is read as a price: has a channel changed how it writes its "
-                "prices? Compare the newest posts in data/raw with parse.py.")
+                "If posts still arrive, none of them is read as a price: has a channel changed how it "
+                "writes its prices? Compare the newest posts in data/raw with parse.py.")
 
     # 3. One channel quiet for long: worth a look, not a failure.
     for ch, age in ages.items():
