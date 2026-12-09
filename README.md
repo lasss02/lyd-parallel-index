@@ -1,5 +1,7 @@
 # lyd-parallel-index — مؤشر الدولار الموازي الليبي
 
+**Public page: https://lasss02.github.io/lyd-parallel-index/**
+
 An open daily record of the Libyan dinar's parallel-market (black-market) dollar rate,
 built from public Telegram channels that post prices.
 
@@ -80,10 +82,10 @@ One run at a time. Each run:
 3. runs `src/fetch.py`. If it fails, the exit code is kept and the run goes on, so the posts it did
    store are not lost;
 4. runs `src/build_daily.py --update-readme` (daily index, official rates, failure log,
-   `data/clean/status.json`, and the report in this README);
-5. commits `data/` and `README.md` as `github-actions[bot]` with the message
-   `Scheduled update <date and time UTC>`, **only if something changed** (a new `status.json` alone
-   is not committed), then `git pull --rebase` and `git push`;
+   `data/clean/status.json`, the public page's `docs/data/*.json`, and the report in this README);
+5. commits `data/`, `docs/data/` and `README.md` as `github-actions[bot]` with the message
+   `Scheduled update <date and time UTC>`, **only if something changed** (a new `status.json` or
+   `meta.json` alone is not committed), then `git pull --rebase` and `git push`;
 6. health check, `src/check_health.py`: fails if **no** channel has a post newer than 26 hours
    (`health_max_silence_hours` in `config.yaml`), with a message naming each channel's newest post;
 7. fails (red) if `fetch.py` failed in step 3.
@@ -106,6 +108,34 @@ gh run watch
 **Rule: since the scheduled runs started, do not run `fetch.py` on your own machine, and always
 `git pull` before any work.** Two machines writing `data/raw` would give two copies of new posts in
 different commits and merge conflicts.
+
+## Public page
+
+https://lasss02.github.io/lyd-parallel-index/ is served by GitHub Pages from `docs/` on `main`.
+
+- `docs/index.html` is one file (HTML, CSS, JS). The only outside script is Chart.js 4.6.3 from
+  `cdn.jsdelivr.net`, pinned with a subresource-integrity hash.
+- It reads `docs/data/daily.json` and `docs/data/meta.json`, which `build_daily.py` writes on every run
+  and the workflow commits:
+  - `daily.json`: every **complete** day (before today, Tripoli time; today's rate still moves) with
+    `date`, `rate`, `cheque_rate`, `official_base`, `premium_pct`, `status`;
+  - `meta.json`: time of the run, the last complete day with a price, days per status, the hand audit
+    (from `tests/fixtures/audit.csv`), the comparison with news rates, and the regime events.
+- The page shows: the last close, premium, day status and official rate; a "Last updated" badge
+  (red after 26 hours: the scheduled runs may have stopped); a chart of the parallel and official
+  rates since 2023 with the regime events (3M / 1Y / All); the last 14 complete days; data quality;
+  links to this repository, `daily.csv` and this README; and a disclaimer in English and Arabic.
+- No phone numbers, no names of people, no links to the channels. Author: lasss02.
+- "Last updated" is the time of the last run that committed something (a run with nothing new does
+  not commit `meta.json`); with channels posting daily that is never more than a few hours.
+
+To look at it locally (it needs a web server, `file://` cannot load the JSON):
+
+```powershell
+.\.venv\Scripts\python.exe -m http.server 8765 --directory docs
+```
+
+then open http://localhost:8765/.
 
 ## Raw data
 
@@ -425,6 +455,8 @@ data/raw/                   the archive (committed)
 data/ref/                   official_rates.csv (built), regime_events.csv and published_rates.csv (by hand)
 data/clean/daily.csv        the daily index (built)
 data/clean/status.json      last run, newest post per channel, last complete day (built)
+docs/index.html             the public page (GitHub Pages, from docs/ on main)
+docs/data/                  daily.json and meta.json for the page (built)
 data/logs/failure_log.csv   every rejected or flagged value (built)
 labeling/labels.xlsx        the labeling workbook
 labeling/audit.xlsx         the price audit workbook (50 prices, answers filled by hand)

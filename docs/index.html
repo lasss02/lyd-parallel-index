@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libyan Parallel Market USD/LYD Index</title>
+<meta name="description" content="Daily close of the Libyan dinar's parallel-market US dollar rate, from prices posted publicly. Complete days only.">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11, 11, 11, 0.10);
+    --series-1: #257de0;   /* parallel market */
+    --series-2: #f47230;   /* official rate */
+    --good: #0aac23;
+    --good-ink: #006c10;
+    --warning: #fbb315;
+    --warning-ink: #8a5a00;
+    --critical: #dc3c3d;
+    --critical-ink: #b3261e;
+    --focus: #1757ac;
+    --radius: 10px;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic", Tahoma, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface: #191919;
+      --ink: #efefef;
+      --ink-2: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --border: rgba(255, 255, 255, 0.10);
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --good-ink: #53c556;
+      --warning-ink: #fbb315;
+      --critical-ink: #f08080;
+      --focus: #84b9f3;
+    }
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 16px/1.5 var(--font);
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+  a { color: var(--series-1); text-underline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+  .skip { position: absolute; left: -9999px; top: 8px; }
+  .skip:focus { left: 16px; background: var(--surface); padding: 8px 12px; z-index: 10; }
+  .visually-hidden {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  [lang="ar"] { font-family: "Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, var(--font); }
+
+  header.wrap {
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+    gap: 12px 24px; padding-top: 28px; padding-bottom: 20px;
+  }
+  h1 { font-size: clamp(1.35rem, 1rem + 1.6vw, 1.9rem); line-height: 1.2; margin: 0; letter-spacing: -0.01em; }
+  .subtitle { margin: 4px 0 0; font-size: 1.15rem; color: var(--ink-2); }
+  .badge {
+    margin: 0; display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--surface); font-size: 0.875rem; color: var(--ink-2);
+  }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: none; }
+  .badge.stale { color: var(--critical-ink); border-color: var(--critical); }
+  .badge.stale .dot { background: var(--critical); }
+
+  main { display: grid; gap: 20px; padding-bottom: 24px; }
+  section.panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; min-width: 0;
+  }
+  h2 { font-size: 1.1rem; margin: 0; }
+  .note { margin: 6px 0 0; color: var(--ink-2); font-size: 0.875rem; }
+
+  .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px; min-width: 0;
+  }
+  .card h3 { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.04em; }
+  .card .value { margin: 6px 0 2px; font-size: 1.75rem; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
+  .card .value small { font-size: 0.9rem; font-weight: 500; color: var(--ink-2); }
+  .card .sub { margin: 0; font-size: 0.875rem; color: var(--ink-2); }
+
+  .status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  .status svg { flex: none; }
+  .status-confirmed, .status-ok { color: var(--good-ink); }
+  .status-flagged { color: var(--warning-ink); }
+  .status-no_data { color: var(--ink-2); }
+
+  .section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+  .range { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .range button {
+    font: inherit; font-size: 0.875rem; min-width: 52px; min-height: 36px; padding: 4px 12px;
+    background: var(--surface); color: var(--ink); border: 0; cursor: pointer;
+  }
+  .range button + button { border-left: 1px solid var(--border); }
+  .range button[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 600; }
+  .range button:focus-visible { outline-offset: -3px; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 8px; padding: 0; list-style: none; font-size: 0.875rem; color: var(--ink-2); }
+  .legend li { display: inline-flex; align-items: center; gap: 8px; }
+  .swatch { width: 18px; height: 0; border-top: 2px solid; flex: none; }
+  .swatch.parallel { border-color: var(--series-1); }
+  .swatch.official { border-color: var(--series-2); }
+  .swatch.event { border-top: 2px dashed var(--ink-2); }
+  .chart-box { position: relative; height: 340px; }
+  .chart-fallback { color: var(--ink-2); font-size: 0.9rem; }
+
+  .events { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 0.875rem; }
+  .events li { display: grid; grid-template-columns: 22px 96px 1fr; gap: 8px; align-items: baseline; min-width: 0; }
+  .events .n {
+    display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+    border: 1px solid var(--ink-2); font-size: 0.75rem; color: var(--ink-2);
+  }
+  .events time { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .events .what { overflow-wrap: anywhere; text-align: left; unicode-bidi: isolate; }
+
+  .table-scroll { overflow-x: auto; margin-top: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  caption { text-align: left; color: var(--ink-2); font-size: 0.875rem; padding-bottom: 6px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--grid); text-align: left; white-space: nowrap; }
+  thead th { color: var(--ink-2); font-weight: 600; font-size: 0.8125rem; border-bottom-color: var(--axis); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+  tbody th { font-weight: 500; }
+
+  .quality { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-top: 8px; }
+  .quality .wide { grid-column: 1 / -1; }
+  .quality h3 { font-size: 0.95rem; margin: 0 0 4px; }
+  .big { font-size: 1.5rem; font-weight: 650; margin: 4px 0; }
+
+  .links { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 10px; }
+  .links a {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px;
+    border: 1px solid var(--border); border-radius: 8px; text-decoration: none; background: var(--surface);
+  }
+  .links a:hover { text-decoration: underline; }
+
+  .alert {
+    border: 1px solid var(--critical); color: var(--critical-ink); background: var(--surface);
+    border-radius: var(--radius); padding: 14px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  }
+  .alert button {
+    font: inherit; min-height: 36px; padding: 4px 14px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+  }
+  .loading { color: var(--ink-2); }
+
+  footer.wrap { padding-top: 8px; padding-bottom: 40px; color: var(--ink-2); font-size: 0.9rem; }
+  .disclaimer { border-top: 1px solid var(--axis); padding-top: 16px; display: grid; gap: 8px; }
+  .disclaimer p { margin: 0; color: var(--ink); }
+
+  @media (max-width: 560px) {
+    section.panel { padding: 16px 12px; }
+    .chart-box { height: 270px; }
+    .card .value { font-size: 1.5rem; }
+    .events li { grid-template-columns: 22px 92px 1fr; }
+  }
+  @media (forced-colors: active) {
+    .range button[aria-pressed="true"] { outline: 2px solid CanvasText; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="wrap">
+  <div>
+    <h1>Libyan Parallel Market USD/LYD Index</h1>
+    <p class="subtitle" lang="ar" dir="rtl">مؤشر الدولار الموازي الليبي</p>
+  </div>
+  <p id="updated" class="badge" role="status"><span class="dot" aria-hidden="true"></span><span>Last updated: loading…</span></p>
+</header>
+
+<main id="main" class="wrap" aria-busy="true">
+  <div id="error" class="alert" role="alert" hidden>
+    <span id="error-text">The data could not be loaded.</span>
+    <button type="button" id="retry">Retry</button>
+  </div>
+
+  <section aria-labelledby="h-latest">
+    <h2 id="h-latest" class="visually-hidden">Last complete day</h2>
+    <div class="cards">
+      <div class="card">
+        <h3>Close, last complete day</h3>
+        <p class="value" id="c-rate">—</p>
+        <p class="sub" id="c-date">Loading…</p>
+      </div>
+      <div class="card">
+        <h3>Premium over official</h3>
+        <p class="value" id="c-premium">—</p>
+        <p class="sub" id="c-premium-sub"></p>
+      </div>
+      <div class="card">
+        <h3>Day status</h3>
+        <p class="value" id="c-status">—</p>
+        <p class="sub" id="c-status-sub"></p>
+      </div>
+      <div class="card">
+        <h3>Official rate</h3>
+        <p class="value" id="c-official">—</p>
+        <p class="sub" id="c-official-sub"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-chart">
+    <div class="section-head">
+      <h2 id="h-chart">Parallel market and official rate</h2>
+      <div class="range" role="group" aria-label="Time range">
+        <button type="button" data-range="3M" aria-pressed="false">3M</button>
+        <button type="button" data-range="1Y" aria-pressed="true">1Y</button>
+        <button type="button" data-range="All" aria-pressed="false">All</button>
+      </div>
+    </div>
+    <p class="note">Dinars per US dollar, close of each complete day. Gaps are days with no price.</p>
+    <ul class="legend" aria-label="Legend">
+      <li><span class="swatch parallel" aria-hidden="true"></span>Parallel market</li>
+      <li><span class="swatch official" aria-hidden="true"></span>Official rate (Central Bank of Libya)</li>
+      <li><span class="swatch event" aria-hidden="true"></span>Exchange-regime event (numbered below)</li>
+    </ul>
+    <div class="chart-box">
+      <canvas id="chart" role="img" aria-label="Line chart of the parallel market and official dollar rates. The same numbers are in the tables on this page."></canvas>
+    </div>
+    <p id="chart-fallback" class="chart-fallback" hidden>The chart could not be drawn (the chart library did not load). The tables below and daily.csv hold the same numbers.</p>
+    <ol class="events" id="events" aria-label="Exchange-regime events"></ol>
+  </section>
+
+  <section class="panel" aria-labelledby="h-recent">
+    <h2 id="h-recent">Last 14 complete days</h2>
+    <div class="table-scroll" role="region" aria-labelledby="h-recent" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col" class="num">Parallel close</th>
+            <th scope="col" class="num">Official</th>
+            <th scope="col" class="num">Premium</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody id="recent"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-quality">
+    <h2 id="h-quality">Data quality</h2>
+    <div class="quality">
+      <div>
+        <h3>Days by status</h3>
+        <p class="note" id="days-span"></p>
+        <div class="table-scroll" role="region" aria-label="Days by status" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Status</th><th scope="col">Meaning</th><th scope="col" class="num">Days</th></tr></thead>
+            <tbody id="counts"></tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h3>Hand check of 50 random prices</h3>
+        <p class="big" id="audit-big">—</p>
+        <p class="note" id="audit-sub"></p>
+      </div>
+      <div class="wide">
+        <h3>Compared with rates quoted in the news</h3>
+        <p class="note">Rates reported by news outlets on four days; they may use a slightly different time of day.</p>
+        <div class="table-scroll" role="region" aria-label="Compared with rates quoted in the news" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Date</th><th scope="col" class="num">News</th><th scope="col" class="num">This index</th><th scope="col" class="num">Difference</th></tr></thead>
+            <tbody id="news"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-links">
+    <h2 id="h-links">Data and method</h2>
+    <ul class="links">
+      <li><a href="https://github.com/lasss02/lyd-parallel-index">Repository on GitHub</a></li>
+      <li><a href="https://raw.githubusercontent.com/lasss02/lyd-parallel-index/main/data/clean/daily.csv" download="daily.csv">Download daily.csv</a></li>
+      <li><a href="https://github.com/lasss02/lyd-parallel-index#daily-index">Method (README)</a></li>
+    </ul>
+  </section>
+</main>
+
+<footer class="wrap">
+  <div class="disclaimer">
+    <p>A research record of prices published openly in public channels. It is not advice and not an invitation to buy or sell. It shows the close of complete days only.</p>
+    <p lang="ar" dir="rtl">سجل بحثي لأسعار منشورة علنًا في قنوات عامة. ليس نصيحة ولا دعوة للبيع أو الشراء. يعرض إغلاق الأيام المكتملة فقط.</p>
+    <span>Maintained by lasss02.</span>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"
+        integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE"
+        crossorigin="anonymous"></script>
+<script>
+"use strict";
+(function () {
+  const STALE_HOURS = 26;
+  const DAY_MS = 86400000;
+  const RANGES = { "3M": 92, "1Y": 366, "All": null };
+  const STATUS = {
+    confirmed: { label: "Confirmed", meaning: "Two independent sources agree within 2%." },
+    ok:        { label: "OK", meaning: "One source, every check passed." },
+    flagged:   { label: "Flagged", meaning: "A check flagged a price, or the sources disagree." },
+    no_data:   { label: "No data", meaning: "No price that day; no number is made up." },
+  };
+  const ICONS = {
+    confirmed: '<path d="M2 8.5l3 3 5-6M8 11.5l1 0 5-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    ok:        '<path d="M3 8.5l3.5 3.5L13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    flagged:   '<path d="M8 2L15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6.5v3.5M8 12v.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+    no_data:   '<path d="M4 8h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const rateFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  const pctFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" });
+  const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const dayFmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const monthFmt = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+  const runFmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+
+  const dayMs = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, iso.length > 7 ? +iso.slice(8, 10) : 1);
+  const fmtRate = (v) => (v == null ? "—" : rateFmt.format(v));
+  const fmtPct = (v) => (v == null ? "—" : pctFmt.format(v) + "%");
+  const fmtDate = (iso) => dateFmt.format(dayMs(iso));
+  const fmtEventDate = (iso) => (iso.length > 7 ? fmtDate(iso) : monthFmt.format(dayMs(iso)));
+
+  function el(tag, opts, children) {
+    const node = document.createElement(tag);
+    if (opts) {
+      for (const [k, v] of Object.entries(opts)) {
+        if (k === "text") node.textContent = v;
+        else if (k === "class") node.className = v;
+        else node.setAttribute(k, v);
+      }
+    }
+    for (const child of children || []) node.append(child);
+    return node;
+  }
+
+  function statusNode(status) {
+    const s = STATUS[status] || { label: status };
+    const span = el("span", { class: "status status-" + status });
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("width", "16"); svg.setAttribute("height", "16");
+    svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = ICONS[status] || "";  // fixed markup above, never data
+    span.append(svg, document.createTextNode(s.label));
+    return span;
+  }
+
+  async function getJSON(url) {
+    const res = await fetch(url, { cache: "no-cache" });
+    if (!res.ok) throw new Error(url + " answered " + res.status);
+    return res.json();
+  }
+
+  // ---------------------------------------------------------------- freshness badge
+  let lastRun = null;
+  function renderUpdated() {
+    const badge = $("updated");
+    const text = badge.lastElementChild;
+    if (!lastRun) return;
+    const hours = (Date.now() - lastRun.getTime()) / 3600000;
+    const ago = hours < 1 ? "less than 1 hour ago" : Math.floor(hours) + (Math.floor(hours) === 1 ? " hour ago" : " hours ago");
+    const stale = hours > STALE_HOURS;
+    badge.classList.toggle("stale", stale);
+    text.textContent = "Last updated " + ago + (stale ? " — automatic updates may have stopped" : "");
+    badge.title = "Last run: " + runFmt.format(lastRun) + " UTC";
+  }
+
+  // ---------------------------------------------------------------- cards and tables
+  function renderCards(meta) {
+    const last = meta.last_complete_day;
+    if (!last) {
+      $("c-date").textContent = "No complete day yet.";
+      return;
+    }
+    $("c-rate").replaceChildren(fmtRate(last.rate), " ", el("small", { text: "LYD" }));
+    $("c-date").textContent = dayFmt.format(dayMs(last.date)) + ". Today's rate appears once the day is over.";
+    $("c-premium").textContent = fmtPct(last.premium_pct);
+    $("c-premium-sub").textContent = last.premium_pct == null
+      ? "No current official rate for that day."
+      : (last.official_with_tax != null && last.official_with_tax !== last.official_base
+        ? "Over the rate with tax: " + fmtPct(last.premium_with_tax_pct) + "."
+        : "Parallel close above the official rate.");
+    $("c-status").replaceChildren(statusNode(last.status));
+    const sources = last.sources_independent === 1 ? "1 independent source" : last.sources_independent + " independent sources";
+    $("c-status-sub").textContent = (STATUS[last.status] ? STATUS[last.status].meaning + " " : "") + sources + ".";
+    $("c-official").replaceChildren(fmtRate(last.official_base), " ", el("small", { text: "LYD" }));
+    $("c-official-sub").textContent = last.official_base == null
+      ? "No current official rate for that day."
+      : (last.official_with_tax != null && last.official_with_tax !== last.official_base
+        ? "With tax: " + fmtRate(last.official_with_tax) + "." : "Central Bank of Libya, same day.");
+  }
+
+  function renderRecent(days) {
+    const rows = days.slice(-14).reverse().map((d) => el("tr", null, [
+      el("th", { scope: "row", text: fmtDate(d.date) }),
+      el("td", { class: "num", text: fmtRate(d.rate) }),
+      el("td", { class: "num", text: fmtRate(d.official_base) }),
+      el("td", { class: "num", text: fmtPct(d.premium_pct) }),
+      el("td", null, [statusNode(d.status)]),
+    ]));
+    $("recent").replaceChildren(...(rows.length ? rows : [el("tr", null, [el("td", { colspan: "5", text: "No complete day yet." })])]));
+  }
+
+  function renderQuality(meta, days) {
+    const counts = meta.status_counts || {};
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    if (meta.first_day && meta.last_complete_day) {
+      $("days-span").textContent = total + " days from " + fmtDate(meta.first_day) + " to " + fmtDate(days[days.length - 1].date) + ".";
+    }
+    $("counts").replaceChildren(...Object.keys(STATUS).map((s) => el("tr", null, [
+      el("th", { scope: "row" }, [statusNode(s)]),
+      el("td", { text: STATUS[s].meaning, style: "white-space: normal" }),
+      el("td", { class: "num", text: String(counts[s] || 0) }),
+    ])));
+
+    const audit = meta.audit;
+    if (audit) {
+      const lo = (audit.wilson_low * 100).toFixed(1), hi = (audit.wilson_high * 100).toFixed(1);
+      $("audit-big").textContent = audit.correct + " / " + audit.total + " correct";
+      $("audit-sub").textContent = "Prices drawn at random from the ones the index uses, checked by hand against the post text. "
+        + "95% Wilson interval: " + lo + "%–" + hi + "%.";
+    } else {
+      $("audit-big").textContent = "Not done yet";
+    }
+
+    const news = (meta.published || []).map((p) => el("tr", null, [
+      el("th", { scope: "row", text: fmtDate(p.date) }),
+      el("td", { class: "num", text: fmtRate(p.news) }),
+      el("td", { class: "num", text: fmtRate(p.ours) }),
+      el("td", { class: "num", text: p.diff_pct == null ? "—" : pctFmt.format(p.diff_pct) + "%" }),
+    ]));
+    $("news").replaceChildren(...(news.length ? news : [el("tr", null, [el("td", { colspan: "4", text: "None listed." })])]));
+  }
+
+  function renderEvents(events) {
+    $("events").replaceChildren(...events.map((e, i) => el("li", null, [
+      el("span", { class: "n", "aria-hidden": "true", text: String(i + 1) }),
+      el("time", { datetime: e.date, text: fmtEventDate(e.date) }),
+      el("span", { class: "what", lang: "ar", dir: "rtl", text: e.event }),
+    ])));
+  }
+
+  // ---------------------------------------------------------------- chart
+  let chart = null, allDays = [], events = [], range = "1Y";
+
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  function visibleDays() {
+    const span = RANGES[range];
+    if (!span || !allDays.length) return allDays;
+    const from = dayMs(allDays[allDays.length - 1].date) - span * DAY_MS;
+    return allDays.filter((d) => dayMs(d.date) >= from);
+  }
+
+  const eventLines = {
+    id: "eventLines",
+    afterDatasetsDraw(c) {
+      const { ctx, chartArea: area, scales: { x } } = c;
+      ctx.save();
+      ctx.strokeStyle = css("--ink-2");
+      ctx.fillStyle = css("--ink-2");
+      ctx.font = "11px " + css("--font");
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      let lastX = -Infinity, row = 0;
+      events.forEach((e, i) => {
+        const px = x.getPixelForValue(dayMs(e.date));
+        if (px < area.left || px > area.right) return;
+        row = px - lastX < 22 ? row + 1 : 0;   // stagger labels that would touch
+        lastX = px;
+        const cy = area.top + 10 + row * 20;
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(px, cy + 9); ctx.lineTo(px, area.bottom); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(px, cy, 8, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillText(String(i + 1), px, cy + 0.5);
+      });
+      ctx.restore();
+    },
+  };
+
+  const crosshair = {
+    id: "crosshair",
+    afterDatasetsDraw(c) {
+      const active = c.tooltip && c.tooltip.getActiveElements();
+      if (!active || !active.length) return;
+      const { ctx, chartArea: area } = c;
+      ctx.save();
+      ctx.strokeStyle = css("--axis");
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(active[0].element.x, area.top); ctx.lineTo(active[0].element.x, area.bottom); ctx.stroke();
+      ctx.restore();
+    },
+  };
+
+  function drawChart() {
+    if (typeof Chart === "undefined") {
+      $("chart").hidden = true;
+      $("chart-fallback").hidden = false;
+      return;
+    }
+    const days = visibleDays();
+    const parallel = days.map((d) => ({ x: dayMs(d.date), y: d.rate }));
+    const official = days.map((d) => ({ x: dayMs(d.date), y: d.official_base }));
+    const ink2 = css("--ink-2"), grid = css("--grid"), axis = css("--axis");
+    const font = { family: css("--font"), size: 12 };
+    const spanMs = days.length ? dayMs(days[days.length - 1].date) - dayMs(days[0].date) : 0;
+    if (chart) chart.destroy();
+    chart = new Chart($("chart"), {
+      type: "line",
+      data: {
+        datasets: [
+          { label: "Parallel market", data: parallel, borderColor: css("--series-1"), backgroundColor: css("--series-1"),
+            borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, spanGaps: 4 * DAY_MS },
+          { label: "Official rate", data: official, borderColor: css("--series-2"), backgroundColor: css("--series-2"),
+            borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, spanGaps: 4 * DAY_MS, stepped: true },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        parsing: false,
+        normalized: true,
+        layout: { padding: { top: 4, right: 10 } },
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: {
+            type: "linear",
+            min: days.length ? dayMs(days[0].date) : undefined,
+            max: days.length ? dayMs(days[days.length - 1].date) : undefined,
+            grid: { display: false },
+            border: { color: axis },
+            ticks: {
+              color: ink2, font, maxRotation: 0, autoSkip: true, maxTicksLimit: 7,
+              callback: (v) => (spanMs < 200 * DAY_MS ? dateFmt.format(v) : monthFmt.format(v)),
+            },
+          },
+          y: {
+            grace: "6%",
+            grid: { color: grid },
+            border: { display: false },
+            ticks: { color: ink2, font, callback: (v) => rateFmt.format(v) },
+            title: { display: true, text: "LYD per USD", color: ink2, font },
+          },
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: (items) => (items.length ? dayFmt.format(items[0].parsed.x) : ""),
+              label: (item) => item.dataset.label + ": " + fmtRate(item.parsed.y),
+              afterBody: (items) => {
+                const day = days[items[0].dataIndex];
+                return day && day.premium_pct != null ? "Premium: " + fmtPct(day.premium_pct) : "";
+              },
+            },
+          },
+        },
+      },
+      plugins: [eventLines, crosshair],
+    });
+  }
+
+  function setRange(next) {
+    range = next;
+    document.querySelectorAll(".range button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === next)));
+    drawChart();
+  }
+
+  // ---------------------------------------------------------------- load
+  async function load() {
+    $("error").hidden = true;
+    $("main").setAttribute("aria-busy", "true");
+    try {
+      const [meta, days] = await Promise.all([getJSON("data/meta.json"), getJSON("data/daily.json")]);
+      allDays = Array.isArray(days) ? days : [];
+      events = meta.regime_events || [];
+      lastRun = meta.last_run_utc ? new Date(meta.last_run_utc) : null;
+      renderUpdated();
+      renderCards(meta);
+      renderRecent(allDays);
+      renderQuality(meta, allDays);
+      renderEvents(events);
+      drawChart();
+    } catch (err) {
+      $("error-text").textContent = "The data could not be loaded (" + err.message + "). Check your connection and try again.";
+      $("error").hidden = false;
+      $("updated").lastElementChild.textContent = "Last updated: unknown";
+      if (!allDays.length) {
+        $("c-date").textContent = "Not available.";
+        $("recent").replaceChildren(el("tr", null, [el("td", { colspan: "5", text: "Not available." })]));
+      }
+    } finally {
+      $("main").setAttribute("aria-busy", "false");
+    }
+  }
+
+  document.querySelectorAll(".range button").forEach((b) => b.addEventListener("click", () => setRange(b.dataset.range)));
+  $("retry").addEventListener("click", load);
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (allDays.length) drawChart(); });
+  setInterval(renderUpdated, 60000);
+  load();
+})();
+</script>
+</body>
+</html>
