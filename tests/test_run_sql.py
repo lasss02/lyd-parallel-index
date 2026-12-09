@@ -199,7 +199,7 @@ def test_premium_averages_with_and_without_tax_are_the_ones_reported():
     df = pd.read_csv(DAILY, parse_dates=["date"])
     df = df[(df["date"] < "2026-12-09") & df["premium_pct"].notna()]
     by_year = df.groupby(df["date"].dt.year)[["premium_pct", "premium_with_tax_pct"]].mean()
-    for year, without, with_tax in [(2024, 40.32, 19.6), (2025, 39.08, 20.94), (2026, 45.75, 44.69)]:
+    for year, without, with_tax in [(2024, 40.32, 19.6), (2025, 39.08, 20.94), (2026, 45.75, 44.62)]:
         assert (got.loc[str(year), "premium_avg"], got.loc[str(year), "premium_with_tax_avg"]) == (without, with_tax)
         assert by_year.loc[year].tolist() == [rounded(without, 2), rounded(with_tax, 2)]
 
@@ -215,7 +215,7 @@ def test_premium_by_tax_period_matches_pandas():
     assert got.index.tolist() == ["before the tax", "tax 27%", "tax 20%", "tax 15%", "after the tax ended"]
     # (the DataFrame turns the SQL NULL of "before the tax" into NaN)
     assert [None if pd.isna(d) else d for d in got["event_date"]] == [
-        None, "2024-03-24", "2024-10", "2024-11", "2026-01-18"]
+        None, "2024-03-24", "2024-10-07", "2024-11-21", "2026-01-18"]
     for period, g in df.groupby("period"):
         row = got.loc[period]
         assert row["days"] == len(g) and g["tax"].nunique() == 1 and row["tax_pct"] == g["tax"].iloc[0]

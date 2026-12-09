@@ -298,7 +298,7 @@ the same archive always gives the same files. It only reads `data/raw`. Every li
 | file | what |
 |---|---|
 | `data/ref/official_rates.csv` | central bank rate per day from the channels' official posts: buy, sell, base (sell, or the only number), the tax the post states, the rate with tax, the post it came from. A day with no post reuses the last rate for up to 3 work days (`carried`), then it is `stale` and not used. |
-| `data/ref/regime_events.csv` | exchange regime events, **kept by hand** from news reports. A dated event with a `tax_pct` sets the tax from that day on (2026-01-18: tax ended). |
+| `data/ref/regime_events.csv` | exchange regime events, **kept by hand** from news reports. A dated event with a `tax_pct` sets the tax from that day on. An event that also changes the official rate (`devaluation_pct`) changes the tax on the day the new rate is first posted, so the rate and the tax always change together: 2026-01-18 ended the tax and devalued the dinar, but the new rate was posted only on 2026-01-19, so the tax ends in the index on the 19th. |
 | `data/ref/published_rates.csv` | rates quoted in the news, only to compare against (kept by hand). |
 | `data/clean/daily.csv` | one row per day (see below). The last row is usually today, Tripoli time: that day is not over and its numbers still move until the next day's first run. The public page shows complete days only. |
 | `data/logs/failure_log.csv` | every rejected or flagged value: date, channel, message_id, value, check, reason. |
@@ -391,8 +391,8 @@ posted 914, carried 478, stale 39.
 ### Regime events (data/ref/regime_events.csv) against the archive
 
 - 2024-03-24 ضريبة 27% على بيع النقد الأجنبي: first official post with 27% tax 2024-03-24 (lydollar:6024), last 2024-09-30 (lydollar:9123); first news post 2024-03-04 (lydollar:5558)
-- 2024-10 الضريبة 20%: first official post with 20% tax 2024-10-07 (lydollar:9272), last 2024-11-20 (lydollar:10089); first news post 2024-10-07 (lydollar:9268)
-- 2024-11 الضريبة 15%: first official post with 15% tax 2024-11-21 (lydollar:10110), last 2026-01-29 (lydollar:17157); first news post 2024-10-07 (lydollar:9268)
+- 2024-10-07 الضريبة 20%: first official post with 20% tax 2024-10-07 (lydollar:9272), last 2024-11-20 (lydollar:10089); first news post 2024-10-07 (lydollar:9268)
+- 2024-11-21 الضريبة 15%: first official post with 15% tax 2024-11-21 (lydollar:10110), last 2026-01-29 (lydollar:17157); first news post 2024-11-02 (lydollar:9788)
 - 2025-04-06 تخفيض الدينار 12.9% (الأخبار قالت 13.3%): official rate 4.8492 (2025-03-27) -> 5.5677 (2025-04-06): dinar -12.9% (list says 12.9%); first news post 2025-03-19 (lydollar:11955)
 - 2026-01-18 تخفيض 14.7% وإلغاء الضريبة: official posts still state a tax after it: until 2026-01-29 (15%, lydollar:17157), 9 posts; official rate 5.4473 (2026-01-15) -> 6.3896 (2026-01-19): dinar -14.7% (list says 14.7%); first news post 2026-01-18 (lydollar:16970)
 - 2026-04 ضخ ملياري دولار: first news post 2026-04-30 (lydollar:18716)

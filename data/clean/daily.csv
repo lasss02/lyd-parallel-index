@@ -1112,7 +1112,7 @@ date,rate,rate_open,rate_min,rate_max,sources_independent,quotes_count,cheque_ra
 2026-01-15,8.7750,8.7350,8.7350,8.7800,1,5,,5.4473,6.2644,61.09,40.08,ok,,lydollar:16929;lydollar:16931;lydollar:16932;lydollar:16934;lydollar:16935
 2026-01-16,8.7000,8.7000,8.7000,8.7000,1,1,,5.4473,6.2644,59.71,38.88,ok,,lydollar:16943
 2026-01-17,8.6700,8.7100,8.6500,8.7350,2,6,10.0000,5.4473,6.2644,59.16,38.40,confirmed,,lydollar:16949;lydollar:16951;lydollar:16952;suqalmushir:1329;lydollar:16955;lydollar:16957
-2026-01-18,8.8500,8.7300,8.7300,8.8500,2,6,,5.4473,5.4473,62.47,62.47,confirmed,,lydollar:16967;lydollar:16976;lydollar:16977;suqalmushir:1330;lydollar:16978;lydollar:16980
+2026-01-18,8.8500,8.7300,8.7300,8.8500,2,6,,5.4473,6.2644,62.47,41.27,confirmed,,lydollar:16967;lydollar:16976;lydollar:16977;suqalmushir:1330;lydollar:16978;lydollar:16980
 2026-01-19,9.0750,8.9300,8.9300,9.1000,2,6,,6.3896,6.3896,42.03,42.03,confirmed,,lydollar:16989;suqalmushir:1331;lydollar:16992;lydollar:16993;lydollar:16995;lydollar:16996
 2026-01-20,9.0550,9.0800,9.0400,9.0800,1,5,,6.3836,6.3836,41.85,41.85,ok,,lydollar:17004;lydollar:17006;lydollar:17007;lydollar:17009;lydollar:17010
 2026-01-21,9.1250,9.0400,9.0400,9.1500,2,6,,6.3737,6.3737,43.17,43.17,confirmed,,lydollar:17021;lydollar:17023;lydollar:17024;lydollar:17027;lydollar:17028;suqalmushir:1332

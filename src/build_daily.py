@@ -402,6 +402,21 @@ def _days(first: date, last: date):
         d += timedelta(days=1)
 
 
+def _tax_change_day(event: RegimeEvent, posts: list[OfficialPost]) -> date | None:
+    """The day an event's tax_pct starts to apply.
+
+    A tax-only event: its own date. An event that also changes the official rate (2026-01-18:
+    devaluation and end of the tax): the first day on or after its date with an official post
+    whose rate differs from the last one before the event, so the new tax never meets the old
+    rate. None while that new rate is not posted yet (the old tax stays).
+    """
+    if event.devaluation_pct is None:
+        return event.full_date
+    before = [p for p in posts if p.day < event.full_date]
+    old = before[-1].rate.base if before else None
+    return next((p.day for p in posts if p.day >= event.full_date and p.rate.base != old), None)
+
+
 def build_official(posts: list[OfficialPost], last_day: date, settings: Settings,
                    events: list[RegimeEvent]) -> list[dict]:
     """One row per day from the first official post to last_day.
@@ -413,6 +428,8 @@ def build_official(posts: list[OfficialPost], last_day: date, settings: Settings
     Tax used for official_with_tax: the tax the post states; on days it states none, the
     last stated tax. A dated regime event with a tax_pct sets the tax from its date on;
     after it, a post that still states the tax from before the event is not followed.
+    An event that also changes the official rate (a devaluation_pct) changes the tax on the
+    day the new rate is first posted, so the rate and the tax always change together.
     """
     if not posts:
         return []
@@ -420,7 +437,8 @@ def build_official(posts: list[OfficialPost], last_day: date, settings: Settings
     for p in posts:  # sorted by time: the last post of the day wins
         by_day[p.day] = p
     first_day = posts[0].day
-    tax_events = sorted((e.full_date, e.tax_pct) for e in events if e.full_date and e.tax_pct is not None)
+    tax_events = sorted((day, e.tax_pct) for e in events if e.full_date and e.tax_pct is not None
+                        for day in [_tax_change_day(e, posts)] if day is not None)
 
     rows = []
     last: OfficialPost | None = None

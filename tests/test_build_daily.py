@@ -484,6 +484,39 @@ def test_tax_from_the_post_then_carried_then_ended_by_a_regime_event():
     assert rows["2026-01-19"]["tax_used_pct"] == "0" and rows["2026-01-19"]["official_with_tax"] == "6.3896"
 
 
+def test_a_devaluation_event_changes_the_tax_on_the_day_the_new_official_rate_comes():
+    # The real case of 2026-01-18 (a Sunday): the central bank devalued and ended the tax that day,
+    # but the channels posted the new rate only on the 19th. Ending the tax on the 18th, with the
+    # old rate still in use, gave a day that never was: no tax and the old rate (premium 62.47%).
+    events = [bd.RegimeEvent("2026-01-18", "devaluation 14.7% and end of tax", 0.0, 14.7, "", "news")]
+    posts = [
+        post("lydollar", 1, "2026-01-15", "09:00", OFFICIAL_TEXT.format("5.4473") + "\nيضاف إلى هذا السعر ضريبة 15%."),
+        post("lydollar", 2, "2026-01-17", "12:00", "الدولار=8.67"),
+        post("lydollar", 3, "2026-01-18", "12:00", "الدولار=8.85"),
+        post("lydollar", 4, "2026-01-19", "09:00", OFFICIAL_TEXT.format("6.3896") + "\nيضاف إلى هذا السعر ضريبة 15%."),
+        post("lydollar", 5, "2026-01-19", "12:00", "الدولار=9.075"),
+    ]
+    result = build(posts, events)
+    official = {r["date"]: r for r in result.official}
+    # The 18th: the old rate with the old tax, as on the 17th.
+    assert (official["2026-01-18"]["official_base"], official["2026-01-18"]["tax_used_pct"]) == ("5.4473", "15")
+    assert official["2026-01-18"]["official_with_tax"] == "6.2644"
+    assert day_row(result, "2026-01-18")["premium_with_tax_pct"] == "41.27"   # 8.85 / 6.2644, not 62.47
+    # The 19th: the new rate and no tax, together (the post's "15%" is the old wording).
+    assert (official["2026-01-19"]["official_base"], official["2026-01-19"]["tax_used_pct"]) == ("6.3896", "0")
+    assert official["2026-01-19"]["tax_from"] == "regime_events"
+    assert day_row(result, "2026-01-19")["premium_with_tax_pct"] == "42.03"
+
+    # An official post after the event that still has the old rate does not start the change.
+    old_rate_again = posts[:3] + [post("lydollar", 6, "2026-01-18", "15:00", OFFICIAL_TEXT.format("5.4473"))] + posts[3:]
+    official = {r["date"]: r for r in build(old_rate_again, events).official}
+    assert official["2026-01-18"]["tax_used_pct"] == "15" and official["2026-01-19"]["tax_used_pct"] == "0"
+
+    # No new rate posted yet: the tax stays as it was.
+    official = {r["date"]: r for r in build(posts[:3], events).official}
+    assert official["2026-01-18"]["tax_used_pct"] == "15"
+
+
 def test_dates_in_text():
     assert dates_in_text("اليوم 2026/11/21{اخر تحديث}") == [date(2026, 11, 21)]
     assert dates_in_text("اليوم الأحد 16 - 03 - 2025.") == [date(2025, 3, 16)]

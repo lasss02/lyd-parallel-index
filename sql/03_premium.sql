@@ -4,8 +4,10 @@
 --
 --   premium_pct           over the official rate WITHOUT the tax on selling foreign currency
 --   premium_with_tax_pct  over the official rate WITH that tax, i.e. what buying dollars at the
---                         official rate really cost. From 2024-03-24 to 2026-01-17 there was a tax
+--                         official rate really cost. From 2024-03-24 to 2026-01-18 there was a tax
 --                         (27%, then 20%, then 15%), so in those days this is the fair comparison.
+--                         (It ended on 2026-01-18; the index keeps it that day, as the new official
+--                         rate is posted only on the 19th and the two change together.)
 --                         With no tax the two are the same. (Tax periods: 05_premium_by_tax_period.sql.)
 -- Both as build_daily.py computes them: (parallel rate / official rate - 1) * 100.
 --

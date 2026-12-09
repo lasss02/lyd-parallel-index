@@ -54,14 +54,16 @@ months are close to each other (1.78 to 1.96), so a small change in the rules ca
 
 **Query:** `sql/03_premium.sql`
 
-There are two premiums, and from 2024-03-24 to 2026-01-17 they differ a lot:
+There are two premiums, and from 2024-03-24 to 2026-01-18 they differ a lot (the tax ended on
+2026-01-18, but the index keeps it that day: the new official rate is posted only on the 19th,
+and the tax and the rate change on the same day):
 - **without tax**: over the official rate alone;
 - **with tax**: over the official rate plus the tax on selling foreign currency (27%, then 20%,
   then 15%). In those days anyone buying dollars at the official rate paid that tax, so this is the
   fair comparison. With no tax the two are the same.
 
 **Answer:** counted fairly (with the tax), the real gap was about 20% in 2024 and 2025 (19.6% and
-20.9% on average), and it more than doubled in 2026, after the tax was ended (44.7%). Without the
+20.9% on average), and it more than doubled in 2026, after the tax was ended (44.6%). Without the
 tax it looks like about 40% in every year from 2024, which hides that change.
 
 Average premium:
@@ -71,8 +73,8 @@ Average premium:
 | 2023 | 306 | 19 | 10.66% | 10.66% |
 | 2024 | 347 | 16 | 40.32% | 19.6% |
 | 2025 | 352 | 6 | 39.08% | 20.94% |
-| 2026 | 335 | 2 | 45.75% | 44.69% |
-| all | 1340 | 43 | 34.58% | 24.18% |
+| 2026 | 335 | 2 | 45.75% | 44.62% |
+| all | 1340 | 43 | 34.58% | 24.17% |
 
 Highest and lowest:
 
@@ -119,19 +121,21 @@ than twice the 15% period (20.7%).
 |---|---|---|---|---:|---:|---:|
 | before the tax | — | 2023-01-09 | 2024-03-23 | 389 | 16.95% | 16.95% |
 | tax 27% | 2024-03-24 | 2024-03-24 | 2024-10-06 | 178 | 46.76% | 15.56% |
-| tax 20% | 2024-10 | 2024-10-07 | 2024-11-20 | 45 | 27.32% | 6.1% |
-| tax 15% | 2024-11 | 2024-11-21 | 2026-01-17 | 410 | 38.79% | 20.69% |
-| after the tax ended | 2026-01-18 | 2026-01-18 | 2026-12-08 | 318 | 44.91% | 44.91% |
+| tax 20% | 2024-10-07 | 2024-10-07 | 2024-11-20 | 45 | 27.32% | 6.1% |
+| tax 15% | 2024-11-21 | 2024-11-21 | 2026-01-18 | 411 | 38.85% | 20.74% |
+| after the tax ended | 2026-01-18 | 2026-01-19 | 2026-12-08 | 317 | 44.86% | 44.86% |
 
-regime_events gives only the month for the 20% and 15% taxes (2024-10, 2024-11); the index used
-them from the first official post that stated them (2024-10-07 and 2024-11-21).
+The 27%, 20% and 15% periods start on the day of the first official post that stated the new tax
+(regime_events.csv says which post). The tax ended on 2026-01-18, but the period after it starts
+on 2026-01-19: the new official rate was first posted that day, and the index changes the tax
+and the rate together (see section 6).
 
 ## Definitions change the answer
 
 The same data gives different answers depending on a definition. Two examples from these queries:
 
 1. **The tax in the premium** (03, 05). Without the tax, the average premium of 2024, 2025 and 2026
-   is 40.3%, 39.1% and 45.8%: flat. With the tax it is 19.6%, 20.9% and 44.7%: the real gap more
+   is 40.3%, 39.1% and 45.8%: flat. With the tax it is 19.6%, 20.9% and 44.6%: the real gap more
    than doubled when the tax ended. Only the second matches what a buyer at the official rate paid.
 2. **Flagged days in the volatility** (02). With flagged days kept, the five most volatile months
    are 2024-09, 2023-11, 2026-03, 2024-02, 2026-04. With them left out (one changed line, the

@@ -1104,7 +1104,7 @@ date,official_buy,official_sell,official_base,tax_pct,official_with_tax,source,t
 2026-01-15,,,5.4473,15,6.2644,lydollar:16926,15,post,posted
 2026-01-16,,,5.4473,,6.2644,lydollar:16926,15,carried,carried
 2026-01-17,,,5.4473,,6.2644,lydollar:16926,15,carried,carried
-2026-01-18,,,5.4473,,5.4473,lydollar:16926,0,regime_events,carried
+2026-01-18,,,5.4473,,6.2644,lydollar:16926,15,carried,carried
 2026-01-19,,,6.3896,15,6.3896,lydollar:16985,0,regime_events,posted
 2026-01-20,,,6.3836,15,6.3836,lydollar:17000,0,regime_events,posted
 2026-01-21,,,6.3737,15,6.3737,lydollar:17018,0,regime_events,posted
