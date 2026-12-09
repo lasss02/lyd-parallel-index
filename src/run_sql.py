@@ -5,10 +5,11 @@
 
 What the SQL sees (DuckDB, in memory; no database file is made):
   daily                 every row of daily.csv, read with read_csv and fixed column types
+  regime_events         every row of data/ref/regime_events.csv (date stays text: some are YYYY-MM)
   getvariable('today')  today's date in Tripoli (config.yaml timezone), or --today. Today is not
                         over yet, so every query keeps `date < getvariable('today')`.
 
-Read-only: after daily.csv is loaded, file access is switched off and locked, so a query cannot
+Read-only: after both files are loaded, file access is switched off and locked, so a query cannot
 read or write any file (data/ included). The file must hold one statement that returns rows.
 """
 
@@ -32,6 +33,9 @@ DAILY_TYPES = {
     "official_base": "DOUBLE", "official_with_tax": "DOUBLE", "premium_pct": "DOUBLE",
     "premium_with_tax_pct": "DOUBLE", "status": "VARCHAR", "flags": "VARCHAR", "raw_ids": "VARCHAR",
 }
+EVENT_TYPES = {"date": "VARCHAR", "event": "VARCHAR", "tax_pct": "DOUBLE", "devaluation_pct": "DOUBLE",
+               "keyword": "VARCHAR", "source": "VARCHAR"}
+DEFAULT_EVENTS = ROOT / "data" / "ref" / "regime_events.csv"
 
 
 def tripoli_today(config: Path) -> date:
@@ -40,24 +44,30 @@ def tripoli_today(config: Path) -> date:
     return datetime.now(ZoneInfo(tz)).date()
 
 
-def connect(daily_csv: Path, today: date) -> duckdb.DuckDBPyConnection:
-    """In-memory DuckDB with `daily` loaded and every file closed to the queries."""
-    if not Path(daily_csv).is_file():
-        raise FileNotFoundError(f"no such file: {daily_csv}")
+def _load(con: duckdb.DuckDBPyConnection, table: str, path: Path, types: dict[str, str]) -> None:
+    if not Path(path).is_file():
+        raise FileNotFoundError(f"no such file: {path}")
+    columns = ", ".join(f"'{name}': '{kind}'" for name, kind in types.items())
+    quoted = str(path).replace("'", "''")
+    con.execute(f"CREATE TABLE {table} AS SELECT * FROM read_csv('{quoted}', header = true, columns = {{{columns}}})")
+
+
+def connect(daily_csv: Path, today: date, events_csv: Path = DEFAULT_EVENTS) -> duckdb.DuckDBPyConnection:
+    """In-memory DuckDB with `daily` and `regime_events` loaded and every file closed to the queries."""
     con = duckdb.connect(":memory:")
-    columns = ", ".join(f"'{name}': '{kind}'" for name, kind in DAILY_TYPES.items())
-    path = str(daily_csv).replace("'", "''")
-    con.execute(f"CREATE TABLE daily AS SELECT * FROM read_csv('{path}', header = true, columns = {{{columns}}})")
+    _load(con, "daily", daily_csv, DAILY_TYPES)
+    _load(con, "regime_events", events_csv, EVENT_TYPES)
     con.execute(f"SET VARIABLE today = DATE '{today.isoformat()}'")
     con.execute("SET enable_external_access = false")
     con.execute("SET lock_configuration = true")
     return con
 
 
-def run(sql_file: Path, daily_csv: Path, today: date) -> tuple[list[str], list[tuple]]:
+def run(sql_file: Path, daily_csv: Path, today: date,
+        events_csv: Path = DEFAULT_EVENTS) -> tuple[list[str], list[tuple]]:
     """(column names, rows) of the SQL file's result."""
     sql = Path(sql_file).read_text(encoding="utf-8")
-    con = connect(daily_csv, today)
+    con = connect(daily_csv, today, events_csv)
     try:
         cur = con.execute(sql)
         if cur.description is None:
@@ -90,13 +100,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("sql_file", type=Path)
     parser.add_argument("--daily", type=Path, default=ROOT / "data" / "clean" / "daily.csv")
+    parser.add_argument("--events", type=Path, default=DEFAULT_EVENTS)
     parser.add_argument("--config", type=Path, default=ROOT / "config.yaml")
     parser.add_argument("--today", type=date.fromisoformat, default=None,
                         help="treat this day as today (it and later days are left out); default: today in Tripoli")
     args = parser.parse_args(argv)
     try:
         today = args.today or tripoli_today(args.config)
-        columns, rows = run(args.sql_file, args.daily, today)
+        columns, rows = run(args.sql_file, args.daily, today, args.events)
     except (OSError, ValueError, yaml.YAMLError, duckdb.Error) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

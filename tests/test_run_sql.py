@@ -35,8 +35,9 @@ def real_days() -> pd.DataFrame:
     return df[(df["date"] < pd.Timestamp(TODAY)) & df["rate"].notna()].sort_values("date")
 
 
-def test_there_are_four_queries():
-    assert [p.name for p in SQL_FILES] == ["01_yearly.sql", "02_volatility.sql", "03_premium.sql", "04_weekday.sql"]
+def test_there_are_five_queries():
+    assert [p.name for p in SQL_FILES] == ["01_yearly.sql", "02_volatility.sql", "03_premium.sql", "04_weekday.sql",
+                                           "05_premium_by_tax_period.sql"]
 
 
 @pytest.mark.parametrize("sql_file", SQL_FILES, ids=lambda p: p.name)
@@ -103,7 +104,9 @@ def small_daily(tmp_path) -> Path:
         if rate is not None:
             row.update(rate=f"{rate:.4f}")
         if prem is not None:
-            row.update(premium_pct=f"{prem:.2f}", official_base="6.0000")
+            # a 15% tax, as in December 2025 and January 2026: official 6.0, with tax 6.9
+            row.update(premium_pct=f"{prem:.2f}", official_base="6.0000", official_with_tax="6.9000",
+                       premium_with_tax_pct=f"{(rate / 6.9 - 1) * 100:.2f}")
         rows.append(row)
     path = tmp_path / "daily.csv"
     with path.open("w", encoding="utf-8", newline="") as fh:
@@ -180,10 +183,56 @@ def test_premium_matches_pandas():
         p = g.dropna(subset=["premium_pct"])
         row = got.loc[str(year)]
         assert row["days_used"] == len(p) and row["days_without_official"] == len(g) - len(p)
-        assert row["premium_max"] == p["premium_pct"].max() and row["premium_min"] == p["premium_pct"].min()
-        assert row["max_date"] == p.loc[p["premium_pct"].idxmax(), "date"].date()
-        assert row["min_date"] == p.loc[p["premium_pct"].idxmin(), "date"].date()
-        assert row["premium_avg"] == rounded(p["premium_pct"].mean(), 2)
+        for column, max_date, min_date in (("premium_pct", "max_date", "min_date"),
+                                           ("premium_with_tax_pct", "with_tax_max_date", "with_tax_min_date")):
+            name = column.removesuffix("_pct")
+            assert p[column].notna().all()                      # a day with a premium has both
+            assert row[f"{name}_avg"] == rounded(p[column].mean(), 2)
+            assert row[f"{name}_max"] == p[column].max() and row[f"{name}_min"] == p[column].min()
+            assert row[max_date] == p.loc[p[column].idxmax(), "date"].date()
+            assert row[min_date] == p.loc[p[column].idxmin(), "date"].date()
+
+
+def test_premium_averages_with_and_without_tax_are_the_ones_reported():
+    # The two averages per year, as written in analysis/findings.md (days before 2026-12-09).
+    got = run("03_premium.sql", today=date(2026, 12, 9)).set_index("year")
+    df = pd.read_csv(DAILY, parse_dates=["date"])
+    df = df[(df["date"] < "2026-12-09") & df["premium_pct"].notna()]
+    by_year = df.groupby(df["date"].dt.year)[["premium_pct", "premium_with_tax_pct"]].mean()
+    for year, without, with_tax in [(2024, 40.32, 19.6), (2025, 39.08, 20.94), (2026, 45.75, 44.69)]:
+        assert (got.loc[str(year), "premium_avg"], got.loc[str(year), "premium_with_tax_avg"]) == (without, with_tax)
+        assert by_year.loc[year].tolist() == [rounded(without, 2), rounded(with_tax, 2)]
+
+
+def test_premium_by_tax_period_matches_pandas():
+    df = pd.read_csv(DAILY, parse_dates=["date"])
+    df = df[(df["date"] < pd.Timestamp(TODAY)) & df["rate"].notna() & df["premium_pct"].notna()].copy()
+    df["tax"] = ((df["official_with_tax"] / df["official_base"] - 1) * 100).round(1)
+    tax_end = pd.Timestamp("2026-01-18")             # the regime event with tax_pct 0
+    df["period"] = [f"tax {t:g}%" if t > 0 else "before the tax" if d < tax_end else "after the tax ended"
+                    for t, d in zip(df["tax"], df["date"])]
+    got = run("05_premium_by_tax_period.sql").set_index("period")
+    assert got.index.tolist() == ["before the tax", "tax 27%", "tax 20%", "tax 15%", "after the tax ended"]
+    # (the DataFrame turns the SQL NULL of "before the tax" into NaN)
+    assert [None if pd.isna(d) else d for d in got["event_date"]] == [
+        None, "2024-03-24", "2024-10", "2024-11", "2026-01-18"]
+    for period, g in df.groupby("period"):
+        row = got.loc[period]
+        assert row["days"] == len(g) and g["tax"].nunique() == 1 and row["tax_pct"] == g["tax"].iloc[0]
+        assert (row["first_day"], row["last_day"]) == (g["date"].min().date(), g["date"].max().date())
+        assert row["premium_avg"] == rounded(g["premium_pct"].mean(), 2)
+        assert row["premium_with_tax_avg"] == rounded(g["premium_with_tax_pct"].mean(), 2)
+    # Every day with a premium is in one period.
+    assert got["days"].sum() == len(df)
+
+
+def test_a_tax_no_event_lists_shows_with_no_event_date(small_daily, tmp_path):
+    events = tmp_path / "regime_events.csv"
+    events.write_text("date,event,tax_pct,devaluation_pct,keyword,source\n"
+                      "2026-01-18,tax ended,0,,x,news\n", encoding="utf-8")
+    columns, rows = rs.run(ROOT / "sql" / "05_premium_by_tax_period.sql", small_daily, date(2026, 1, 16), events)
+    assert [dict(zip(columns, r))["period"] for r in rows] == ["tax 15%"]
+    assert dict(zip(columns, rows[0]))["event_date"] is None
 
 
 def test_weekday_matches_pandas():

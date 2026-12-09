@@ -449,14 +449,16 @@ python src/run_sql.py sql/01_yearly.sql                     # print the result a
 python src/run_sql.py sql/01_yearly.sql --today 2026-12-09  # as if run that day (exact same numbers again)
 ```
 
-- `src/run_sql.py` loads daily.csv into an in-memory DuckDB table named `daily` (no database file),
-  then switches file access off, so a query can neither read nor write any file: the analysis only
+- `src/run_sql.py` loads daily.csv into an in-memory DuckDB table named `daily`, and
+  `data/ref/regime_events.csv` into `regime_events` (no database file), then switches file access off, so a query can neither read nor write any file: the analysis only
   reads, and never writes to `data/`.
 - Today (Tripoli time) is not over, so every query keeps `date < getvariable('today')`.
 - `sql/01_yearly.sql` first and last rate of each year · `02_volatility.sql` the 5 most volatile
-  months · `03_premium.sql` premium over the official rate per year · `04_weekday.sql` prices per
-  day of the week. Each file says at the top which days it keeps (flagged, no_data) and why.
-- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–04
+  months · `03_premium.sql` premium over the official rate per year, without and with the tax on
+  foreign currency · `04_weekday.sql` prices per day of the week · `05_premium_by_tax_period.sql`
+  both premiums per tax period (before the tax, 27%, 20%, 15%, after it ended). Each file says at
+  the top which days it keeps (flagged, no_data) and why.
+- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–05
   with pandas.
 
 **Exercise.** In `sql/02_volatility.sql`, change the line `      AND rate IS NOT NULL` (in `days`)
