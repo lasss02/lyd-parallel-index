@@ -133,8 +133,8 @@ def test_08_by_number_and_its_blanks(capsys):
     assert cp.practice_path("08") == BLANK_08 and cp.practice_path("06") == BLANK_FILE
     assert cp.main(["08", "--today", "2026-12-01"]) == 1
     assert "5 فراغات" in capsys.readouterr().out
-    assert cp.main(["09", "--today", "2026-12-01"]) == 2
-    assert "no practice 09" in capsys.readouterr().err
+    assert cp.main(["10", "--today", "2026-12-01"]) == 2
+    assert "no practice 10" in capsys.readouterr().err
 
 
 def test_08_the_same_result_is_a_match(tmp_path):
@@ -157,3 +157,47 @@ def test_main_exit_codes(tmp_path, capsys):
     assert cp.main([str(write(tmp_path, "SELECT 1 AS period;", "07_other.sql"))] + args) == 2
     assert cp.main([str(tmp_path / "06_missing.sql")] + args) == 2
     assert "no original query for 07_other.sql" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- 09: cheque by month
+
+
+BLANK_09 = ROOT / "sql" / "practice" / "09_cheque_blank.sql"
+
+
+def from_original_09(order: str = "month") -> str:
+    original = (ROOT / "sql" / "09_cheque_monthly.sql").read_text(encoding="utf-8").rstrip().rstrip(";")
+    return f"SELECT * FROM (\n{original}\n) ORDER BY {order};\n"
+
+
+def test_the_09_practice_has_six_blanks_each_with_its_hint():
+    sql = BLANK_09.read_text(encoding="utf-8")
+    lines = sql.splitlines()
+    left = cp.blanks(sql)
+    assert len(left) == 6
+    # In the file the blanks come as 1 (month), 3 (averages), 4 (gap), 2 (where), 5 (group), 6 (order).
+    for k, n in zip([1, 3, 4, 2, 5, 6], left):
+        above = "\n".join(lines[max(0, n - 4):n - 1])
+        assert f"فراغ {k}" in above
+    for name in ("month", "days", "cash_avg", "cheque_avg", "gap_pct"):
+        assert name in sql
+    assert "IS NOT NULL" not in sql and "date_trunc" not in sql       # the answers are not given
+    assert cp.ORIGINALS["09"].practice == BLANK_09 and cp.practice_path("09") == BLANK_09
+
+
+def test_09_blanks_left_and_a_match(tmp_path, capsys):
+    assert cp.main(["09", "--today", "2026-12-01"]) == 1
+    assert "6 فراغات" in capsys.readouterr().out
+    same, text = check(write(tmp_path, from_original_09(), "09_mine.sql"))
+    assert same and "مطابق ✅ (نفس نتيجة 09_cheque_monthly.sql)" in text
+
+
+def test_09_another_order_or_a_rounded_gap_is_not_a_match(tmp_path):
+    same, text = check(write(tmp_path, from_original_09("gap_pct"), "09_mine.sql"))
+    assert not same and "ترتيب السطور" in text
+    # The gap from the rounded averages, which the hint warns about, differs.
+    rounded_gap = from_original_09().replace(
+        "round((avg(cheque_rate) - avg(rate)) / avg(rate) * 100, 2)", "round((cheque_avg - cash_avg) / cash_avg * 100, 2)")
+    assert rounded_gap != from_original_09()
+    same, _ = check(write(tmp_path, rounded_gap, "09_mine.sql"))
+    assert not same

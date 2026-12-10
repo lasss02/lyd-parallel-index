@@ -46,12 +46,13 @@ ORIGINALS = {
     "06": Original(ROOT / "sql" / "06_event_jan2026.sql", PRACTICE / "06_event_blank.sql",
                    {"window_days": 14}, "period"),
     "08": Original(ROOT / "sql" / "08_injection_weekly.sql", PRACTICE / "08_weekly_blank.sql", {}, "week"),
+    "09": Original(ROOT / "sql" / "09_cheque_monthly.sql", PRACTICE / "09_cheque_blank.sql", {}, "month"),
 }
 DEFAULT_PRACTICE = ORIGINALS["06"].practice
 
 
 def practice_path(arg: str | Path) -> Path:
-    """A practice file, or its number ("06", "08") for the practice file in sql/practice/."""
+    """A practice file, or its number ("06", "08", "09") for the practice file in sql/practice/."""
     text = str(arg)
     if re.fullmatch(r"\d\d", text):
         if text not in ORIGINALS:
@@ -203,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("practice", nargs="?", default=str(DEFAULT_PRACTICE),
-                        help="a practice file, or its number: 06, 08")
+                        help="a practice file, or its number: 06, 08, 09")
     parser.add_argument("--daily", type=Path, default=ROOT / "data" / "clean" / "daily.csv")
     parser.add_argument("--events", type=Path, default=run_sql.DEFAULT_EVENTS)
     parser.add_argument("--config", type=Path, default=ROOT / "config.yaml")
