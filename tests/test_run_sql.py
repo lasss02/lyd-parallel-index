@@ -200,7 +200,7 @@ def test_premium_averages_with_and_without_tax_are_the_ones_reported():
     df = pd.read_csv(DAILY, parse_dates=["date"])
     df = df[(df["date"] < "2026-12-09") & df["premium_pct"].notna()]
     by_year = df.groupby(df["date"].dt.year)[["premium_pct", "premium_with_tax_pct"]].mean()
-    for year, without, with_tax in [(2024, 40.32, 19.6), (2025, 39.08, 20.94), (2026, 45.75, 44.62)]:
+    for year, without, with_tax in [(2024, 40.32, 19.6), (2025, 39.08, 20.94), (2026, 45.75, 42.37)]:
         assert (got.loc[str(year), "premium_avg"], got.loc[str(year), "premium_with_tax_avg"]) == (without, with_tax)
         assert by_year.loc[year].tolist() == [rounded(without, 2), rounded(with_tax, 2)]
 
@@ -209,14 +209,14 @@ def test_premium_by_tax_period_matches_pandas():
     df = pd.read_csv(DAILY, parse_dates=["date"])
     df = df[(df["date"] < pd.Timestamp(TODAY)) & df["rate"].notna() & df["premium_pct"].notna()].copy()
     df["tax"] = ((df["official_with_tax"] / df["official_base"] - 1) * 100).round(1)
-    tax_end = pd.Timestamp("2026-01-18")             # the regime event with tax_pct 0
+    tax_end = pd.Timestamp("2026-02-27")             # the regime event with tax_pct 0
     df["period"] = [f"tax {t:g}%" if t > 0 else "before the tax" if d < tax_end else "after the tax ended"
                     for t, d in zip(df["tax"], df["date"])]
     got = run("05_premium_by_tax_period.sql").set_index("period")
     assert got.index.tolist() == ["before the tax", "tax 27%", "tax 20%", "tax 15%", "after the tax ended"]
     # (the DataFrame turns the SQL NULL of "before the tax" into NaN)
     assert [None if pd.isna(d) else d for d in got["event_date"]] == [
-        None, "2024-03-24", "2024-10-07", "2024-11-21", "2026-01-18"]
+        None, "2024-03-24", "2024-10-07", "2024-11-21", "2026-02-27"]
     for period, g in df.groupby("period"):
         row = got.loc[period]
         assert row["days"] == len(g) and g["tax"].nunique() == 1 and row["tax_pct"] == g["tax"].iloc[0]
@@ -289,8 +289,9 @@ def test_event_windows_match_pandas():
 def test_event_numbers_are_the_ones_reported():
     # analysis/findings.md, section 6 and "Definitions change the answer"
     got = run("06_event_jan2026.sql").set_index(["window_days", "period"])
-    assert tuple(got.loc[(14, "after"), ["parallel_change_pct", "premium_change_pts"]]) == (2.37, 1.36)
-    assert tuple(got.loc[(30, "after"), ["parallel_change_pct", "premium_change_pts"]]) == (5.82, 6.07)
+    assert tuple(got.loc[(14, "after"), ["parallel_change_pct", "premium_change_pts"]]) == (2.37, -17.17)
+    assert tuple(got.loc[(30, "after"), ["parallel_change_pct", "premium_change_pts"]]) == (5.82, -12.9)
+    assert tuple(got.loc[(14, "after"), ["official_with_tax_avg", "premium_with_tax_avg"]]) == (7.295, 23.48)
     assert tuple(got.loc[(14, "before"), ["parallel_avg", "premium_with_tax_avg"]]) == (8.7991, 40.64)
 
 
@@ -298,10 +299,11 @@ def test_event_day_by_day():
     got = run("06_event_jan2026_days.sql")
     assert got["rel_day"].tolist() == list(range(-14, 15))       # day 0 shown here
     day = got.set_index("rel_day")
-    # The tax and the official rate change together, on day 1 (the first post of the new rate).
-    assert (day.loc[-14:0, "tax_pct"] == 15.0).all() and (day.loc[1:, "tax_pct"] == 0.0).all()
+    # The citizen's 15% stays on every day; the new official rate comes on day 1.
+    assert (day["tax_pct"] == 15.0).all()
     assert (day.loc[0, "official_base"], day.loc[1, "official_base"]) == (5.4473, 6.3896)
-    assert day.loc[0, "premium_with_tax_pct"] == 41.27
+    assert (day.loc[0, "premium_with_tax_pct"], day.loc[1, "premium_with_tax_pct"]) == (41.27, 23.5)
+    assert day.loc[1, "official_with_tax"] == 7.348                        # 6.3896 x 1.15
 
 
 def test_the_devaluation_in_percent_of_the_dollar():
@@ -315,16 +317,8 @@ def test_the_devaluation_in_percent_of_the_dollar():
 # --------------------------------------------------------------------------- 07: when did the tax end?
 
 
-def run_07(alt_until: str | None = None, tmp_path: Path | None = None) -> pd.DataFrame:
-    """07 as it is, or with another last day for the 15% (alt_until)."""
-    if alt_until is None:
-        return run("07_event_tax_sensitivity.sql")
-    sql = (ROOT / "sql" / "07_event_tax_sensitivity.sql").read_text(encoding="utf-8")
-    assert sql.count("DATE '2026-02-26' AS alt_until") == 1
-    path = tmp_path / "07.sql"
-    path.write_text(sql.replace("DATE '2026-02-26' AS alt_until", f"DATE '{alt_until}' AS alt_until"), encoding="utf-8")
-    columns, rows = rs.run(path, DAILY, TODAY)
-    return pd.DataFrame(rows, columns=columns)
+def run_07() -> pd.DataFrame:
+    return run("07_event_tax_sensitivity.sql")
 
 
 def test_the_index_side_of_07_is_query_06():
@@ -337,28 +331,30 @@ def test_the_index_side_of_07_is_query_06():
         pd.testing.assert_series_equal(got[mine], base[theirs], check_names=False)
 
 
-def test_the_alt_tax_starts_on_the_first_day_without_tax():
+def test_the_index_keeps_the_15_until_2026_02_26():
     df = pd.read_csv(DAILY, parse_dates=["date"]).set_index("date")
-    no_tax = df[(df.index > "2026-01-18") & (df["official_with_tax"] == df["official_base"])].index
-    assert no_tax.min() == pd.Timestamp("2026-01-19")
-    assert df.loc["2026-01-18", "official_with_tax"] != df.loc["2026-01-18", "official_base"]
+    tax = (df["official_with_tax"] / df["official_base"] - 1) * 100
+    assert (tax["2026-01-01":"2026-02-26"].dropna().round(1) == 15.0).all()
+    assert (tax["2026-02-27":"2026-11-30"].dropna() == 0).all()
     sql = (ROOT / "sql" / "07_event_tax_sensitivity.sql").read_text(encoding="utf-8")
     assert "DATE '2026-01-18' AS event_day" in sql and "DATE '2026-01-19' AS alt_from" in sql
 
 
 def test_tax_sensitivity_matches_pandas():
     df = pd.read_csv(DAILY, parse_dates=["date"])
-    df = df[df["date"] < pd.Timestamp(TODAY)]
-    taxed = df["date"].between("2026-01-19", "2026-02-26")
-    df["official_alt"] = df["official_with_tax"].where(~taxed, (df["official_base"] * 1.15).round(4))
-    df["premium_alt"] = df["premium_with_tax_pct"].where(~taxed, ((df["rate"] / df["official_alt"] - 1) * 100).round(2))
+    df = df[df["date"] < pd.Timestamp(TODAY)].copy()
+    untaxed = df["date"] >= "2026-01-19"
+    df["official_alt"] = df["official_with_tax"].where(~untaxed, df["official_base"])
+    df["premium_alt"] = df["premium_with_tax_pct"].where(~untaxed, df["premium_pct"])
     rel = (df["date"] - pd.Timestamp("2026-01-18")).dt.days
     got = run_07()
     for n in (14, 30):
         before, after = df[rel.between(-n, -1)], df[rel.between(1, n)]
         b = got[(got["window_days"] == n) & (got["period"] == "before")].iloc[0]
         a = got[(got["window_days"] == n) & (got["period"] == "after")].iloc[0]
-        assert (b["alt_taxed_days"], a["alt_taxed_days"]) == (0, n)   # every "after" day is taxed in alt
+        # every "after" day is taxed in the index (the 30-day window ends on 02-17, before 02-26),
+        # so any end of the 15% from 2026-02-17 on gives these numbers
+        assert (b["alt_changed_days"], a["alt_changed_days"]) == (0, n) and after["date"].max() <= pd.Timestamp("2026-02-17")
         for row, g in ((b, before), (a, after)):
             assert row["official_alt_avg"] == rounded(g["official_alt"].mean(), 4)
             assert row["premium_alt_avg"] == rounded(g["premium_alt"].mean(), 2)
@@ -371,17 +367,14 @@ def test_tax_sensitivity_numbers_are_the_ones_reported():
     # analysis/findings.md, section 6: the sign of the premium change depends on the tax rule.
     got = run_07().set_index(["window_days", "period"])
     cols = ["premium_index_avg", "premium_alt_avg", "premium_change_pts_index", "premium_change_pts_alt"]
-    assert tuple(got.loc[(14, "after"), cols]) == (42.0, 23.48, 1.36, -17.17)
-    assert tuple(got.loc[(30, "after"), cols]) == (45.47, 26.49, 6.07, -12.9)
-    assert tuple(got.loc[(14, "after"), ["official_change_pct_index", "official_change_pct_alt"]]) == (1.39, 16.6)
+    assert tuple(got.loc[(14, "after"), cols]) == (23.48, 42.0, -17.17, 1.36)
+    assert tuple(got.loc[(30, "after"), cols]) == (26.49, 45.47, -12.9, 6.07)
+    assert tuple(got.loc[(14, "after"), ["official_change_pct_index", "official_change_pct_alt"]]) == (16.6, 1.39)
 
 
-def test_any_alt_end_from_the_last_window_day_on_gives_the_same_numbers(tmp_path):
-    base = run_07()
-    for later in ("2026-02-17", "2026-03-14", "2026-12-31"):
-        pd.testing.assert_frame_equal(run_07(later, tmp_path), base)
-    # Ending earlier does change it: 2026-01-29 is the last official post with the tax line.
-    early = run_07("2026-01-29", tmp_path).set_index(["window_days", "period"])
-    assert early.loc[(14, "after"), "alt_taxed_days"] == 11
-    assert early.loc[(14, "after"), "premium_alt_avg"] != base.set_index(["window_days", "period"]).loc[
-        (14, "after"), "premium_alt_avg"]
+def test_the_bank_price_of_2026_02_11_is_the_official_rate_with_the_15():
+    # findings.md, section 6: 7.415 (lydollar:17381) = official x 1.1748 = 15% and about 2% more.
+    official = pd.read_csv(DAILY, parse_dates=["date"]).set_index("date").loc["2026-02-11", "official_base"]
+    assert official == 6.3115
+    assert round(7.415 / official, 4) == 1.1748 and round(7.415 / official / 1.15 - 1, 4) == 0.0216
+    assert round(2000 * 6.3334 * 1.15 * 1.025 + 100) == 15031          # lydollar:17622, 2026-02-26

@@ -54,16 +54,19 @@ months are close to each other (1.78 to 1.96), so a small change in the rules ca
 
 **Query:** `sql/03_premium.sql`
 
-There are two premiums, and from 2024-03-24 to 2026-01-18 they differ a lot (the tax ended on
-2026-01-18, but the index keeps it that day: the new official rate is posted only on the 19th,
-and the tax and the rate change on the same day):
+There are two premiums, and from 2024-03-24 to 2026-02-26 they differ a lot:
 - **without tax**: over the official rate alone;
-- **with tax**: over the official rate plus the tax on selling foreign currency (27%, then 20%,
-  then 15%). In those days anyone buying dollars at the official rate paid that tax, so this is the
-  fair comparison. With no tax the two are the same.
+- **with tax**: over `official_with_tax`, **the citizen's cost of a dollar at the official rate**:
+  the official rate plus the tax a person buying for personal purposes paid (27%, then 20%, then
+  15%). The citizen is the one who buys on the parallel market, so this is the fair comparison.
+  With no tax the two are the same.
+
+The 15% ended for most uses on 2026-01-18, with the devaluation, but personal purposes kept paying
+it. The index keeps it until 2026-02-26, the last day the archive proves it (section 6). That end
+is not certain: it probably lasted until about 2026-03-15.
 
 **Answer:** counted fairly (with the tax), the real gap was about 20% in 2024 and 2025 (19.6% and
-20.9% on average), and it more than doubled in 2026, after the tax was ended (44.6%). Without the
+20.9% on average), and it doubled in 2026, after the tax was ended (42.4%). Without the
 tax it looks like about 40% in every year from 2024, which hides that change.
 
 Average premium:
@@ -73,8 +76,8 @@ Average premium:
 | 2023 | 306 | 19 | 10.66% | 10.66% |
 | 2024 | 347 | 16 | 40.32% | 19.6% |
 | 2025 | 352 | 6 | 39.08% | 20.94% |
-| 2026 | 335 | 2 | 45.75% | 44.62% |
-| all | 1340 | 43 | 34.58% | 24.17% |
+| 2026 | 335 | 2 | 45.75% | 42.37% |
+| all | 1340 | 43 | 34.58% | 23.6% |
 
 Highest and lowest:
 
@@ -83,7 +86,7 @@ Highest and lowest:
 | 2023 | 29.47% | 2023-12-11 | 29.47% | 2023-12-11 | 4.63% | 2023-03-11 | 4.63% | 2023-03-11 |
 | 2024 | 68.45% | 2024-09-22 | 63.02% | 2024-02-25 | 22.31% | 2024-01-31 | 2.1% | 2024-11-02 |
 | 2025 | 62.55% | 2025-12-30 | 41.35% | 2025-12-30 | 25.3% | 2025-01-01 | 8.96% | 2025-01-01 |
-| 2026 | 77.77% | 2026-12-05 | 77.77% | 2026-12-05 | 21.18% | 2026-05-01 | 21.18% | 2026-05-01 |
+| 2026 | 77.77% | 2026-12-05 | 77.77% | 2026-12-05 | 21.18% | 2026-05-01 | 20.32% | 2026-02-01 |
 | all | 77.77% | 2026-12-05 | 77.77% | 2026-12-05 | 4.63% | 2023-03-11 | 2.1% | 2024-11-02 |
 
 43 days have a rate but no usable official rate (none posted yet, or too old); they are left out of
@@ -113,22 +116,22 @@ about 2 prices instead of about 5. The other days look alike: 4 to 8 days with n
 The tax of each day is the one the index really applied (read back from daily.csv); the periods
 are named and dated from `data/ref/regime_events.csv`.
 
-**Answer:** while the tax was in force, the fair premium (with tax) averaged 15.6%, 6.1% and 20.7%
-in its three periods, around or below the 17% before the tax. Since the tax ended it is 44.9%, more
-than twice the 15% period (20.7%).
+**Answer:** while the tax was in force, the fair premium (with tax) averaged 15.6%, 6.1% and 21.5%
+in its three periods, around or below the 17% before the tax. Since the tax ended it is 44.4%, more
+than twice the 15% period (21.5%).
 
 | period | event date (regime_events) | first day | last day | days | without tax | with tax |
 |---|---|---|---|---:|---:|---:|
 | before the tax | — | 2023-01-09 | 2024-03-23 | 389 | 16.95% | 16.95% |
 | tax 27% | 2024-03-24 | 2024-03-24 | 2024-10-06 | 178 | 46.76% | 15.56% |
 | tax 20% | 2024-10-07 | 2024-10-07 | 2024-11-20 | 45 | 27.32% | 6.1% |
-| tax 15% | 2024-11-21 | 2024-11-21 | 2026-01-18 | 411 | 38.85% | 20.74% |
-| after the tax ended | 2026-01-18 | 2026-01-19 | 2026-12-08 | 317 | 44.86% | 44.86% |
+| tax 15% | 2024-11-21 | 2024-11-21 | 2026-02-26 | 450 | 39.69% | 21.47% |
+| after the tax ended | 2026-02-27 | 2026-02-27 | 2026-12-08 | 278 | 44.35% | 44.35% |
 
 The 27%, 20% and 15% periods start on the day of the first official post that stated the new tax
-(regime_events.csv says which post). The tax ended on 2026-01-18, but the period after it starts
-on 2026-01-19: the new official rate was first posted that day, and the index changes the tax
-and the rate together (see section 6).
+(regime_events.csv says which post). The 15% period runs past the devaluation of 2026-01-18:
+the tax ended then for most uses but stayed for personal purposes, which `official_with_tax`
+follows, until 2026-02-26 (regime_events.csv, row 2026-02-27; section 6).
 
 ## 6. Around the devaluation of 2026-01-18
 
@@ -136,7 +139,9 @@ and the rate together (see section 6).
 `sql/06_event_jan2026_days.sql` (day by day, -14 to +14).
 
 On 2026-01-18 (a Sunday) the central bank devalued the dinar by 14.7% and ended the tax on selling
-foreign currency. Day 0 is left out of the averages: the decision came that afternoon.
+foreign currency, except for personal purposes: those kept paying 15% until at least 2026-02-26
+(below). `official_with_tax` is the citizen's cost, so in the index the 15% stays on the new rate.
+Day 0 is left out of the averages: the decision came that afternoon.
 
 **What "14.7%" means for the dollar.** The devaluation is a fall in the dinar's value; the dollar's
 price in dinars rises by more. With the official rates in the archive (the last one before,
@@ -148,19 +153,22 @@ price in dinars rises by more. With the official rates in the archive (the last 
 | one dollar, in dinars | 5.4473 | 6.3896 | 6.3896 / 5.4473 − 1 = **+17.3%** |
 
 In general a fall of d in the dinar is a rise of d / (1 − d) in the dollar: 0.147 / 0.853 = 17.2%
-(17.3% with the unrounded 14.75%). And because the 15% tax ended at the same time, the real cost
-of a dollar at the official rate rose only 2.0% (6.2644 with tax, then 6.3896 without).
+(17.3% with the unrounded 14.75%). For a citizen buying for personal purposes the 15% stayed, so
+the cost with tax rose by the same 17.3% (6.2644, then 6.3896 x 1.15 = 7.3480). For the uses whose
+tax ended that day it rose only 2.0% (6.2644, then 6.3896).
 
 **Answer:** in the 14 days after, the parallel rate averaged 2.4% more than in the 14 days before,
-and the premium with tax 1.4 points more (40.6% → 42.0%). With 30-day windows the rise is larger
-(5.8% and 6.1 points), so the size of the change depends on the window chosen.
+but the citizen's official cost rose 16.6%, so the premium with tax fell 17.2 points (40.6% → 23.5%).
+With 30-day windows: parallel +5.8%, premium −12.9 points (39.4% → 26.5%). The direction is the
+same in both windows; the size depends on the window chosen. The answer also depends on when the
+15% ended (07, below).
 
 | window | period | days | parallel avg | official with tax avg | premium with tax avg | parallel change | official change | premium change |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|
 | 14 | before (01-04 to 01-17) | 14 | 8.7991 | 6.2563 | 40.64% | | | |
-| 14 | after (01-19 to 02-01) | 14 | 9.0079 | 6.3434 | 42.0% | +2.37% | +1.39% | +1.36 pts (+3.34%) |
+| 14 | after (01-19 to 02-01) | 14 | 9.0079 | 7.295 | 23.48% | +2.37% | +16.6% | −17.17 pts (−42.24%) |
 | 30 | before (2025-12-19 to 01-17) | 30 | 8.711 | 6.2493 | 39.39% | | | |
-| 30 | after (01-19 to 02-17) | 30 | 9.2178 | 6.337 | 45.47% | +5.82% | +1.4% | +6.07 pts (+15.42%) |
+| 30 | after (01-19 to 02-17) | 30 | 9.2178 | 7.2875 | 26.49% | +5.82% | +16.61% | −12.9 pts (−32.75%) |
 
 Every day in both windows has a price and an official rate. One day is flagged (2026-02-11,
 band;big_move, in the 30-day "after"); it is kept, as in the other questions.
@@ -184,20 +192,20 @@ Day by day (`06_event_jan2026_days.sql`):
 | −2 | 2026-01-16 | 8.7 | 6.2644 | 15% | 38.88% |
 | −1 | 2026-01-17 | 8.67 | 6.2644 | 15% | 38.4% |
 | 0 | 2026-01-18 | 8.85 | 6.2644 | 15% | 41.27% |
-| 1 | 2026-01-19 | 9.075 | 6.3896 | 0% | 42.03% |
-| 2 | 2026-01-20 | 9.055 | 6.3836 | 0% | 41.85% |
-| 3 | 2026-01-21 | 9.125 | 6.3737 | 0% | 43.17% |
-| 4 | 2026-01-22 | 9.165 | 6.3807 | 0% | 43.64% |
-| 5 | 2026-01-23 | 9.15 | 6.3807 | 0% | 43.4% |
-| 6 | 2026-01-24 | 9.055 | 6.3807 | 0% | 41.91% |
-| 7 | 2026-01-25 | 9.0 | 6.3422 | 0% | 41.91% |
-| 8 | 2026-01-26 | 9.07 | 6.3306 | 0% | 43.27% |
-| 9 | 2026-01-27 | 9.125 | 6.3274 | 0% | 44.21% |
-| 10 | 2026-01-28 | 9.03 | 6.2958 | 0% | 43.43% |
-| 11 | 2026-01-29 | 8.95 | 6.2974 | 0% | 42.12% |
-| 12 | 2026-01-30 | 8.8 | 6.2974 | 0% | 39.74% |
-| 13 | 2026-01-31 | 8.75 | 6.2974 | 0% | 38.95% |
-| 14 | 2026-02-01 | 8.76 | 6.3311 | 0% | 38.36% |
+| 1 | 2026-01-19 | 9.075 | 7.348 | 15% | 23.5% |
+| 2 | 2026-01-20 | 9.055 | 7.3411 | 15% | 23.35% |
+| 3 | 2026-01-21 | 9.125 | 7.3298 | 15% | 24.49% |
+| 4 | 2026-01-22 | 9.165 | 7.3378 | 15% | 24.9% |
+| 5 | 2026-01-23 | 9.15 | 7.3378 | 15% | 24.7% |
+| 6 | 2026-01-24 | 9.055 | 7.3378 | 15% | 23.4% |
+| 7 | 2026-01-25 | 9.0 | 7.2935 | 15% | 23.4% |
+| 8 | 2026-01-26 | 9.07 | 7.2802 | 15% | 24.58% |
+| 9 | 2026-01-27 | 9.125 | 7.2765 | 15% | 25.4% |
+| 10 | 2026-01-28 | 9.03 | 7.2402 | 15% | 24.72% |
+| 11 | 2026-01-29 | 8.95 | 7.242 | 15% | 23.58% |
+| 12 | 2026-01-30 | 8.8 | 7.242 | 15% | 21.51% |
+| 13 | 2026-01-31 | 8.75 | 7.242 | 15% | 20.82% |
+| 14 | 2026-02-01 | 8.76 | 7.2808 | 15% | 20.32% |
 
 **What this does not show.** It shows what changed around the date, not that the devaluation
 caused it. Other news fell inside the windows (headlines of news posts in the archive, by the
@@ -207,7 +215,7 @@ date they were posted, Tripoli time; only the headline was read):
 - 2026-01-04 (day −14): the central bank injects one billion dollars and starts settling the banks' requests (lydollar:16749).
 - 2026-01-13 (day −5): the central bank approves a package of measures to support the exchange rate (lydollar:16890).
 - 2026-01-18 (day 0, same afternoon): the end of the tax comes with new taxes on consumption and production (lydollar:16973), and the House of Representatives approves a new map of taxes on the exchange rate (lydollar:16975).
-- 2026-01-19 to 2026-01-29: the channel's daily official posts still add "a 15% tax (for personal purposes)"; on 2026-02-01 the line reads "if a 15% tax is added"; from 2026-02-02 there is no tax line. The index uses no tax from 2026-01-19 (see "When did the 15% really end?" below).
+- 2026-01-19 to 2026-01-29: the channel's daily official posts still add "a 15% tax (for personal purposes)"; on 2026-02-01 the line reads "if a 15% tax is added"; from 2026-02-02 there is no tax line. The index keeps the 15% until 2026-02-26 (see "When did the 15% really end?" below).
 - 2026-02-02 (day 15): the personal-purposes system reopens (lydollar:17240). 30-day window.
 - 2026-02-04 (day 17): the official posts start giving a selling and a buying rate. 30-day window.
 - 2026-02-08 and 09 (days 21-22): the currency system restarts through exchange companies "at a new dollar price"; a headline the next day says the dollar rose 1.22% (lydollar:17322, 17354). 30-day window.
@@ -219,20 +227,23 @@ The 14-day window holds fewer of these than the 30-day one, but not none.
 
 **Query:** `sql/07_event_tax_sensitivity.sql` (the same windows, computed two ways, side by side).
 
-**The result is sensitive to this decision.** The index's rule (no tax from 2026-01-19) stays the
-main number. But the archive shows that buyers for personal purposes still paid the 15% for weeks
-after 2026-01-18. Kept on the official rate until 2026-02-26 (the last day the archive states it),
-the premium with tax does not rise after the devaluation: it falls, in both windows.
+**Definition used by the index:** `official_with_tax` is the citizen's cost of a dollar at the
+official rate, that is with the tax paid for personal purposes. After 2026-01-18 that tax was 15%
+until 2026-02-26, the last day the archive proves it; regime_events.csv ends it on 2026-02-27.
 
-| window | premium before | after, index (no tax) | after, alt (15% to 02-26) | change, index | change, alt |
+**The result is sensitive to this decision.** With no tax from 2026-01-19 (the other reading: the
+tax on most uses did end on 2026-01-18), the premium with tax rises after the devaluation instead
+of falling:
+
+| window | premium before | after, index (15% to 02-26) | after, alt (no tax from 01-19) | change, index | change, alt |
 |---:|---:|---:|---:|---:|---:|
-| 14 | 40.64% | 42.0% | 23.48% | **+1.36 pts** | **−17.17 pts** |
-| 30 | 39.39% | 45.47% | 26.49% | **+6.07 pts** | **−12.9 pts** |
+| 14 | 40.64% | 23.48% | 42.0% | **−17.17 pts** | **+1.36 pts** |
+| 30 | 39.39% | 26.49% | 45.47% | **−12.9 pts** | **+6.07 pts** |
 
-The official rate with tax rises 1.39% (index) or 16.6% (alt) in the 14-day window. The parallel
-rate is the same in both (+2.37% and +5.82%). Every "after" day of both windows is taxed in alt, so
-any end date from 2026-02-17 on (the last day of the 30-day window) gives the same numbers; ending
-on 2026-01-29 (the last official post with the tax line) would change the 14-day one.
+The official rate with tax rises 16.6% (index) or 1.39% (alt) in the 14-day window. The parallel
+rate is the same in both (+2.37% and +5.82%). Every "after" day of both windows is taxed in the
+index, so any end date from 2026-02-17 on (the last day of the 30-day window), mid-March included,
+gives the same numbers.
 
 **The evidence** (posts in the archive, Tripoli time; for links, only the headline is in the archive:
 the linked articles could not be opened when this was written):
@@ -255,23 +266,25 @@ the linked articles could not be opened when this was written):
 A central bank statement dated 2026-03-15 (cbl.gov.ly; not opened here) reports a discussion of
 ending the tax on all goods and purposes, including personal needs, treatment and study.
 
-So: the archive proves, with numbers, that personal purposes paid 15% until **2026-02-26**. The
-headlines of 14-16 March say a decision on that tax came then, so it may have lasted until about
-mid-March, but the archive does not show the new price. alt uses 2026-02-26, the last day proved.
-The tax for letters of credit (imports) is not covered by these posts.
+**The price of 7.415 on 2026-02-11** (and 7.45 on 02-08) is not a market price: it is what a
+citizen paid for the personal-purposes quota through an exchange company, a bank price. 7.415 /
+6.3115 = 1.1748 = 1.15 x 1.0216, that is the 15% tax and about 2% for the exchange company. So the
+check is right: on that day the citizen's official cost was the official rate plus 15%, as the
+index now has it (6.3115 x 1.15 = 7.2582, plus the fee).
 
-Why it matters: "official with tax" is meant as the real cost of a dollar at the official rate.
-After 2026-01-18 that cost was not the same for everyone: without tax for some uses, with 15% for
-personal purposes. Which one the index should show is a choice, and this event study changes sign
-with it.
+So: the archive proves, with numbers, that personal purposes paid 15% until **2026-02-26**. The
+headlines of 14-16 March say a decision on that tax came then, so it probably lasted until about
+mid-March, but the archive does not show the new price. The index uses 2026-02-26, the last day
+proved; README's *Known limitations* says the end date is not certain. The tax on letters of
+credit (imports) is not covered by these posts.
 
 ## Definitions change the answer
 
 The same data gives different answers depending on a definition. Four examples from these queries:
 
 1. **The tax in the premium** (03, 05). Without the tax, the average premium of 2024, 2025 and 2026
-   is 40.3%, 39.1% and 45.8%: flat. With the tax it is 19.6%, 20.9% and 44.6%: the real gap more
-   than doubled when the tax ended. Only the second matches what a buyer at the official rate paid.
+   is 40.3%, 39.1% and 45.8%: flat. With the tax it is 19.6%, 20.9% and 42.4%: the real gap
+   doubled when the tax ended. Only the second matches what a buyer at the official rate paid.
 2. **Flagged days in the volatility** (02). With flagged days kept, the five most volatile months
    are 2024-09, 2023-11, 2026-03, 2024-02, 2026-04. With them left out (one changed line, the
    exercise in the README's *Analysis* section), November 2023 leaves the list, January 2024
@@ -288,11 +301,12 @@ The same data gives different answers depending on a definition. Four examples f
    Leaving a day out does not only remove its move: the change is then taken over two days, from
    the day before it to the day after it, which can make a month look more volatile, not less.
 3. **The window around an event** (06). Around 2026-01-18, 14 days on each side give a parallel
-   rate 2.37% higher after and a premium 1.36 points higher; 30 days give 5.82% and 6.07 points.
+   rate 2.37% higher after and a premium 17.17 points lower; 30 days give 5.82% higher and 12.9
+   points lower.
    Same event, same data: the longer window takes in more days, and more other news.
-4. **When the tax ended** (07). Around the same event, with no tax from 2026-01-19 (the index's
-   rule) the premium with tax rises 1.36 points in the 14 days after; with the 15% that personal
-   purposes still paid until 2026-02-26, it falls 17.17 points.
+4. **When the tax ended** (07). Around the same event, with the 15% that personal purposes still
+   paid until 2026-02-26 (the index) the premium with tax falls 17.17 points in the 14 days after;
+   with no tax from 2026-01-19 it rises 1.36 points.
 
 ## Things that look odd (not explained here)
 
@@ -313,11 +327,10 @@ The same data gives different answers depending on a definition. Four examples f
    average with tax (6.1%) is the lowest of all periods (03, 05).
 8. **43 days with a rate have no official rate** (03); 19 of them are in 2023. README's *Known
    limitations* lists 6 days of 2023 whose official rate is carried from an older post.
-9. **The tax after 2026-01-18.** regime_events.csv says the tax ended on 2026-01-18, and the index
-   uses none from the 19th. But the channel's daily official posts from 2026-01-19 to 2026-01-29
-   still say a 15% tax is added "for personal purposes" (for example lydollar:16985), the post of
-   2026-02-01 says "if a 15% tax is added", and from 2026-02-02 there is no tax line. If buyers
-   for personal purposes still paid it, the premium with tax in those days is too high:
-   for 2026-01-19, 9.075 / (6.3896 x 1.15) - 1 = 23.5% instead of 42.03%. The archive shows
-   they did, until at least 2026-02-26 (section 6, "When did the 15% really end?"); the index's
-   rule is unchanged for now.
+9. **The end of the 15% for personal purposes is not certain.** The archive proves it until
+   2026-02-26 (section 6), and the index ends it on 2026-02-27. Headlines of 14-16 March say a
+   decision on that tax came then; if it lasted until then, the premium with tax from 02-27 to
+   about 03-15 is too high, and 2026's average with tax with it.
+10. **The lowest premium with tax of 2026**, 20.32% on 2026-02-01 (03), is in the first weeks after
+   the devaluation, when the citizen's official cost had risen 17.3% and the parallel rate had not
+   caught up yet.

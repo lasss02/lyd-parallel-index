@@ -3,11 +3,12 @@
 -- value with their dates, per year (and over all years in the last row). Both premiums:
 --
 --   premium_pct           over the official rate WITHOUT the tax on selling foreign currency
---   premium_with_tax_pct  over the official rate WITH that tax, i.e. what buying dollars at the
---                         official rate really cost. From 2024-03-24 to 2026-01-18 there was a tax
---                         (27%, then 20%, then 15%), so in those days this is the fair comparison.
---                         (It ended on 2026-01-18; the index keeps it that day, as the new official
---                         rate is posted only on the 19th and the two change together.)
+--   premium_with_tax_pct  over the official rate WITH that tax: the citizen's cost of a dollar at
+--                         the official rate (the tax paid for personal purposes). From 2024-03-24 to
+--                         2026-02-26 there was a tax (27%, then 20%, then 15%), so in those days this
+--                         is the fair comparison. (The devaluation of 2026-01-18 ended the tax for
+--                         most uses, but personal purposes paid 15% until at least 2026-02-26; the
+--                         end date is not certain, see README's Known limitations.)
 --                         With no tax the two are the same. (Tax periods: 05_premium_by_tax_period.sql.)
 -- Both as build_daily.py computes them: (parallel rate / official rate - 1) * 100.
 --

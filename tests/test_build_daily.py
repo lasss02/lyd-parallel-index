@@ -517,6 +517,45 @@ def test_a_devaluation_event_changes_the_tax_on_the_day_the_new_official_rate_co
     assert official["2026-01-18"]["tax_used_pct"] == "15"
 
 
+def test_the_personal_purposes_tax_runs_from_the_devaluation_to_its_own_end():
+    # data/ref/regime_events.csv as it is now: official_with_tax is the cost for personal purposes.
+    # The devaluation of 2026-01-18 has no tax_pct (the 15% stayed for personal purposes), and a
+    # second event ends the tax on 2026-02-27 (the last day the archive proves it is 02-26).
+    events = [bd.RegimeEvent("2026-01-18", "devaluation 14.7%, tax kept for personal purposes", None, 14.7, "", "news"),
+              bd.RegimeEvent("2026-02-27", "end of the personal-purposes tax", 0.0, None, "", "news")]
+    posts = [
+        post("lydollar", 1, "2026-01-15", "09:00", OFFICIAL_TEXT.format("5.4473") + "\nيضاف إلى هذا السعر ضريبة 15%."),
+        post("lydollar", 2, "2026-01-18", "12:00", "الدولار=8.85"),
+        post("lydollar", 3, "2026-01-19", "09:00", OFFICIAL_TEXT.format("6.3896") + "\nيضاف إلى هذا السعر ضريبة 15%."),
+        post("lydollar", 4, "2026-01-19", "12:00", "الدولار=9.075"),
+        post("lydollar", 5, "2026-02-02", "09:00", OFFICIAL_TEXT.format("6.3334")),        # no tax line any more
+        post("lydollar", 6, "2026-02-26", "09:00", OFFICIAL_TEXT.format("6.3334")),
+        post("lydollar", 7, "2026-02-26", "12:00", "الدولار=10.03"),
+        post("lydollar", 8, "2026-03-01", "09:00", OFFICIAL_TEXT.format("6.3388") + "\nيضاف إلى هذا السعر ضريبة 15%."),
+        post("lydollar", 9, "2026-03-01", "12:00", "الدولار=10.0"),
+    ]
+    result = build(posts, events)
+    official = {r["date"]: r for r in result.official}
+    assert official["2026-01-18"]["tax_used_pct"] == "15"
+    # The new rate with the 15%: 6.3896 x 1.15 = 7.3480; 9.075 / 7.348 - 1 = 23.50%.
+    assert (official["2026-01-19"]["tax_used_pct"], official["2026-01-19"]["official_with_tax"]) == ("15", "7.3480")
+    assert day_row(result, "2026-01-19")["premium_with_tax_pct"] == "23.50"
+    # Posts with no tax line carry the 15% until the event; 02-26 is the last day with it.
+    assert official["2026-02-02"]["tax_used_pct"] == "15" and official["2026-02-26"]["tax_used_pct"] == "15"
+    assert day_row(result, "2026-02-26")["premium_with_tax_pct"] == "37.71"           # 10.03 / 7.2834
+    # 02-27: no tax, from regime_events; a later post that still says 15% is not followed.
+    assert (official["2026-02-27"]["tax_used_pct"], official["2026-02-27"]["tax_from"]) == ("0", "regime_events")
+    assert official["2026-03-01"]["tax_used_pct"] == "0"
+    assert day_row(result, "2026-03-01")["premium_with_tax_pct"] == day_row(result, "2026-03-01")["premium_pct"]
+
+
+def test_regime_events_csv_ends_the_personal_purposes_tax_on_2026_02_27():
+    events = {e.date: e for e in bd.load_events(bd.ROOT / "data" / "ref" / "regime_events.csv")}
+    assert (events["2026-01-18"].tax_pct, events["2026-01-18"].devaluation_pct) == (None, 14.7)
+    assert events["2026-02-27"].tax_pct == 0.0 and "17622" in events["2026-02-27"].source
+    assert [d for d, e in events.items() if e.tax_pct == 0.0] == ["2026-02-27"]
+
+
 def test_dates_in_text():
     assert dates_in_text("اليوم 2026/11/21{اخر تحديث}") == [date(2026, 11, 21)]
     assert dates_in_text("اليوم الأحد 16 - 03 - 2025.") == [date(2025, 3, 16)]

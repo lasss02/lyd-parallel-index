@@ -1,6 +1,7 @@
 -- 06_event_jan2026.sql
 -- Question: what changed around 2026-01-18, the day the central bank devalued the dinar by 14.7%
--- and ended the tax on selling foreign currency? Averages in the N days before and the N days
+-- and ended the tax on selling foreign currency for most uses (personal purposes kept paying 15%
+-- until at least 2026-02-26)? Averages in the N days before and the N days
 -- after, with N = 14 and N = 30, to see whether the answer depends on the window.
 -- (Day by day, from -14 to +14: 06_event_jan2026_days.sql.)
 --
@@ -15,7 +16,9 @@
 -- What is averaged, over the days in the period that have it:
 --   * parallel_avg           the index rate (daily.csv rate)
 --   * official_with_tax_avg  the official rate with the tax there was on the day: the real cost of
---                            a dollar at the official rate (15% tax before, no tax after)
+--                            a dollar at the official rate for a citizen (15% before and
+--                            after: personal purposes kept paying it; 07 shows the answer
+--                            with no tax after)
 --   * premium_with_tax_avg   the premium over that rate (03_premium.sql says why it is the fair one)
 --   * days_with_price / days_with_premium   how many days each average is over
 -- On the "after" row, the change from "before":

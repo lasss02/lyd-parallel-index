@@ -209,7 +209,14 @@ Nothing else is normalized: no trimming, no digit conversion, no emoji removal.
   the rate `carried` from a day or two before instead of `posted`. Left as is on purpose.
 - One `lydollar` post (17381, 2026-02-11) gives the dollar rate "in most exchange companies" (7.415),
   not the parallel market; the parser reads it as `usd_cash`. The `band` check catches it and leaves
-  it out of that day.
+  it out of that day. It is a bank price for citizens (the personal-purposes quota through an
+  exchange company): 7.415 = official 6.3115 x 1.1748, the 15% tax and about 2% for the company.
+- **The end date of the 15% tax for personal purposes is not certain.** The archive proves it until
+  2026-02-26 (a bank's deposit calculation, lydollar:17622), so `regime_events.csv` ends it on
+  2026-02-27. Headlines of 14-16 March 2026 say a decision on that tax came then, so it probably
+  lasted until about 2026-03-15; if so, `official_with_tax` from 2026-02-27 to then is too low and
+  `premium_with_tax_pct` too high. `analysis/findings.md`, section 6, gives the evidence;
+  `sql/07_event_tax_sensitivity.sql` shows how much the event study depends on it.
 
 ## Data coverage
 
@@ -298,7 +305,7 @@ the same archive always gives the same files. It only reads `data/raw`. Every li
 | file | what |
 |---|---|
 | `data/ref/official_rates.csv` | central bank rate per day from the channels' official posts: buy, sell, base (sell, or the only number), the tax the post states, the rate with tax, the post it came from. A day with no post reuses the last rate for up to 3 work days (`carried`), then it is `stale` and not used. |
-| `data/ref/regime_events.csv` | exchange regime events, **kept by hand** from news reports. A dated event with a `tax_pct` sets the tax from that day on. An event that also changes the official rate (`devaluation_pct`) changes the tax on the day the new rate is first posted, so the rate and the tax always change together: 2026-01-18 ended the tax and devalued the dinar, but the new rate was posted only on 2026-01-19, so the tax ends in the index on the 19th. |
+| `data/ref/regime_events.csv` | exchange regime events, **kept by hand** from news reports. A dated event with a `tax_pct` sets the tax from that day on. An event that also changes the official rate (`devaluation_pct`) changes the tax on the day the new rate is first posted, so the rate and the tax always change together. The tax is the one paid for personal purposes (`official_with_tax` is the citizen's cost): 2026-01-18 devalued the dinar and ended the tax for most uses, so it has no `tax_pct`; the 15% for personal purposes ends on 2026-02-27, a row of its own (end date not certain, see *Known limitations*). |
 | `data/ref/published_rates.csv` | rates quoted in the news, only to compare against (kept by hand). |
 | `data/clean/daily.csv` | one row per day (see below). The last row is usually today, Tripoli time: that day is not over and its numbers still move until the next day's first run. The public page shows complete days only. |
 | `data/logs/failure_log.csv` | every rejected or flagged value: date, channel, message_id, value, check, reason. |
@@ -333,6 +340,11 @@ except one outside the band (6): it is left out of every number of the day and i
 use every accepted price except those outside the band. A day whose only prices were outside the band
 is `flagged` with no number. `premium_pct` is how far `rate` is above the official rate (with and
 without tax).
+`official_with_tax` is **the citizen's cost** of a dollar at the official rate: the official rate
+plus the tax a person buying for personal purposes paid (27%, 20%, then 15%), because the citizen is
+the one who buys on the parallel market. So after the devaluation of 2026-01-18, which ended the tax
+for most uses, the 15% stays on the new rate until 2026-02-26, the last day the archive proves it
+(see *Known limitations*). `premium_with_tax_pct` is `rate` over `official_with_tax`.
 `status`: `confirmed` (two or more sources within 2%), `ok` (one source, nothing flagged), `flagged`
 (a check flagged a price, or the sources disagree), `no_data` (no price that day; no number is made up).
 Days with a `stale` official rate have no official rate and no premium.
@@ -394,7 +406,8 @@ posted 914, carried 478, stale 39.
 - 2024-10-07 الضريبة 20%: first official post with 20% tax 2024-10-07 (lydollar:9272), last 2024-11-20 (lydollar:10089); first news post 2024-10-07 (lydollar:9268)
 - 2024-11-21 الضريبة 15%: first official post with 15% tax 2024-11-21 (lydollar:10110), last 2026-01-29 (lydollar:17157); first news post 2024-11-02 (lydollar:9788)
 - 2025-04-06 تخفيض الدينار 12.9% (الأخبار قالت 13.3%): official rate 4.8492 (2025-03-27) -> 5.5677 (2025-04-06): dinar -12.9% (list says 12.9%); first news post 2025-03-19 (lydollar:11955)
-- 2026-01-18 تخفيض 14.7% وإلغاء الضريبة: official posts still state a tax after it: until 2026-01-29 (15%, lydollar:17157), 9 posts; official rate 5.4473 (2026-01-15) -> 6.3896 (2026-01-19): dinar -14.7% (list says 14.7%); first news post 2026-01-18 (lydollar:16970)
+- 2026-01-18 تخفيض 14.7% وإلغاء الضريبة (إلا على الأغراض الشخصية): official rate 5.4473 (2026-01-15) -> 6.3896 (2026-01-19): dinar -14.7% (list says 14.7%); first news post 2026-01-18 (lydollar:16970)
+- 2026-02-27 انتهاء ضريبة الأغراض الشخصية: last official post with a tax 2026-01-29 (lydollar:17157); first news post 2026-03-14 (lydollar:17877)
 - 2026-04 ضخ ملياري دولار: first news post 2026-04-30 (lydollar:18716)
 - 2026-11-29 قرار تقليص الفجوة: first news post 2026-11-30 (lydollar:21746)
 <!-- daily-report:end -->
@@ -459,8 +472,8 @@ python src/run_sql.py sql/01_yearly.sql --today 2026-12-09  # as if run that day
   both premiums per tax period (before the tax, 27%, 20%, 15%, after it ended) ·
   `06_event_jan2026.sql` averages in the 14 and 30 days before and after the devaluation of
   2026-01-18 (the day itself left out) · `06_event_jan2026_days.sql` the same days one by one ·
-  `07_event_tax_sensitivity.sql` the same windows with the 15% kept for personal purposes until
-  2026-02-26, next to the index's no-tax rule (daily.csv is not changed).
+  `07_event_tax_sensitivity.sql` the same windows as the index has them (15% for personal purposes
+  until 2026-02-26), next to no tax from 2026-01-19.
   Each file says at the top which days it keeps (flagged, no_data) and why.
 - `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–07
   with pandas.
