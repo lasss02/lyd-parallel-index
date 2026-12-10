@@ -99,6 +99,57 @@ def test_a_statement_that_is_not_a_select(tmp_path):
     assert not same and "العمود «Count» مش في النسخة الأصلية" in text
 
 
+def test_rows_in_another_order_are_not_a_match(tmp_path):
+    same, text = check(write(tmp_path, from_original().replace("ORDER BY first_day", "ORDER BY first_day DESC")))
+    assert not same and "ترتيب السطور" in text and "ORDER BY" in text
+
+
+# --------------------------------------------------------------------------- 08: weekly
+
+
+BLANK_08 = ROOT / "sql" / "practice" / "08_weekly_blank.sql"
+
+
+def from_original_08(order: str = "week") -> str:
+    original = (ROOT / "sql" / "08_injection_weekly.sql").read_text(encoding="utf-8").rstrip().rstrip(";")
+    return f"SELECT * FROM (\n{original}\n) ORDER BY {order};\n"
+
+
+def test_the_08_practice_has_five_blanks_each_with_its_hint():
+    sql = BLANK_08.read_text(encoding="utf-8")
+    lines = sql.splitlines()
+    assert "date_trunc('week', date) AS week," in sql                 # written for the user
+    left = cp.blanks(sql)
+    assert len(left) == 5
+    # In the file the blanks come as 2 (avg), 3 (min/max), 1 (date), 4 (group), 5 (order).
+    for k, n in zip([2, 3, 1, 4, 5], left):
+        above = "\n".join(lines[max(0, n - 4):n - 1])
+        assert f"فراغ {k}" in above
+    assert "BETWEEN" in "\n".join(lines[left[2] - 4:left[2]])
+    assert cp.ORIGINALS["08"].practice == BLANK_08
+
+
+def test_08_by_number_and_its_blanks(capsys):
+    assert cp.practice_path("08") == BLANK_08 and cp.practice_path("06") == BLANK_FILE
+    assert cp.main(["08", "--today", "2026-12-01"]) == 1
+    assert "5 فراغات" in capsys.readouterr().out
+    assert cp.main(["09", "--today", "2026-12-01"]) == 2
+    assert "no practice 09" in capsys.readouterr().err
+
+
+def test_08_the_same_result_is_a_match(tmp_path):
+    same, text = check(write(tmp_path, from_original_08(), "08_mine.sql"))
+    assert same and "مطابق ✅ (نفس نتيجة 08_injection_weekly.sql)" in text
+
+
+def test_08_another_order_or_range_is_not_a_match(tmp_path):
+    same, text = check(write(tmp_path, from_original_08("avg_rate"), "08_mine.sql"))
+    assert not same and "ترتيب السطور" in text
+    shorter = from_original_08().replace("DATE '2026-05-15'", "DATE '2026-05-10'")
+    same, text = check(write(tmp_path, shorter, "08_mine.sql"))
+    assert not same and "2026-05-11 00:00:00" in text                  # the last week is missing
+
+
 def test_main_exit_codes(tmp_path, capsys):
     args = ["--today", "2026-12-01"]
     assert cp.main([str(write(tmp_path, from_original()))] + args) == 0

@@ -408,7 +408,10 @@ posted 915, carried 478, stale 39.
 - 2025-04-06 تخفيض الدينار 12.9% (الأخبار قالت 13.3%): official rate 4.8492 (2025-03-27) -> 5.5677 (2025-04-06): dinar -12.9% (list says 12.9%); first news post 2025-03-19 (lydollar:11955)
 - 2026-01-18 تخفيض 14.7% وإلغاء الضريبة (إلا على الأغراض الشخصية): official rate 5.4473 (2026-01-15) -> 6.3896 (2026-01-19): dinar -14.7% (list says 14.7%); first news post 2026-01-18 (lydollar:16970)
 - 2026-02-27 انتهاء ضريبة الأغراض الشخصية: last official post with a tax 2026-01-29 (lydollar:17157); first news post 2026-03-14 (lydollar:17877)
-- 2026-04 ضخ ملياري دولار: first news post 2026-04-30 (lydollar:18716)
+- 2026-03-14 قرار المركزي بشأن ضريبة الأغراض الشخصية وسعر الصرف: first news post 2026-03-14 (lydollar:17877)
+- 2026-03-25 إعلان ضخ النقد الأجنبي (2.5 مليار دولار): first news post 2026-03-25 (lydollar:18013)
+- 2026-04-01 بدء الضخ: المصارف تبيع النقد الأجنبي: first news post 2026-03-31 (lydollar:18115)
+- 2026-04-11 اتفاق توحيد الإنفاق العام: first news post 2026-04-04 (lydollar:18198)
 - 2026-11-29 قرار تقليص الفجوة: first news post 2026-11-30 (lydollar:21746)
 <!-- daily-report:end -->
 
@@ -473,9 +476,15 @@ python src/run_sql.py sql/01_yearly.sql --today 2026-12-09  # as if run that day
   `06_event_jan2026.sql` averages in the 14 and 30 days before and after the devaluation of
   2026-01-18 (the day itself left out) · `06_event_jan2026_days.sql` the same days one by one ·
   `07_event_tax_sensitivity.sql` the same windows as the index has them (15% for personal purposes
-  until 2026-02-26), next to no tax from 2026-01-19.
+  until 2026-02-26), next to no tax from 2026-01-19 ·
+  `08_injection_peak_trough.sql` the fall from the March 2026 peak to the April trough, split
+  before and after the injection was announced (2026-03-25) and started (2026-04-01) ·
+  `08_injection_event.sql` 14 days before and after the announcement, with the trend inside each
+  period (the fall had already started) · `08_injection_rebound.sql` the rate 30 and 60 days after
+  the trough · `08_injection_weekly.sql` average, lowest and highest rate per week, 2026-03-01 to
+  2026-05-15.
   Each file says at the top which days it keeps (flagged, no_data) and why.
-- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–07
+- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–08
   with pandas.
 
 **Exercise.** In `sql/02_volatility.sql`, change the line `      AND rate IS NOT NULL` (in `days`)
@@ -483,15 +492,20 @@ to `      AND rate IS NOT NULL AND status <> 'flagged'` and run the file again. 
 the top 5, January 2024 comes in, and March 2026 becomes first: which days a query keeps changes
 its answer. Undo the change afterwards (`git checkout sql/02_volatility.sql`).
 
-**Practice.** `sql/practice/06_event_blank.sql` is the 14-day part of `06_event_jan2026.sql` with
-three blanks (`____`) to fill, each with a hint above it. Then:
+**Practice.** Copies of a query with blanks (`____`) to fill, each with a hint above it:
+
+- `sql/practice/06_event_blank.sql`: the 14-day part of `06_event_jan2026.sql`, 3 blanks.
+- `sql/practice/08_weekly_blank.sql`: `08_injection_weekly.sql`, 5 blanks.
+
+Then, with the practice's number:
 
 ```powershell
-python src/check_practice.py
+python src/check_practice.py 08
 ```
 
-It runs the filled-in copy and the original, and prints "مطابق ✅" or what differs; an SQL
-error is explained in plain words, with DuckDB's message under it.
+It runs the filled-in copy and the original, and prints "مطابق ✅" or what differs (values, missing
+or extra rows, or the order of the rows); an SQL error is explained in plain words, with DuckDB's
+message under it. With no number it checks 06.
 
 ## Layout
 

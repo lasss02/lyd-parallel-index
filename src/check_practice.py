@@ -1,12 +1,14 @@
 """Check a practice query (sql/practice/) against the original query it copies.
 
     python src/check_practice.py                                  # sql/practice/06_event_blank.sql
+    python src/check_practice.py 08                               # sql/practice/08_weekly_blank.sql
     python src/check_practice.py sql/practice/06_event_blank.sql
 
 Runs both on daily.csv the same way run_sql.py does (read-only, today left out), then prints
 "مطابق ✅" or what differs. The original's rows are first narrowed to the ones the practice is about
-(06: window_days = 14) and to the columns the practice query returns. A blank left unfilled or an
-SQL error is explained in plain words, with DuckDB's own message under it.
+(06: window_days = 14) and to the columns the practice query returns; the order of the rows must
+be the original's too. A blank left unfilled or an SQL error is explained in plain words, with
+DuckDB's own message under it.
 
 Exit code: 0 the same, 1 not the same (or blanks, or an SQL error), 2 a file cannot be read.
 """
@@ -33,15 +35,29 @@ BLANK = "____"
 @dataclass(frozen=True)
 class Original:
     sql_file: Path
+    practice: Path                             # the practice file with blanks
     keep: dict = field(default_factory=dict)   # column -> value: the original's rows that count
     key: str = "period"                        # the column that names a row
 
 
 # Practice files, by the number they start with, and the query each one copies.
+PRACTICE = ROOT / "sql" / "practice"
 ORIGINALS = {
-    "06": Original(ROOT / "sql" / "06_event_jan2026.sql", {"window_days": 14}, "period"),
+    "06": Original(ROOT / "sql" / "06_event_jan2026.sql", PRACTICE / "06_event_blank.sql",
+                   {"window_days": 14}, "period"),
+    "08": Original(ROOT / "sql" / "08_injection_weekly.sql", PRACTICE / "08_weekly_blank.sql", {}, "week"),
 }
-DEFAULT_PRACTICE = ROOT / "sql" / "practice" / "06_event_blank.sql"
+DEFAULT_PRACTICE = ORIGINALS["06"].practice
+
+
+def practice_path(arg: str | Path) -> Path:
+    """A practice file, or its number ("06", "08") for the practice file in sql/practice/."""
+    text = str(arg)
+    if re.fullmatch(r"\d\d", text):
+        if text not in ORIGINALS:
+            raise ValueError(f"no practice {text}: the practices are " + ", ".join(sorted(ORIGINALS)))
+        return ORIGINALS[text].practice
+    return Path(arg)
 
 
 def blanks(sql: str) -> list[int]:
@@ -127,7 +143,7 @@ def compare(mine: tuple[list[str], list[tuple]], theirs: tuple[list[str], list[t
         return [f"العمود «{c}» مش في النسخة الأصلية. أسماء الأعمدة لازم تكون نفسها (شوف AS): "
                 + ", ".join(c for c in cols if c not in original.keep) for c in unknown]
     if original.key not in my_cols:
-        return [f"لازم يكون فيه عمود «{original.key}» باش نعرفوا كل سطر لأي فترة."]
+        return [f"لازم يكون فيه عمود «{original.key}» باش نقارنوا كل سطر بسطره في الأصلية."]
 
     diffs = []
     mine_by_key = {dict(zip(my_cols, r))[original.key]: dict(zip(my_cols, r)) for r in my_rows}
@@ -145,8 +161,16 @@ def compare(mine: tuple[list[str], list[tuple]], theirs: tuple[list[str], list[t
         if key in mine_by_key:
             for c in my_cols:
                 if not _same(mine_by_key[key][c], r[c]):
-                    diffs.append(f"{key} / {c}: عندك {run_sql._cell(mine_by_key[key][c]) or 'NULL'}، "
+                    diffs.append(f"{run_sql._cell(key)} / {c}: عندك {run_sql._cell(mine_by_key[key][c]) or 'NULL'}، "
                                  f"والأصلية {run_sql._cell(r[c]) or 'NULL'}")
+    if not diffs:
+        my_order = [dict(zip(my_cols, r))[original.key] for r in my_rows]
+        their_order = [r[original.key] for r in rows]
+        if my_order != their_order:
+            diffs.append("الأرقام صح، لكن ترتيب السطور مش زي الأصلية: عندك "
+                         + "، ".join(run_sql._cell(k) for k in my_order[:3]) + (" …" if len(my_order) > 3 else "")
+                         + " والأصلية " + "، ".join(run_sql._cell(k) for k in their_order[:3])
+                         + (" …" if len(their_order) > 3 else "") + " — شوف ORDER BY.")
     return diffs
 
 
@@ -169,7 +193,8 @@ def check(practice: Path, daily_csv: Path, today: date, events_csv: Path) -> tup
     diffs = compare(mine, theirs, original)
     table = run_sql.format_table(*mine)
     if not diffs:
-        return True, f"{table}\n\nمطابق ✅ (نفس نتيجة {original.sql_file.name}، window_days = 14)"
+        kept = "".join(f"، {c} = {v}" for c, v in original.keep.items())
+        return True, f"{table}\n\nمطابق ✅ (نفس نتيجة {original.sql_file.name}{kept})"
     return False, f"{table}\n\nمش مطابق ❌. الفرق مع {original.sql_file.name}:\n" + "\n".join(f"  - {d}" for d in diffs)
 
 
@@ -177,7 +202,8 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("practice", type=Path, nargs="?", default=DEFAULT_PRACTICE)
+    parser.add_argument("practice", nargs="?", default=str(DEFAULT_PRACTICE),
+                        help="a practice file, or its number: 06, 08")
     parser.add_argument("--daily", type=Path, default=ROOT / "data" / "clean" / "daily.csv")
     parser.add_argument("--events", type=Path, default=run_sql.DEFAULT_EVENTS)
     parser.add_argument("--config", type=Path, default=ROOT / "config.yaml")
@@ -185,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         today = args.today or run_sql.tripoli_today(args.config)
-        same, text = check(args.practice, args.daily, today, args.events)
+        same, text = check(practice_path(args.practice), args.daily, today, args.events)
     except (OSError, ValueError, yaml.YAMLError, duckdb.Error) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
