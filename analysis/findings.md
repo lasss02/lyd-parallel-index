@@ -390,9 +390,170 @@ premium changes in points unless it says "relative" (06 shows both).
 - other policy changes in the same weeks: the tax on goods cancelled (03-12), the customs dollar
   tripled (04-07), Eid al-Fitr (03-20 to 03-23).
 
+## 8. Cheque against cash, and the days of the week
+
+**Queries:** `sql/09_cheque_monthly.sql`, `sql/09_cheque_periods.sql`, `sql/09_weekday_moves.sql`
+(all run with `--today 2026-12-09`).
+
+`cheque_rate` is the price of a dollar paid with a cheque, that is with dinars in a bank account,
+instead of with cash dinars. It is the general one: a line with a cheque word (`صك`, `شيك`) and no
+named bank, no place abroad, and no city other than Tripoli (README, *Price extraction*).
+
+### The data first: how many days, and where from
+
+| month | days with a cheque price | lydollar only | suqalmushir only | both |
+|---|---:|---:|---:|---:|
+| 2023-01 to 2025-09 | 0 | | | |
+| 2025-10 | 6 | 6 | 0 | 0 |
+| 2025-11, 2025-12 | 0 | | | |
+| 2026-01 | 6 | 3 | 3 | 0 |
+| 2026-02 | 5 | 3 | 0 | 2 |
+| 2026-03 | 5 | 5 | 0 | 0 |
+| 2026-04 | 22 | 19 | 0 | 3 |
+| 2026-05 | 19 | 7 | 6 | 6 |
+| 2026-06 | 22 | 19 | 2 | 1 |
+| 2026-07 | 24 | 11 | 10 | 3 |
+| 2026-08 | 26 | 9 | 3 | 14 |
+| 2026-09 | 25 | 11 | 7 | 7 |
+| 2026-10 | 27 | 16 | 1 | 10 |
+| 2026-11 | 30 | 18 | 0 | 12 |
+
+(Counted from the archive with `parse.py`, posts without links; every day here also has a cash rate.)
+
+**Why so few days before April 2026: the channels, not the parser.**
+- Before 2025-10 no post gives a cheque price without a bank: the channels give a price per bank
+  (`دولار بشيك الوحدة`, `دولار بشيك التجارة والتنميه`, `صك الجمهورية`), and on few days (2 to 10 a
+  month in 2023, 0 to 8 in 2024 and 2025). The index leaves a bank's cheque out on purpose: it is one
+  bank's price, not the general one. That is a rule, not a line the parser fails to read.
+- From 2025-10 to 2026-03, `lydollar` gives a general cheque price in some of its price lists, 5 or 6
+  days a month; on other days it gives only `صك الجمهورية` (12 days in 2026-03).
+- From 2026-04 both channels give it on most days.
+- The parser misses almost nothing. Among the cheque lines with a price (not headlines), the only
+  general one it does not read is `lydollar:18176` (2026-04-03, «دولار الصك انباع قبل قليل 9.20
+  ارضه»), one day. The others it does not take are not general prices: one Benghazi price
+  (2024-05-15), cheques paid in Turkey («دولار بشيك حوالة تركيا»), silver coins sold «صك»
+  (`فضة نادر تركية-صك`), and bank cheques in a buy/sell form (`suqalmushir:1090`, 2025-07). Nothing
+  was changed.
+
+**The phrases, line by line** (cheque lines with a price, not headlines; A = before 2025-10,
+B = 2025-10 to 2026-04-12, C = from 2026-04-13, the start of cash sales):
+
+| phrase | channel | A | B | C | in `cheque_rate` |
+|---|---|---:|---:|---:|---|
+| a named bank (`صك الجمهورية`, `دولار بشيك الوحدة` ...) | both | 204 | 51 | 0 | no |
+| a place abroad (`بشيك تركيا`, `حوالة تركيا`) | both | 7 | 0 | 34 | no |
+| silver (`فضة نادر تركية-صك`) | lydollar | 0 | 0 | 15 | no |
+| `💳الصك=` / `الصكوك=` / `الشيك/صك=` | lydollar | 1 (Benghazi) | 16 | 210 | yes |
+| `دولار بالصك` / `الدولار بالصكوك` | lydollar | 0 | 12 | 0 | yes |
+| `اسعار الصكوك:` | lydollar | 0 | 2 | 0 | yes |
+| `دولار بشيك =` | suqalmushir | 0 | 10 | 84 | yes |
+| `دولار بشيك ارضه =` | suqalmushir (C), lydollar (B) | 0 | 1 | 5 | yes (C); the B line is 18176 |
+| `دولار بشيك طرابلس =` | suqalmushir | 0 | 0 | 3 | yes |
+
+`دولار بشيك ارضه` (5 lines, all `suqalmushir`): 2026-06-11 «دولار بشيك ارضه =8.60» (1448),
+2026-07-17 «=8.67» (1473), 2026-07-20 «=8.67» (1475), 2026-07-24 «=8.72» (1486), 2026-07-25
+«=8.75» (1488). What `ارضه` means here is not certain: perhaps the price of a deal really done
+("on the ground"; 18176 says «انباع قبل قليل», "sold a moment ago"), perhaps the floor. The index
+reads it as the general cheque price.
+
+**Is the cheque of 2025 the same as the cheque of 2026? Not certain.** On days with both a general
+and a bank cheque price they are close: 2025-10-08 general 8.19, banks 8.14 to 8.18; 2026-02-05
+10.60 (lydollar) and 10.56 (suqalmushir), `صك الجمهورية` 10.53; 2026-03-04 11.42 and 11.44. But on
+2026-03-24 10.93 against 11.25. And the words change: in B `lydollar` writes `دولار بالصك` or
+`الصك=`, sometimes as a range (`8.19 ~ 8.17`); from 2026-04 it is almost always `💳الصك=`. Which
+banks the general price stands for, and whether that changed, the archive does not say.
+
+**Known limits** (README, *Known limitations*): before 2026-04 a month has 5 or 6 cheque days, none
+in 2025-11 and 2025-12 and none before 2025-10; those days come almost all from one channel
+(`lydollar`: 2025-10 and 2026-03 have no other); the meaning of the cheque price may not be the same
+in all periods; and bank cheques are left out.
+
+### The gap by month (`09_cheque_monthly.sql`)
+
+The gap is (cheque − cash) ÷ cash × 100, from the two monthly averages over days that have both.
+
+| month | days | cash avg | cheque avg | gap % |
+|---|---:|---:|---:|---:|
+| 2025-10 | 6 | 7.33 | 8.6483 | 17.99 |
+| 2026-01 | 6 | 8.9317 | 10.3533 | 15.92 |
+| 2026-02 | 5 | 9.981 | 11.177 | 11.98 |
+| 2026-03 | 5 | 10.205 | 11.018 | 7.97 |
+| 2026-04 | 22 | 8.1511 | 8.4716 | 3.93 |
+| 2026-05 | 19 | 8.1997 | 8.475 | 3.36 |
+| 2026-06 | 22 | 8.4428 | 8.6102 | 1.98 |
+| 2026-07 | 24 | 8.5679 | 8.6916 | 1.44 |
+| 2026-08 | 26 | 9.0453 | 9.2049 | 1.76 |
+| 2026-09 | 25 | 9.4399 | 9.6607 | 2.34 |
+| 2026-10 | 27 | 9.8965 | 10.0318 | 1.37 |
+| 2026-11 | 30 | 10.4928 | 10.67 | 1.69 |
+| 2026-12 (to the 8th) | 8 | 11.4294 | 11.7387 | 2.71 |
+
+The cheque costs more than cash in every month. The gap was 16-18% in 2025-10 and 2026-01, fell
+to 8% by 2026-03, to 4% in 2026-04, and has been 1.4-2.7% since 2026-06. The numbers before April
+rest on 5 or 6 days each.
+
+### Before and after the start of cash sales (`09_cheque_periods.sql`)
+
+"Cash sales started" has two dates: the central bank announced it started selling cash dollars on
+2026-04-13 (lydollar:18390), and the banks handed cash to citizens from 2026-05-03 (18717, 18770).
+
+| split | period | days | of the calendar days | cash avg | cheque avg | gap % | daily gap, min to max |
+|---|---|---:|---:|---:|---:|---:|---|
+| 2026-04-13 | before (from 2025-10-08) | 32 | 17.1% | 8.8493 | 9.7644 | 10.34 | 1.66 to 20.7 |
+| 2026-04-13 | after (to 2026-12-08) | 193 | 80.4% | 9.256 | 9.449 | 2.08 | 0.45 to 8.88 |
+| 2026-05-03 | before | 45 | 21.7% | 8.5691 | 9.3209 | 8.77 | 1.66 to 20.7 |
+| 2026-05-03 | after | 180 | 81.8% | 9.3555 | 9.5371 | 1.94 | 0.45 to 4.05 |
+
+**Warning: the "before" period is thin.** It has 32 days with both prices out of 187: 22 of them are
+5 or 6 days in each of 2025-10, 2026-01, 2026-02 and 2026-03, almost all from `lydollar`, and 10
+are 2026-04-01 to 04-12. Its average is the average of a few scattered days, in months when the cash
+rate went from about 7 to about 11, not a measure of the whole period.
+
+So the gap was about 10% before and about 2% after, whichever date is used. But it did not drop on
+the day: by month it was already falling before 04-13 (18%, 16%, 12%, 8%), so "before against
+after" mixes that fall in, as in section 7.
+
+**A possible cause, not a finding: cash dinars.** A cheque is dinars in a bank; when banks are short
+of cash dinars, cash is worth more than a bank balance, and a dollar costs more dinars by cheque.
+The gap would then be a price of scarce cash, and it would shrink as cash comes back. The headlines
+fit this (cash liquidity shipments, March 2026; banks giving out cash in April and May; lydollar
+18446 on 04-15 speaks of a gap between cash and cheque near 5%), but the data shows only the timing.
+Other possible reasons: the cheque price came from fewer posts and one channel before April; its
+meaning may have changed; and the cash rate itself fell by 28% in March-April (section 7).
+
+### The days of the week (`09_weekday_moves.sql`)
+
+A day's change is the close against the close of the day before (only when the day before has a
+price), given to the day it ends on: a Sunday change is Saturday to Sunday.
+
+| weekday | changes | avg change % | median % | up | down | flat | up share % | 95% range of the avg |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Sunday | 195 | 0.263 | 0.124 | 124 | 61 | 10 | 67.0 | 0.117 to 0.408 |
+| Monday | 199 | 0.151 | 0.136 | 119 | 75 | 5 | 61.3 | −0.036 to 0.339 |
+| Tuesday | 198 | 0.117 | 0.062 | 102 | 91 | 5 | 52.8 | −0.056 to 0.29 |
+| Wednesday | 198 | −0.006 | 0.052 | 103 | 85 | 10 | 54.8 | −0.157 to 0.145 |
+| Thursday | 199 | −0.085 | 0.0 | 93 | 92 | 14 | 50.3 | −0.205 to 0.035 |
+| Friday | 178 | −0.027 | 0.0 | 68 | 81 | 29 | 45.6 | −0.095 to 0.041 |
+| Saturday | 179 | 0.021 | 0.025 | 90 | 85 | 4 | 51.4 | −0.124 to 0.166 |
+| all days | 1346 | 0.063 | 0.048 | 699 | 570 | 77 | 55.1 | 0.007 to 0.119 |
+
+**Answer: one small pattern, Sunday; the other days show no effect.**
+- Sunday rises more often than the other days: 124 times against 61 (67%, against 55% for all days),
+  0.263% on average against 0.063%. It is not one year: Sunday's up share is 67%, 54%, 76% and 71%
+  in 2023, 2024, 2025 and 2026, and its average change is positive in each. Shuffling the weekdays
+  at random, the highest up share of the seven reaches 67% in under 1% of the shuffles
+  (`tests/test_run_sql.py`, `test_the_sunday_pattern_is_more_than_chance`).
+- It is small: 0.26% is about 0.03 dinars on a rate of 10, and a third of Sundays still go down.
+- Monday to Saturday: their ranges overlap each other and the all-days row. Thursday and Friday lean
+  slightly down, and Friday has the most flat days (29: few prices on Fridays, section 4), but that
+  is within the noise. **No effect** is the answer for those six days.
+- Why Sunday, the data does not say. Sunday is the first working day after the Friday-Saturday
+  weekend; that is a possibility, not a finding. And a pattern in the past is not a rule for the
+  future.
+
 ## Definitions change the answer
 
-The same data gives different answers depending on a definition. Five examples from these queries:
+The same data gives different answers depending on a definition. Six examples from these queries:
 
 1. **The tax in the premium** (03, 05). Without the tax, the average premium of 2024, 2025 and 2026
    is 40.3%, 39.1% and 45.8%: flat. With the tax it is 19.6%, 20.9% and 42.4%: the real gap
@@ -422,6 +583,9 @@ The same data gives different answers depending on a definition. Five examples f
 5. **Which day is "the injection"** (08). From the March 2026 peak to the April trough, 23.4% of
    the fall came before the injection was first announced (2026-03-25), but 52.2% came before the
    banks started selling (2026-04-01).
+6. **Which day cash sales "started"** (09). The cheque-cash gap before it is 10.34% if it is
+   2026-04-13 (the central bank's announcement) and 8.77% if it is 2026-05-03 (cash handed to
+   citizens).
 
 ## Things that look odd (not explained here)
 

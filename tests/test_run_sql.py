@@ -40,7 +40,8 @@ def test_the_queries_are_these():
                                            "05_premium_by_tax_period.sql", "06_event_jan2026.sql",
                                            "06_event_jan2026_days.sql", "07_event_tax_sensitivity.sql",
                                            "08_injection_event.sql", "08_injection_peak_trough.sql",
-                                           "08_injection_rebound.sql", "08_injection_weekly.sql"]
+                                           "08_injection_rebound.sql", "08_injection_weekly.sql",
+                                           "09_cheque_monthly.sql", "09_cheque_periods.sql", "09_weekday_moves.sql"]
 
 
 @pytest.mark.parametrize("sql_file", SQL_FILES, ids=lambda p: p.name)
@@ -105,7 +106,7 @@ def small_daily(tmp_path) -> Path:
         row = {c: "" for c in bd.DAILY_COLUMNS}
         row.update(date=d, status=status, quotes_count=str(quotes), sources_independent="1")
         if rate is not None:
-            row.update(rate=f"{rate:.4f}")
+            row.update(rate=f"{rate:.4f}", cheque_rate=f"{rate + 0.5:.4f}")     # today's cheque: 99.5
         if prem is not None:
             # a 15% tax, as in December 2025 and January 2026: official 6.0, with tax 6.9
             row.update(premium_pct=f"{prem:.2f}", official_base="6.0000", official_with_tax="6.9000",
@@ -126,8 +127,9 @@ def test_today_is_left_out_of_every_query(small_daily, sql_file):
     cells = [v for row in rows for v in row]
     assert rows and date(2026, 1, 16) not in cells and "2026-01-16" not in cells
     # Today's rate (99), premium (999) and the jump to it (+942%) are all >= 99; no other value
-    # is (the year column aside).
-    numbers = [v for row in rows for c, v in zip(columns, row) if c != "year" and isinstance(v, (int, float))]
+    # is (the year column aside, and a share of 100%: every made-up day goes up).
+    numbers = [v for row in rows for c, v in zip(columns, row)
+               if c not in ("year", "up_share_pct") and isinstance(v, (int, float))]
     assert numbers and all(v < 99 for v in numbers)
     # As if run a day later, the 16th is complete and shows up.
     _, later = rs.run(sql_file, small_daily, date(2026, 1, 17))
@@ -508,3 +510,123 @@ def test_points_and_percent_of_the_premium():
     peak, trough = prem["2026-03-14"], prem["2026-04-30"]
     assert (peak, trough) == (68.54, 21.26)
     assert round(trough - peak, 2) == -47.28 and round((trough / peak - 1) * 100) == -69
+
+
+# --------------------------------------------------------------------------- 09: cheque and weekdays
+# findings.md section 8 is run with --today 2026-12-09: these numbers grow with every day, so the
+# tests use the same day.
+
+TODAY_09 = date(2026, 12, 9)
+
+
+def run_09(name: str) -> pd.DataFrame:
+    return run(name, DAILY, TODAY_09)
+
+
+def days_09() -> pd.DataFrame:
+    df = pd.read_csv(DAILY, parse_dates=["date"])
+    return df[df["date"] < pd.Timestamp(TODAY_09)]
+
+
+def _both() -> pd.DataFrame:
+    return days_09().dropna(subset=["rate", "cheque_rate"])
+
+
+def test_cheque_monthly_matches_pandas():
+    df = _both()
+    g = df.groupby(df["date"].dt.to_period("M"))
+    got = run_09("09_cheque_monthly.sql")
+    assert [pd.Timestamp(m).to_period("M") for m in got["month"]] == list(g.size().index)
+    for (_, row), (_, e) in zip(got.iterrows(), g):
+        cash, cheque = e["rate"].mean(), e["cheque_rate"].mean()
+        assert row["days"] == len(e)
+        assert (row["cash_avg"], row["cheque_avg"]) == (rounded(cash, 4), rounded(cheque, 4))
+        assert row["gap_pct"] == rounded((cheque - cash) / cash * 100, 2)
+
+
+def test_cheque_periods_match_pandas():
+    df = _both()
+    got = run_09("09_cheque_periods.sql").set_index(["split", "period"])
+    for split, day in (("announced", "2026-04-13"), ("delivered", "2026-05-03")):
+        for period, e in (("before", df[df["date"] < day]), ("after", df[df["date"] >= day])):
+            row = got.loc[(split, period)]
+            cash, cheque = e["rate"].mean(), e["cheque_rate"].mean()
+            span = (e["date"].max() - e["date"].min()).days + 1
+            gaps = (e["cheque_rate"] - e["rate"]) / e["rate"] * 100
+            assert (row["days"], row["first_day"], row["last_day"]) == (
+                len(e), e["date"].min().date(), e["date"].max().date())
+            assert row["months_with_days"] == e["date"].dt.to_period("M").nunique()
+            assert row["gap_pct"] == rounded((cheque - cash) / cash * 100, 2)
+            assert (row["gap_min_pct"], row["gap_max_pct"]) == (rounded(gaps.min(), 2), rounded(gaps.max(), 2))
+            assert row["coverage_pct"] == rounded(100 * len(e) / span, 1)
+            assert pd.notna(row["warning"]) == (2 * len(e) < span)
+
+
+def test_cheque_numbers_are_the_ones_reported():
+    # analysis/findings.md, section 8
+    monthly = run_09("09_cheque_monthly.sql")
+    gap = {pd.Timestamp(m).strftime("%Y-%m"): (d, g) for m, d, g in zip(monthly["month"], monthly["days"], monthly["gap_pct"])}
+    assert gap["2025-10"] == (6, 17.99) and gap["2026-01"] == (6, 15.92) and gap["2026-03"] == (5, 7.97)
+    assert gap["2026-04"] == (22, 3.93) and gap["2026-06"] == (22, 1.98)
+    assert "2025-11" not in gap and "2025-12" not in gap and min(gap) == "2025-10"
+    periods = run_09("09_cheque_periods.sql").set_index(["split", "period"])
+    assert tuple(periods.loc[("announced", "before"), ["days", "gap_pct", "coverage_pct"]]) == (32, 10.34, 17.1)
+    assert tuple(periods.loc[("announced", "after"), ["days", "gap_pct"]]) == (193, 2.08)
+    assert tuple(periods.loc[("delivered", "before"), ["days", "gap_pct"]]) == (45, 8.77)
+    assert tuple(periods.loc[("delivered", "after"), ["days", "gap_pct"]]) == (180, 1.94)
+    assert periods.loc[("announced", "before"), "warning"].startswith("few days")
+    assert pd.isna(periods.loc[("announced", "after"), "warning"])
+
+
+def _day_changes() -> pd.DataFrame:
+    df = days_09().dropna(subset=["rate"]).sort_values("date")
+    df["change"] = (df["rate"] / df["rate"].shift() - 1) * 100
+    df = df[(df["date"] - df["date"].shift()).dt.days == 1]
+    return df.assign(weekday=df["date"].dt.day_name())
+
+
+def test_weekday_moves_match_pandas():
+    df = _day_changes()
+    got = run_09("09_weekday_moves.sql").set_index("weekday")
+    assert list(got.index) == ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "all days"]
+    for name, e in list(df.groupby("weekday")) + [("all days", df)]:
+        row, c = got.loc[name], e["change"]
+        se = c.std() / len(c) ** 0.5
+        assert row["changes"] == len(c)
+        assert (row["avg_change_pct"], row["median_change_pct"]) == (rounded(c.mean(), 3), rounded(c.median(), 3))
+        assert (row["up_days"], row["down_days"], row["flat_days"]) == ((c > 0).sum(), (c < 0).sum(), (c == 0).sum())
+        assert row["ci_low"] == pytest.approx(c.mean() - 1.96 * se, abs=0.0006)
+        assert row["ci_high"] == pytest.approx(c.mean() + 1.96 * se, abs=0.0006)
+
+
+def test_weekday_numbers_are_the_ones_reported():
+    # analysis/findings.md, section 8
+    got = run_09("09_weekday_moves.sql").set_index("weekday")
+    assert tuple(got.loc["Sunday", ["avg_change_pct", "up_days", "down_days", "up_share_pct"]]) == (0.263, 124, 61, 67.0)
+    assert tuple(got.loc["all days", ["changes", "avg_change_pct", "up_share_pct"]]) == (1346, 0.063, 55.1)
+    assert got.loc["Thursday", "avg_change_pct"] < 0 and got.loc["Friday", "flat_days"] == 29
+
+
+def test_the_sunday_pattern_is_more_than_chance():
+    # findings.md: shuffling the weekdays, the highest up share of the seven reaches Sunday's
+    # 67% in well under 1% of the shuffles; the gap between the highest and lowest average
+    # change reaches the real one in about 2%.
+    import numpy as np
+    df = _day_changes()
+    moved = df[df["change"] != 0]
+    up = (moved["change"] > 0).to_numpy()
+    codes = moved["weekday"].astype("category").cat.codes.to_numpy()
+    real = max(up[codes == k].mean() for k in range(7))
+    assert real == pytest.approx(124 / 185)
+    rng = np.random.default_rng(1)
+    count = np.bincount(codes, minlength=7)
+    hits = sum((np.bincount(codes, weights=rng.permutation(up), minlength=7) / count).max() >= real
+               for _ in range(4000))
+    assert hits / 4000 < 0.01
+    change = df["change"].to_numpy()
+    wcodes = df["weekday"].astype("category").cat.codes.to_numpy()
+    wcount = np.bincount(wcodes, minlength=7)
+    means = np.bincount(wcodes, weights=change, minlength=7) / wcount
+    spread = means.max() - means.min()
+    shuffled = [np.ptp(np.bincount(wcodes, weights=rng.permutation(change), minlength=7) / wcount) for _ in range(4000)]
+    assert 0.005 < np.mean(np.array(shuffled) >= spread) < 0.05

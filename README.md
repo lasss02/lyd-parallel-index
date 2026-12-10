@@ -217,6 +217,12 @@ Nothing else is normalized: no trimming, no digit conversion, no emoji removal.
   lasted until about 2026-03-15; if so, `official_with_tax` from 2026-02-27 to then is too low and
   `premium_with_tax_pct` too high. `analysis/findings.md`, section 6, gives the evidence;
   `sql/07_event_tax_sensitivity.sql` shows how much the event study depends on it.
+- **The cheque price is thin before April 2026.** `cheque_rate` is the general cheque price only (no
+  named bank, nothing paid abroad). Before 2025-10 the channels give a cheque price only per bank, so
+  `cheque_rate` is empty; from 2025-10 to 2026-03 it has 5 or 6 days a month (none in 2025-11 and
+  2025-12), almost all from `lydollar` alone; from 2026-04 it has most days, from both channels.
+  Whether "the cheque" means the same in 2025 and 2026 is not certain. One general cheque line is not
+  read (`lydollar:18176`, 2026-04-03). `analysis/findings.md`, section 8, gives the counts.
 
 ## Data coverage
 
@@ -482,9 +488,12 @@ python src/run_sql.py sql/01_yearly.sql --today 2026-12-09  # as if run that day
   `08_injection_event.sql` 14 days before and after the announcement, with the trend inside each
   period (the fall had already started) · `08_injection_rebound.sql` the rate 30 and 60 days after
   the trough · `08_injection_weekly.sql` average, lowest and highest rate per week, 2026-03-01 to
-  2026-05-15.
+  2026-05-15 · `09_cheque_monthly.sql` cash and cheque averages and the gap between them per month ·
+  `09_cheque_periods.sql` the gap before and after cash sales started (2026-04-13 or 2026-05-03),
+  with a warning when a period has few days · `09_weekday_moves.sql` the daily change by day of the
+  week: average, median, how often up and down, and a rough 95% range.
   Each file says at the top which days it keeps (flagged, no_data) and why.
-- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–08
+- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–09
   with pandas.
 
 **Exercise.** In `sql/02_volatility.sql`, change the line `      AND rate IS NOT NULL` (in `days`)
@@ -496,6 +505,7 @@ its answer. Undo the change afterwards (`git checkout sql/02_volatility.sql`).
 
 - `sql/practice/06_event_blank.sql`: the 14-day part of `06_event_jan2026.sql`, 3 blanks.
 - `sql/practice/08_weekly_blank.sql`: `08_injection_weekly.sql`, 5 blanks.
+- `sql/practice/09_cheque_blank.sql`: `09_cheque_monthly.sql`, 6 blanks.
 
 Then, with the practice's number:
 
