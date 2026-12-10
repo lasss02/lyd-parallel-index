@@ -364,8 +364,8 @@ The report below is written by `build_daily.py --update-readme`:
 | 2023 | 365 | 110 | 213 | 2 | 40 |
 | 2024 | 366 | 39 | 321 | 3 | 3 |
 | 2025 | 365 | 130 | 228 | 0 | 7 |
-| 2026 | 344 | 151 | 181 | 6 | 6 |
-| all | 1440 | 430 | 943 | 11 | 56 |
+| 2026 | 344 | 151 | 182 | 6 | 5 |
+| all | 1440 | 430 | 944 | 11 | 55 |
 
 ### Rejected and flagged values (data/logs/failure_log.csv)
 
