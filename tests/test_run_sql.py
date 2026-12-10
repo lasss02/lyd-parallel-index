@@ -38,7 +38,9 @@ def real_days() -> pd.DataFrame:
 def test_the_queries_are_these():
     assert [p.name for p in SQL_FILES] == ["01_yearly.sql", "02_volatility.sql", "03_premium.sql", "04_weekday.sql",
                                            "05_premium_by_tax_period.sql", "06_event_jan2026.sql",
-                                           "06_event_jan2026_days.sql", "07_event_tax_sensitivity.sql"]
+                                           "06_event_jan2026_days.sql", "07_event_tax_sensitivity.sql",
+                                           "08_injection_event.sql", "08_injection_peak_trough.sql",
+                                           "08_injection_rebound.sql", "08_injection_weekly.sql"]
 
 
 @pytest.mark.parametrize("sql_file", SQL_FILES, ids=lambda p: p.name)
@@ -117,7 +119,8 @@ def small_daily(tmp_path) -> Path:
     return path
 
 
-@pytest.mark.parametrize("sql_file", SQL_FILES, ids=lambda p: p.name)
+# The 08 queries look at March-May 2026, outside small_daily: test_08_leaves_out_today covers them.
+@pytest.mark.parametrize("sql_file", [f for f in SQL_FILES if not f.name.startswith("08")], ids=lambda p: p.name)
 def test_today_is_left_out_of_every_query(small_daily, sql_file):
     columns, rows = rs.run(sql_file, small_daily, date(2026, 1, 16))
     cells = [v for row in rows for v in row]
@@ -378,3 +381,130 @@ def test_the_bank_price_of_2026_02_11_is_the_official_rate_with_the_15():
     assert official == 6.3115
     assert round(7.415 / official, 4) == 1.1748 and round(7.415 / official / 1.15 - 1, 4) == 0.0216
     assert round(2000 * 6.3334 * 1.15 * 1.025 + 100) == 15031          # lydollar:17622, 2026-02-26
+
+
+# --------------------------------------------------------------------------- 08: the injection of 2026
+
+
+SQL_08 = [f for f in SQL_FILES if f.name.startswith("08")]
+
+
+def test_08_leaves_out_today(tmp_path):
+    # The real days up to 2026-04-04, then "today" (04-05, inside every 08 window) with an absurdly
+    # low rate: it would be the April trough, the weekly low and part of the "after" average.
+    with DAILY.open(encoding="utf-8") as fh:
+        rows = [r for r in csv.DictReader(fh) if r["date"] < "2026-04-05"]
+    today = {c: "" for c in bd.DAILY_COLUMNS}
+    today.update(date="2026-04-05", rate="0.5000", status="ok", quotes_count="50", sources_independent="1")
+    path = tmp_path / "daily.csv"
+    with path.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=bd.DAILY_COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows + [today])
+    assert len(SQL_08) == 4
+    for sql_file in SQL_08:
+        columns, got = rs.run(sql_file, path, date(2026, 4, 5))
+        cells = [v for row in got for v in row]
+        assert got and date(2026, 4, 5) not in cells and 0.5 not in cells, sql_file.name
+        assert all(v > 7 for c, v in zip(columns * len(got), cells)
+                   if c in ("from_rate", "to_rate", "trough", "min_rate", "trend_to", "rate_on") and v is not None), sql_file.name
+        assert rs.run(sql_file, path, date(2026, 4, 6))[1] != got, sql_file.name    # a day later it counts
+
+
+def test_the_injection_dates_are_in_regime_events():
+    with (ROOT / "data" / "ref" / "regime_events.csv").open(encoding="utf-8") as fh:
+        events = {r["date"]: r for r in csv.DictReader(fh)}
+    assert "18013" in events["2026-03-25"]["source"] and "18115" in events["2026-04-01"]["source"]
+    assert "2026-04" not in events                                       # the month-only row is gone
+    sql = (ROOT / "sql" / "08_injection_peak_trough.sql").read_text(encoding="utf-8")
+    assert "('announced', DATE '2026-03-25')" in sql and "('started', DATE '2026-04-01')" in sql
+    assert "DATE '2026-03-25' AS event_day" in (ROOT / "sql" / "08_injection_event.sql").read_text(encoding="utf-8")
+
+
+def _with_rate() -> pd.DataFrame:
+    df = real_days()
+    return df.set_index("date")["rate"]
+
+
+def test_peak_trough_matches_pandas():
+    rate = _with_rate()
+    march, april = rate["2026-03-01":"2026-03-31"], rate["2026-04-01":"2026-04-30"]
+    peak_day, trough_day = march.idxmax(), april.idxmin()
+    peak, trough = march.max(), april.min()
+    got = run("08_injection_peak_trough.sql")
+    for split, split_day in (("announced", "2026-03-25"), ("started", "2026-04-01")):
+        before = rate[:pd.Timestamp(split_day) - pd.Timedelta(days=1)]
+        mid_day, mid = before.index[-1], before.iloc[-1]
+        legs = got[got["split"] == split].set_index("part")
+        assert (legs.loc["before", "from_date"], legs.loc["before", "to_date"]) == (peak_day.date(), mid_day.date())
+        assert (legs.loc["after", "from_date"], legs.loc["after", "to_date"]) == (mid_day.date(), trough_day.date())
+        assert legs.loc["before", "change_lyd"] == rounded(mid - peak, 4)
+        assert legs.loc["after", "change_pct"] == rounded((trough / mid - 1) * 100, 2)
+        assert legs["share_of_fall_pct"].sum() == pytest.approx(100, abs=0.1)
+    total = got[got["part"] == "peak to trough"].iloc[0]
+    assert total["change_pct"] == rounded((trough / peak - 1) * 100, 2)
+
+
+def test_injection_numbers_are_the_ones_reported():
+    # analysis/findings.md, section 7
+    got = run("08_injection_peak_trough.sql").set_index(["split", "part"])
+    assert tuple(got.loc[("none", "peak to trough"), ["from_date", "from_rate", "to_date", "to_rate", "change_pct"]]) == (
+        date(2026, 3, 14), 10.785, date(2026, 4, 30), 7.73, -28.33)
+    assert got.loc[("announced", "before"), "share_of_fall_pct"] == 23.4
+    assert got.loc[("started", "before"), "share_of_fall_pct"] == 52.2
+    event = run("08_injection_event.sql").set_index("period")
+    assert tuple(event.loc["before", ["parallel_avg", "trend_pct"]]) == (10.4504, -6.46)
+    assert tuple(event.loc["after", ["parallel_change_pct", "premium_change_pts"]]) == (-13.38, -21.76)
+    rebound = run("08_injection_rebound.sql").set_index("days_after")
+    assert tuple(rebound["change_pct"]) == (8.02, 9.83)
+
+
+def test_injection_event_matches_pandas():
+    df = pd.read_csv(DAILY, parse_dates=["date"])
+    df = df[df["date"] < pd.Timestamp(TODAY)]
+    rel = (df["date"] - pd.Timestamp("2026-03-25")).dt.days
+    got = run("08_injection_event.sql").set_index("period")
+    for period, g in (("before", df[rel.between(-14, -1)]), ("after", df[rel.between(1, 14)])):
+        row = got.loc[period]
+        priced = g.dropna(subset=["rate"])
+        assert row["days_with_price"] == len(priced)
+        assert row["parallel_avg"] == rounded(priced["rate"].mean(), 4)
+        assert row["premium_with_tax_avg"] == rounded(g["premium_with_tax_pct"].mean(), 2)
+        assert (row["trend_from"], row["trend_to"]) == (priced["rate"].iloc[0], priced["rate"].iloc[-1])
+        assert row["trend_pct"] == rounded((priced["rate"].iloc[-1] / priced["rate"].iloc[0] - 1) * 100, 2)
+
+
+def test_rebound_matches_pandas():
+    rate = _with_rate()
+    april = rate["2026-04-01":"2026-04-30"]
+    trough_day, trough = april.idxmin(), april.min()
+    got = run("08_injection_rebound.sql").set_index("days_after")
+    for n in (30, 60):
+        day_n = trough_day + pd.Timedelta(days=n)
+        upto = rate[:day_n]
+        after = rate[trough_day + pd.Timedelta(days=1):day_n]
+        row = got.loc[n]
+        assert (row["trough_date"], row["day_n"]) == (trough_day.date(), day_n.date())
+        assert (row["rate_on_date"], row["rate_on"]) == (upto.index[-1].date(), upto.iloc[-1])
+        assert row["change_pct"] == rounded((upto.iloc[-1] / trough - 1) * 100, 2)
+        assert (row["max_rate"], row["min_rate"]) == (after.max(), after.min())
+        assert row["min_date"] == after.idxmin().date()
+
+
+def test_weekly_matches_pandas():
+    df = pd.read_csv(DAILY, parse_dates=["date"])
+    df = df[df["date"].between("2026-03-01", "2026-05-15")]
+    week = df["date"] - pd.to_timedelta(df["date"].dt.day_of_week, unit="D")      # the Monday
+    expected = df.groupby(week)["rate"].agg(["mean", "min", "max", "count"])
+    got = run("08_injection_weekly.sql")
+    assert [pd.Timestamp(w) for w in got["week"]] == list(expected.index)
+    for (_, row), (_, e) in zip(got.iterrows(), expected.iterrows()):
+        assert row["avg_rate"] == rounded(e["mean"], 4)
+        assert (row["min_rate"], row["max_rate"], row["days_with_price"]) == (e["min"], e["max"], e["count"])
+
+def test_points_and_percent_of_the_premium():
+    # findings.md, section 7: 68.54% (2026-03-14) to 21.26% (2026-04-30) is -47.28 points, -69%.
+    prem = pd.read_csv(DAILY, parse_dates=["date"]).set_index("date")["premium_with_tax_pct"]
+    peak, trough = prem["2026-03-14"], prem["2026-04-30"]
+    assert (peak, trough) == (68.54, 21.26)
+    assert round(trough - peak, 2) == -47.28 and round((trough / peak - 1) * 100) == -69

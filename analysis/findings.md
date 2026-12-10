@@ -278,9 +278,121 @@ mid-March, but the archive does not show the new price. The index uses 2026-02-2
 proved; README's *Known limitations* says the end date is not certain. The tax on letters of
 credit (imports) is not covered by these posts.
 
+## 7. The fall of March-April 2026 and the injection of foreign currency
+
+**Queries:** `sql/08_injection_peak_trough.sql`, `sql/08_injection_event.sql`,
+`sql/08_injection_rebound.sql`, `sql/08_injection_weekly.sql`.
+
+The rate did not fall on one day. It peaked at 10.785 on 2026-03-14 and fell for about seven
+weeks, to 7.73 on 2026-04-30 (7.74 on 2026-04-12 is almost as low; May goes a little lower, 7.725
+on 2026-05-01). A usual event study (14 days before and after one day) would mislead here, so the
+fall is first split, then the event study is shown with the trend inside each period.
+
+**Timeline from the archive** (lydollar; the date and time it was posted, Tripoli time; for news
+links only the headline is in the archive):
+
+| date | post | what it says |
+|---|---|---|
+| 03-06, 03-09 | 17743, 17779 | oil reaches $90, then $110 a barrel |
+| 03-07 | 17750, 17751 | the dollar jumps 5.53% in the week; a record gap between the official and the parallel rate |
+| 03-11 | 17818 | the central bank records a $2bn foreign-currency deficit |
+| 03-12 | 17833, 17839 | the tax on goods and services is cancelled (a tax on imports) |
+| **03-14 (evening)** | 17877, 17878 | **a central bank decision on the tax on personal purposes and the exchange rate**; letters of credit and personal purposes executed "at the new price" (what was decided is not in the archive) |
+| 03-15, 03-16 | 17880, 17896, 17898, 17901 | new tools to sell foreign currency for personal purposes; booking "at the new price"; "a decisive central bank meeting" on the dollar tax and the $2bn gap |
+| 03-18 | 17936 | oil exports from the Sharara field stop after a gas pipeline explosion |
+| 03-20 to 03-23 | 17960, 17981 | Eid al-Fitr holiday; banks closed (two days with no price: 03-20, 03-21) |
+| 03-24 | 17993, 17996, 17997 | the central bank receives its first batch of cash dollars; its plan to import foreign currency; "the dollar falls with the central bank's leaks" |
+| **03-25 (19:25)** | **18013** | **first post on the injection: the central bank prepares to inject $2.5bn**, with new rules to sell foreign currency |
+| 03-26 to 03-28 | 18023, 18036, 18063 | "the billion plan"; "the central bank will inject billions soon" |
+| 03-30 | 18096 | a new tool: dinar deposits locked against the right to buy dollars |
+| 03-31 | 18115, 18121 | the banks start selling foreign currency on Wednesday (04-01) |
+| **04-01, 04-02** | 18140, 18144, 18164 | **the injection starts**: one billion dollars, then $1.4bn |
+| 04-01 | 18153 | a member of parliament: the central bank "still imposes the 25% tax" on foreign currency |
+| 04-04, 04-05 | 18198, 18217 | an agreement to unify public spending is reported, then denied |
+| 04-06 | 18226, 18229, 18239, 18242 | new central bank decisions; personal-purposes allowance raised; a fourth shipment of cash arrives; the oil company transfers $1.99bn of March revenue |
+| 04-07 | 18245, 18247 | the customs dollar rate is tripled; the central bank gives the price of "cash dollars" |
+| **04-11** | 18338, 18339, 18344 | **the central bank announces the agreement to unify public spending**; the dollar goes below 8 |
+| 04-12, 04-13 | 18366, 18390, 18398, 18399 | the first cash dollars go to the banks; cash sales start; $600m in cash arrives; an agreement with the IMF |
+| 04-22 | 18570 | the system to sell cash dollars is launched |
+| 04-26 to 04-30 | 18634, 18679, 18716, 18717 | another billion; shipments to the banks; "the central bank injects two billion dollars"; cash sales at the banks from Sunday 05-03 |
+
+**From the peak to the trough** (`08_injection_peak_trough.sql`): −3.055 dinars, −28.33%, in 47
+days. How much of it came "before the injection" depends on which date is the injection:
+
+| split | before: peak to the last day before | share of the fall | after: to the trough | share of the fall |
+|---|---|---:|---|---:|
+| announced (2026-03-25) | 10.785 → 10.07 (03-24): −0.715 LYD, −6.63% | 23.4% | 10.07 → 7.73: −2.34 LYD, −23.24% | 76.6% |
+| started (2026-04-01) | 10.785 → 9.19 (03-31): −1.595 LYD, −14.79% | 52.2% | 9.19 → 7.73: −1.46 LYD, −15.89% | 47.8% |
+
+The shares are in dinars: percents of different bases do not add up (−6.63% then −23.24% is
+−28.33%, not −29.87%). So about a quarter of the fall came before the first news of the injection,
+and about half before the banks started selling. **The fall began before the announcement**: on
+03-15, the day after the central bank's decision on the personal-purposes tax, the rate went from
+10.785 to 10.45, then 10.17 on 03-16.
+
+**Event study around the announcement** (`08_injection_event.sql`, 14 days each side, 03-25 left
+out):
+
+| period | days with a price | parallel avg | premium avg | trend inside the period |
+|---|---:|---:|---:|---:|
+| before (03-11 to 03-24) | 12 | 10.4504 | 63.08% | 10.765 → 10.07: **−6.46%** |
+| after (03-26 to 04-08) | 14 | 9.0518 (−13.38%) | 41.31% (−21.76 pts) | 9.945 → 8.29: −16.64% |
+
+**Warning:** "after minus before" (−13.38%) is not the effect of the announcement. The rate was
+already falling inside "before" (−6.46% in 14 days), so part of the difference is a fall that had
+started; and other news fell in the same days (the timeline above).
+
+**The rebound** (`08_injection_rebound.sql`): from the April trough (7.73, 04-30), the rate was
+8.35 30 days later (05-30, +8.02%) and 8.49 60 days later (06-29, +9.83%); the highest in the 60
+days was 8.53 (06-15). It first went a little lower again (7.725 on 05-01). It came back up about a
+quarter of the fall (0.76 of 3.055 dinars after 60 days).
+
+Week by week (`08_injection_weekly.sql`; the week starts on Monday, the first and the last are partial):
+
+| week from | avg | lowest | highest | days |
+|---|---:|---:|---:|---:|
+| 2026-02-23 | 10.485 | 10.485 | 10.485 | 1 |
+| 2026-03-02 | 10.555 | 10.445 | 10.68 | 7 |
+| 2026-03-09 | 10.7107 | 10.45 | 10.785 | 7 |
+| 2026-03-16 | 10.298 | 10.17 | 10.35 | 5 |
+| 2026-03-23 | 9.8871 | 9.405 | 10.35 | 7 |
+| 2026-03-30 | 9.0157 | 8.755 | 9.405 | 7 |
+| 2026-04-06 | 8.1375 | 7.74 | 8.32 | 7 |
+| 2026-04-13 | 7.9182 | 7.795 | 8.065 | 7 |
+| 2026-04-20 | 7.9636 | 7.905 | 8.085 | 7 |
+| 2026-04-27 | 7.825 | 7.725 | 7.95 | 7 |
+| 2026-05-04 | 8.0439 | 7.925 | 8.14 | 7 |
+| 2026-05-11 | 8.323 | 8.275 | 8.36 | 5 |
+
+**Points and percent in a premium.** The premium is itself a percent, so its change can be said two
+ways, and they are not the same thing:
+- in **points**: after − before. A premium going from 50% to 25% fell **25 points**.
+- in **percent**: (after / before − 1) × 100. The same 50% → 25% fell **50%** (it halved).
+
+Here the premium with tax went from 68.54% on the peak day (03-14) to 21.26% on the trough day
+(04-30): it fell **47.28 points**, which is a fall of **69%** of its value, not 47%. This file gives
+premium changes in points unless it says "relative" (06 shows both).
+
+**Possible causes of the fall** (none is decided here; the data shows the timing, not the cause):
+- the injection itself: its first news (03-25), the banks selling foreign currency (from 04-01),
+  cash dollars (from 04-12);
+- the central bank's decision of 03-14 on the personal-purposes tax and the exchange rate: the fall
+  started the next day, but what was decided is not in the archive;
+- leaks and expectations: news of the central bank's cash and plans on 03-24, the day before the
+  first news of the injection;
+- oil: prices of $90-110 a barrel in March and $1.99bn of March revenue transferred (but also the
+  Sharara field stopped on 03-18);
+- politics: the agreement to unify public spending, reported 04-04 and announced 04-11, the day the
+  dollar went below 8;
+- the market itself: a fall after a record jump in early March (+5.53% in a week), and gold and
+  silver fell hard at the same time (a headline of 04-03 gives gold −22% and the dollar −9% in
+  March, 18178);
+- other policy changes in the same weeks: the tax on goods cancelled (03-12), the customs dollar
+  tripled (04-07), Eid al-Fitr (03-20 to 03-23).
+
 ## Definitions change the answer
 
-The same data gives different answers depending on a definition. Four examples from these queries:
+The same data gives different answers depending on a definition. Five examples from these queries:
 
 1. **The tax in the premium** (03, 05). Without the tax, the average premium of 2024, 2025 and 2026
    is 40.3%, 39.1% and 45.8%: flat. With the tax it is 19.6%, 20.9% and 42.4%: the real gap
@@ -307,6 +419,9 @@ The same data gives different answers depending on a definition. Four examples f
 4. **When the tax ended** (07). Around the same event, with the 15% that personal purposes still
    paid until 2026-02-26 (the index) the premium with tax falls 17.17 points in the 14 days after;
    with no tax from 2026-01-19 it rises 1.36 points.
+5. **Which day is "the injection"** (08). From the March 2026 peak to the April trough, 23.4% of
+   the fall came before the injection was first announced (2026-03-25), but 52.2% came before the
+   banks started selling (2026-04-01).
 
 ## Things that look odd (not explained here)
 
