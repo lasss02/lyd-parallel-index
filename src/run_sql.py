@@ -5,7 +5,7 @@
 
 What the SQL sees (DuckDB, in memory; no database file is made):
   daily                 every row of daily.csv, read with read_csv and fixed column types
-  regime_events         every row of data/ref/regime_events.csv (date stays text: some are YYYY-MM)
+  regime_events         every row of data/ref/regime_events.csv (date stays text: an event may give only YYYY-MM)
   getvariable('today')  today's date in Tripoli (config.yaml timezone), or --today. Today is not
                         over yet, so every query keeps `date < getvariable('today')`.
 

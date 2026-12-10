@@ -1,5 +1,5 @@
 {
-  "last_run_utc": "2026-12-10T09:15:51Z",
+  "last_run_utc": "2026-12-10T11:18:43Z",
   "first_day": "2023-01-01",
   "last_complete_day": {
     "date": "2026-12-09",
@@ -92,8 +92,26 @@
       "devaluation_pct": null
     },
     {
-      "date": "2026-04",
-      "event": "ضخ ملياري دولار",
+      "date": "2026-03-14",
+      "event": "قرار المركزي بشأن ضريبة الأغراض الشخصية وسعر الصرف",
+      "tax_pct": null,
+      "devaluation_pct": null
+    },
+    {
+      "date": "2026-03-25",
+      "event": "إعلان ضخ النقد الأجنبي (2.5 مليار دولار)",
+      "tax_pct": null,
+      "devaluation_pct": null
+    },
+    {
+      "date": "2026-04-01",
+      "event": "بدء الضخ: المصارف تبيع النقد الأجنبي",
+      "tax_pct": null,
+      "devaluation_pct": null
+    },
+    {
+      "date": "2026-04-11",
+      "event": "اتفاق توحيد الإنفاق العام",
       "tax_pct": null,
       "devaluation_pct": null
     },

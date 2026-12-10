@@ -10,7 +10,7 @@
 --   * the periods are named and dated from regime_events (the table run_sql.py loads from
 --     data/ref/regime_events.csv): the event with the same tax_pct; a 0% tax before the event that
 --     ended the tax is "before the tax", on or after it "after the tax ended".
---   * event_date is the date as written in regime_events (one only gives the month: 2026-04);
+--   * event_date is the date as written in regime_events (the column is text: an event may give only the month);
 --     first_day is when the index really started using that tax. Both are shown so a difference
 --     can be seen. The tax is the one paid for personal purposes: the 15% runs past the
 --     devaluation of 2026-01-18 and ends with the event of 2026-02-27. A tax that no event lists
