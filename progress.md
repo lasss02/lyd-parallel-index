@@ -3,9 +3,9 @@
 ## Current State
 
 **Last Updated:** 2026-12-11
-**Active Feature:** `feat-010` (Power BI), `in_progress`: the report is in, the page screenshots are not.
+**Active Feature:** none. `feat-010` (Power BI) is done; next: `feat-011` (AI weekly report).
 
-- Sessions 1-9 are done, plus two follow-ups to session 7 (the citizen's tax). 437 tests pass.
+- Sessions 1-10 are done, plus two follow-ups to session 7 (the citizen's tax). 445 tests pass.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-10, rate 11.56, status ok.
@@ -25,7 +25,7 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 | 7 | Devaluation of 2026-01-18 (`06`, `07`), practice 06; citizen's 15% kept to 2026-02-26 | premium with tax -17.17 points in 14 days |
 | 8 | Injection of 2026 (`08`), dated events, weekly practice 08 | 10.785 -> 7.73 (-28.33%); 23.4% of it before the announcement |
 | 9 | Cheque vs cash and weekdays (`09`), practice 09 | cheque gap 18% (2025-10) -> about 2% (from 2026-06); Sunday up 67% |
-| 10 | Power BI report in `powerbi/` (PBIP, 4 pages), `DataFolder` parameter, `sql/10_latest_day.sql` (in progress) | every number on the pages = its query (table below) |
+| 10 | Power BI report in `powerbi/` (PBIP, 4 pages), `DataFolder` parameter, page PNGs in `docs/powerbi/`, `sql/10_latest_day.sql` and `sql/10_cheque_all_days.sql` | every number on the pages = its query (table below); Premium 2026 45.94 / 42.57 |
 
 ## Power BI Match (session 10)
 
@@ -39,6 +39,12 @@ the last complete day is 2026-12-10) against `run_sql.py --today 2026-12-11`. Ch
 | Overview: Latest premium | 77.51 | 77.51 | `10_latest_day.sql` (`premium_with_tax_pct`) |
 | Premium: 2024 without / with tax | 40.32 / 19.60 | 40.32 / 19.6 | `03_premium.sql` (`premium_avg` / `premium_with_tax_avg`) |
 | Premium: 2025 without / with tax | 39.08 / 20.94 | 39.08 / 20.94 | `03_premium.sql` (`premium_avg` / `premium_with_tax_avg`) |
+| Premium: 2026 without / with tax | 45.94 / 42.57 | 45.94 / 42.57 | `03_premium.sql` (`premium_avg` / `premium_with_tax_avg`) |
+| Premium: Total without / with tax | 34.64 / 23.68 | 34.64 / 23.68 | `03_premium.sql` (row `all`) |
+| Premium: 2023 without / with tax | 10.66 / 10.66 | 10.66 / 10.66 | `03_premium.sql` (`premium_avg` / `premium_with_tax_avg`) |
+| Cheque vs cash: months table, days and gap, 2025-10 to 2026-08 (the rows the page shows) | 6, 6, 5, 5, 22, 19, 22, 24, 26 / 17.99 ... 1.76 | same | `09_cheque_monthly.sql` (`days`, `gap_pct`) |
+| Cheque vs cash: months table, Total | 227 / 3.21 | 227 / 3.21 | `10_cheque_all_days.sql` (`days`, `gap_pct`) |
+| Weekday: table, all 7 days and Total (changes, up, down, up share, average) | Total 1348, 700, 571, 55.1, 0.064 | same, row by row | `09_weekday_moves.sql` (row `all days` for Total) |
 | Cheque vs cash: gap 2025-10 | 17.99 | 17.99 | `09_cheque_monthly.sql` (`gap_pct`) |
 | Cheque vs cash: gap 2026-04 | 3.93 | 3.93 | `09_cheque_monthly.sql` (`gap_pct`) |
 | Weekday: Sunday changes | 195 | 195 | `09_weekday_moves.sql` (`changes`) |
@@ -46,7 +52,10 @@ the last complete day is 2026-12-10) against `run_sql.py --today 2026-12-11`. Ch
 | Weekday: Sunday down days | 61 | 61 | `09_weekday_moves.sql` (`down_days`) |
 | Weekday: Sunday avg daily change % | 0.263 | 0.263 | `09_weekday_moves.sql` (`avg_change_pct`) |
 
-All 10 match. The cards move with every refresh (TODAY() in the measures, `getvariable('today')`
+All match (the first 12 rows were checked one by one; the table rows below them against the PNGs
+in `docs/powerbi/`). The 2026 and Total rows are from the second export, after today was cut in Power
+Query (the first export had 46.03 / 42.68 and 34.64 -> 34.67 with today's row in). The cards, 2026
+and Total move with every refresh (TODAY() in the measures, `getvariable('today')`
 in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 ## Known Open Limits (Blockers / Risks)
@@ -76,8 +85,9 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
    read t.me/s/suqalmushir from the bot (a GitHub Actions run), never from this machine, and
    report: does the channel still exist, and did its name or username change. Change nothing in the
    index. As of 2026-12-11 the bot still gets the page (each run: "fetched: 20, new: 0").
-3. Finish `feat-010` (see its `evidence` in `feature_list.json` for what is left): a screenshot of
-   each of the 4 pages in `docs/`, linked from README. Power BI is opened by the user only.
+3. Set `feat-011` (AI weekly report) to `in_progress` and agree its plan with the user before building.
+   If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
+   (it stays local), then each page becomes a PNG again. Power BI is opened by the user only.
 
 ## Decisions
 
@@ -93,3 +103,15 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
   (`ref/regime_events.csv`), with no relationship to `daily`; its `date` is text, as in `sql/05`
   (an event may give only the month). Overview shows it under the chart: table "Regime events",
   date and event only, oldest first.
+- 2026-12-11 (session 10): no gaps in the Power BI lines. Power BI joins the line over days with
+  no value (no reliable setting for gaps; `showAll` on the axis was not tried). So the feat-010
+  criterion is now "not zeros; the joins are shown by markers and written in README". Markers
+  are on only on the Cheque vs cash chart (5-6 days a month before 2026-04); Overview (about 1,400
+  points) and Premium have none. The months table on that page scrolls: it grows every month.
+- 2026-12-11 (session 10): daily.csv has today's row (not over), and the charts and the Premium
+  table use the columns directly, so the first PDF had today in them (Premium 2026: 46.03 / 42.68
+  against 45.94 / 42.57 from `03_premium.sql`). Fixed once for every visual: Power Query keeps only
+  days before today in Tripoli time (UTC+2), so a refresh is needed before exporting.
+- 2026-12-11 (session 10): the PDF exported from Power BI (`docs/powerbi/lyd_index.pdf`) stays
+  local (`.gitignore`); only its page PNGs are committed. The Regime events table needs 440 px in
+  the PDF (text is about 1.3x larger there than in Desktop), so the Overview chart is 569 px.

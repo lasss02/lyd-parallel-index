@@ -42,7 +42,7 @@ def test_the_queries_are_these():
                                            "08_injection_event.sql", "08_injection_peak_trough.sql",
                                            "08_injection_rebound.sql", "08_injection_weekly.sql",
                                            "09_cheque_monthly.sql", "09_cheque_periods.sql", "09_weekday_moves.sql",
-                                           "10_latest_day.sql"]
+                                           "10_cheque_all_days.sql", "10_latest_day.sql"]
 
 
 @pytest.mark.parametrize("sql_file", SQL_FILES, ids=lambda p: p.name)
@@ -651,6 +651,19 @@ def test_latest_day_matches_pandas():
             assert (pd.isna(row[col]) and pd.isna(e[col])) or row[col] == pytest.approx(e[col])
 
 
+def test_cheque_all_days_matches_pandas_and_the_months():
+    df = pd.read_csv(DAILY, parse_dates=["date"])
+    for today in (TODAY, TODAY_10):
+        e = df[(df["date"] < pd.Timestamp(today))].dropna(subset=["rate", "cheque_rate"])
+        row = run("10_cheque_all_days.sql", DAILY, today).iloc[0]
+        cash, cheque = e["rate"].mean(), e["cheque_rate"].mean()
+        assert (row["days"], pd.Timestamp(row["first_day"]), pd.Timestamp(row["last_day"])) == (
+            len(e), e["date"].min(), e["date"].max())
+        assert (row["cash_avg"], row["cheque_avg"]) == (rounded(cash, 4), rounded(cheque, 4))
+        assert row["gap_pct"] == rounded((cheque - cash) / cash * 100, 2)
+        assert row["days"] == run("09_cheque_monthly.sql", DAILY, today)["days"].sum()
+
+
 def test_the_power_bi_numbers_are_the_ones_reported():
     # progress.md, session 10: the value on the Power BI page = the value of the query
     latest = run("10_latest_day.sql", DAILY, TODAY_10).iloc[0]
@@ -658,8 +671,12 @@ def test_the_power_bi_numbers_are_the_ones_reported():
     premium = run("03_premium.sql", DAILY, TODAY_10).set_index("year")
     assert tuple(premium.loc["2024", ["premium_avg", "premium_with_tax_avg"]]) == (40.32, 19.6)
     assert tuple(premium.loc["2025", ["premium_avg", "premium_with_tax_avg"]]) == (39.08, 20.94)
+    assert tuple(premium.loc["2026", ["premium_avg", "premium_with_tax_avg"]]) == (45.94, 42.57)
+    assert tuple(premium.loc["all", ["premium_avg", "premium_with_tax_avg"]]) == (34.64, 23.68)
     monthly = run("09_cheque_monthly.sql", DAILY, TODAY_10)
     gap = {pd.Timestamp(m).strftime("%Y-%m"): g for m, g in zip(monthly["month"], monthly["gap_pct"])}
     assert (gap["2025-10"], gap["2026-04"]) == (17.99, 3.93)
+    total = run("10_cheque_all_days.sql", DAILY, TODAY_10).iloc[0]
+    assert (total["days"], total["gap_pct"]) == (227, 3.21)
     sunday = run("09_weekday_moves.sql", DAILY, TODAY_10).set_index("weekday").loc["Sunday"]
     assert tuple(sunday[["changes", "up_days", "down_days", "avg_change_pct"]]) == (195, 124, 61, 0.263)

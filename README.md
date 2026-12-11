@@ -491,9 +491,12 @@ python src/run_sql.py sql/01_yearly.sql --today 2026-12-09  # as if run that day
   2026-05-15 · `09_cheque_monthly.sql` cash and cheque averages and the gap between them per month ·
   `09_cheque_periods.sql` the gap before and after cash sales started (2026-04-13 or 2026-05-03),
   with a warning when a period has few days · `09_weekday_moves.sql` the daily change by day of the
-  week: average, median, how often up and down, and a rough 95% range.
+  week: average, median, how often up and down, and a rough 95% range ·
+  `10_latest_day.sql` the last complete day: its rate and premium (the Power BI cards) ·
+  `10_cheque_all_days.sql` the cheque-cash gap over all days with both rates (the Total row of the
+  Power BI months table).
   Each file says at the top which days it keeps (flagged, no_data) and why.
-- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–09
+- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–10
   with pandas.
 
 **Exercise.** In `sql/02_volatility.sql`, change the line `      AND rate IS NOT NULL` (in `days`)
@@ -516,6 +519,46 @@ python src/check_practice.py 08
 It runs the filled-in copy and the original, and prints "مطابق ✅" or what differs (values, missing
 or extra rows, or the order of the rows); an SQL error is explained in plain words, with DuckDB's
 message under it. With no number it checks 06.
+
+## Power BI
+
+A Power BI report on the same data: `powerbi/powerBi.pbip`, saved as PBIP (the report and the
+semantic model as text, so git shows every change).
+
+- To open it from another clone, set the `DataFolder` parameter to that clone's `data` folder
+  (Transform data > Edit parameters). It reads `clean/daily.csv` and `ref/regime_events.csv` from
+  there; `regime_events` has no relationship with `daily`.
+- Every number on a card or in a table is the one its `sql/` query gives (the match is in
+  `progress.md`, "Power BI Match", and checked in `tests/test_run_sql.py`). Like the queries, the
+  report leaves today out (not over yet).
+- Days with no price are never drawn as zero: Power BI joins the line across them.
+- `tests/test_powerbi.py` checks the paths, the `DataFolder` parameter, the filters of the
+  measures, the events table and the markers.
+
+The pages below were exported from Power BI to PDF and turned into one PNG per page (the PDF itself
+is not committed).
+
+**Overview**: the parallel rate and the official rate with the tax since 2023, the rate and premium
+of the last complete day, and the regime events.
+
+![Overview: the parallel and official USD/LYD rates since 2023, the latest rate and premium, and the table of regime events](docs/powerbi/overview.png)
+
+**Premium**: the premium over the official rate, without and with the tax, by day and by year
+(`sql/03_premium.sql`).
+
+![Premium: the premium over the official rate without and with the tax since 2023, and its yearly averages](docs/powerbi/premium.png)
+
+**Cheque vs cash**: the dollar price paid with a cheque and with cash, and the gap per month
+(`sql/09_cheque_monthly.sql`). The line joins the days that have a price; the markers are the real
+days. Before April 2026 there are only 5 to 6 such days a month, and none in November and December
+2025, so the long joins there are not prices.
+
+![Cheque vs cash: the cheque and cash dollar prices since October 2025, with a marker on every real day, and the gap per month](docs/powerbi/cheque-vs-cash.png)
+
+**Weekday**: the average daily change of the parallel rate by day of the week, with how often it
+went up and down (`sql/09_weekday_moves.sql`).
+
+![Weekday: the average daily change of the parallel rate for each day of the week, and the counts of up and down days](docs/powerbi/weekday.png)
 
 ## Layout
 
@@ -548,6 +591,8 @@ data/clean/daily.csv        the daily index (built)
 data/clean/status.json      last run, newest post per channel, last complete day, last day with a price (built)
 docs/index.html             the public page (GitHub Pages, from docs/ on main)
 docs/data/                  daily.json and meta.json for the page (built)
+docs/powerbi/               one PNG per page of the Power BI report (the exported PDF stays local)
+powerbi/                    the Power BI report (PBIP: report and semantic model as text, see Power BI)
 data/logs/failure_log.csv   every rejected or flagged value (built)
 labeling/labels.xlsx        the labeling workbook
 labeling/audit.xlsx         the price audit workbook (50 prices, answers filled by hand)
