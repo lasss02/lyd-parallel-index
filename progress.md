@@ -3,7 +3,7 @@
 ## Current State
 
 **Last Updated:** 2026-12-11
-**Active Feature:** none. `feat-010` (Power BI) is done; next: `feat-011` (AI weekly report).
+**Active Feature:** none. `feat-010` (Power BI) is done (f61b254, workflow run 48867779582 green, 445 passed); next: `feat-011` (AI weekly report).
 
 - Sessions 1-10 are done, plus two follow-ups to session 7 (the citizen's tax). 445 tests pass.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
