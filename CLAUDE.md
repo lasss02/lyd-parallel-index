@@ -7,7 +7,8 @@ DuckDB SQL in `sql/`, public page in `docs/`. How it works: `README.md`. Results
 
 1. `git pull` first: the bot commits every day.
 2. Read `progress.md`, `feature_list.json` and `git log --oneline -10`.
-3. Run the checks (venv, `pytest -q`, `sql/01_yearly.sql`; stops at the first error). From PowerShell:
+3. Run the checks (venv, `compileall`, `pytest -q`, `sql/01_yearly.sql`; stops at the first error).
+   From PowerShell:
    `& 'C:\Program Files\Git\bin\bash.exe' init.sh`. A red baseline is fixed before any new work.
 
 ## Never

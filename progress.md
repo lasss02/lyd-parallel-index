@@ -47,4 +47,13 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 ## Next Session
 
 1. `git pull`, read this file, `feature_list.json`, `git log --oneline -10`; run `init.sh`.
-2. Set `feat-010` to `in_progress` and agree its plan with the user before building.
+2. **suqalmushir check, from 2026-12-13 on, if it is still silent** (user's decision, 2026-12-11):
+   read t.me/s/suqalmushir from the bot (a GitHub Actions run), never from this machine, and
+   report: does the channel still exist, and did its name or username change. Change nothing in the
+   index. As of 2026-12-11 the bot still gets the page (each run: "fetched: 20, new: 0").
+3. Set `feat-010` to `in_progress` and agree its plan with the user before building.
+
+## Decisions
+
+- 2026-12-11: no Node.js for now (validate-harness was run through a Python port of its scoring);
+  no `session-handoff.md`, `progress.md` is enough; the five page notes go into `feat-012`.

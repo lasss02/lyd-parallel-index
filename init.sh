@@ -1,5 +1,6 @@
 #!/bin/bash
-# Quick health check for a new session: the venv, every test, one query. Stops at the first error.
+# Quick health check for a new session: the venv, a compile of src/ and tests/, every test, one
+# query. Stops at the first error.
 # From PowerShell:  & 'C:\Program Files\Git\bin\bash.exe' init.sh
 set -eo pipefail
 cd "$(dirname "$0")"
@@ -12,6 +13,9 @@ else
 fi
 export PYTHONIOENCODING=utf-8
 python --version
+
+echo "=== compileall src tests ==="
+python -m compileall -q src tests
 
 echo "=== pytest -q ==="
 python -m pytest -q

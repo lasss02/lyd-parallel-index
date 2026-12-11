@@ -46,6 +46,11 @@
         "Every number in the README and the CV line is in analysis/findings.md and comes from a file in sql/.",
         "No full name, email, phone or channel link anywhere; the author is lasss02.",
         "The CV line is at most two lines, in English, and is written in progress.md.",
+        "docs/index.html has an og:image (PNG, 1200x627, in docs/) with og:image:width, og:image:height and og:image:alt, and twitter:card becomes summary_large_image; a shared link shows the image.",
+        "The 'Download daily.csv' link really downloads: the download attribute is ignored for another origin (raw.githubusercontent.com), so serve the file from the page's own origin (for example docs/data/daily.csv written by build_daily.py) or relabel the link.",
+        "The range buttons (3M, 1Y, All) and the Retry button have a hover state, in light and dark mode.",
+        "docs/index.html has <meta name=\"theme-color\"> matching the page background (light and dark) and <link rel=\"preconnect\"> to cdn.jsdelivr.net.",
+        "The audit interval on the page is formatted with Intl.NumberFormat, not toFixed.",
         "Every link in README works; pytest -q passes; the workflow on the pushed commit is green; progress.md is updated."
       ],
       "evidence": ""
