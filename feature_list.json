@@ -1,0 +1,54 @@
+{
+  "features": [
+    {
+      "id": "feat-010",
+      "session": 10,
+      "name": "Power BI dashboard",
+      "description": "A Power BI report on data/clean/daily.csv and data/ref/regime_events.csv: the parallel and official rates over time with the regime events, the premium, the cheque-cash gap, and the weekday pattern.",
+      "dependencies": [],
+      "status": "not_started",
+      "done_criteria": [
+        "The report is saved in powerbi/ (PBIP text format preferred, so git can show the changes) and loads daily.csv and regime_events.csv through one folder parameter, not a fixed path on this machine.",
+        "Pages: rates over time with the events, premium with and without tax, cheque-cash gap by month, changes by weekday.",
+        "Every number on a card or in a table matches the sql/ query it repeats; the match is written in progress.md (query, value in Power BI, value from run_sql.py).",
+        "No-data days are gaps, not zeros; today (not over) is left out, as in sql/.",
+        "A screenshot of each page is in docs/ and linked from README.",
+        "Nothing in data/ changes; pytest -q passes; the daily workflow on the pushed commit is green; progress.md is updated."
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "feat-011",
+      "session": 11,
+      "name": "AI weekly report with a number check",
+      "description": "A script that computes the week's numbers from daily.csv with SQL, asks a language model to write a short weekly report from those numbers only, and rejects the report if it contains a number that is not in the computed facts.",
+      "dependencies": [],
+      "status": "not_started",
+      "done_criteria": [
+        "The facts (close, change, high, low, premium, cheque gap, days with no data, events of the week) come from a file in sql/ and are checked against pandas in a test.",
+        "Every number in the generated text is checked against the facts (with a stated rounding tolerance); one invented or wrong number fails the report, and the failure says which number.",
+        "Tests run without the API: the model call is replaced by fixed texts, one correct and one with an invented number.",
+        "The API key is read from an environment variable (GitHub Secrets in the workflow), never from a file in the repo; with no key the script stops with a clear message.",
+        "The prompt forbids causal claims; the report uses 'coincided with' and 'possible' wording.",
+        "Reports are written to reports/weekly/YYYY-Www.md; pytest -q passes; the workflow on the pushed commit is green; progress.md is updated."
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "feat-012",
+      "session": 12,
+      "name": "English README and CV line",
+      "description": "Rewrite the top of README.md in English for a reader who does not know the project (what it is, how it works, main results, the page), and write one CV line about it.",
+      "dependencies": ["feat-010", "feat-011"],
+      "status": "not_started",
+      "done_criteria": [
+        "README starts with a short English overview: the question, the data, the method, three main results with the query each comes from, the page link, and the known limits.",
+        "Every number in the README and the CV line is in analysis/findings.md and comes from a file in sql/.",
+        "No full name, email, phone or channel link anywhere; the author is lasss02.",
+        "The CV line is at most two lines, in English, and is written in progress.md.",
+        "Every link in README works; pytest -q passes; the workflow on the pushed commit is green; progress.md is updated."
+      ],
+      "evidence": ""
+    }
+  ]
+}

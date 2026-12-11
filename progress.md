@@ -1,0 +1,50 @@
+# Progress
+
+## Current State
+
+**Last Updated:** 2026-12-11
+**Active Feature:** none. Next: `feat-010` (Power BI), see `feature_list.json`.
+
+- Sessions 1-9 are done, plus two follow-ups to session 7 (the citizen's tax). 424 tests pass.
+- The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
+  "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
+- Last complete day when this was written: 2026-12-10, rate 11.56, status ok.
+
+## Sessions
+
+Sessions 1-6 are reconstructed from `git log`; the key number is the one the work stands on.
+
+| # | What was built | Key number |
+|---|---|---|
+| 1 | Telegram fetcher, append-only raw store, masking of phone numbers and usernames | 2 channels, one JSONL file per Tripoli day |
+| 2 | Backfill to 2023-01-01, catch-up between runs, coverage stats | 19,852 + 1,356 posts (lydollar, suqalmushir) |
+| 3 | 40 hand-labeled posts, rule-based parser, evaluation | dev: `usd_cash` precision and recall 100% |
+| 4 | Daily index: 8 checks, sources, official rate, regime events, price audit | audit: 50 of 50 prices correct |
+| 5 | Scheduled workflow, health check, public page (`docs/`) | three scheduled runs a day (cron 08:17, 12:17, 16:17 UTC), page from `docs/data/*.json` |
+| 6 | SQL layer (`sql/01`-`05`): yearly, volatility, premium, weekday, tax periods | 2026 premium 45.75% (42.37% with tax) |
+| 7 | Devaluation of 2026-01-18 (`06`, `07`), practice 06; citizen's 15% kept to 2026-02-26 | premium with tax -17.17 points in 14 days |
+| 8 | Injection of 2026 (`08`), dated events, weekly practice 08 | 10.785 -> 7.73 (-28.33%); 23.4% of it before the announcement |
+| 9 | Cheque vs cash and weekdays (`09`), practice 09 | cheque gap 18% (2025-10) -> about 2% (from 2026-06); Sunday up 67% |
+
+## Known Open Limits (Blockers / Risks)
+
+- **Meaning of «ارضه»** in «دولار بشيك ارضه» (suqalmushir, 5 lines, 2026-06/07): a deal really done,
+  or the floor? Not known. The index reads it as the general cheque price (findings, section 8).
+- **End of the citizen's 15% tax**: proved until 2026-02-26 (lydollar:17622), so the index ends it on
+  2026-02-27; headlines of 14-16 March 2026 suggest it lasted to about 2026-03-15. `sql/07` shows
+  how much the January event study depends on it (README, Known limitations).
+- **suqalmushir is silent**: no post since 2026-12-06 17:26 UTC. The health check warns (over 72 h)
+  and the index runs on lydollar alone. The check fails only with no post at all for 26 h or no
+  price for 4 days.
+- **Cheque price thin before 2026-04**: 5 or 6 days a month, almost all lydollar; none before 2025-10.
+
+## Files
+
+- Harness: `CLAUDE.md`, `progress.md`, `feature_list.json`, `init.sh`.
+- Analysis: `sql/*.sql`, `analysis/findings.md`, `tests/test_run_sql.py`; practice: `sql/practice/`,
+  `src/check_practice.py`.
+
+## Next Session
+
+1. `git pull`, read this file, `feature_list.json`, `git log --oneline -10`; run `init.sh`.
+2. Set `feat-010` to `in_progress` and agree its plan with the user before building.
