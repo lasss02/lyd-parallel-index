@@ -237,9 +237,12 @@ table daily
 				  Source = Csv.Document(File.Contents(Text.TrimEnd(DataFolder, {"\", "/"}) & "\clean\daily.csv"),[Delimiter = ",", Columns = 15, QuoteStyle = QuoteStyle.None]),
 				  #"Promoted headers" = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
 				  #"Changed column type" = Table.TransformColumnTypes(#"Promoted headers", {{"date", type date}, {"rate", type number}, {"rate_open", type number}, {"rate_min", type number}, {"rate_max", type number}, {"sources_independent", Int64.Type}, {"quotes_count", Int64.Type}, {"cheque_rate", type number}, {"official_base", type number}, {"official_with_tax", type number}, {"premium_pct", type number}, {"premium_with_tax_pct", type number}, {"status", type text}, {"flags", type text}, {"raw_ids", type text}}),
-				  #"Removed columns" = Table.RemoveColumns(#"Changed column type", {"raw_ids"})
+				  #"Removed columns" = Table.RemoveColumns(#"Changed column type", {"raw_ids"}),
+				  // today (Tripoli time, UTC+2, no DST) is not over: leave it out, as every sql/ query does
+				  TodayTripoli = Date.From(DateTimeZone.SwitchZone(DateTimeZone.UtcNow(), 2)),
+				  #"Complete days" = Table.SelectRows(#"Removed columns", each [date] < TodayTripoli)
 				in
-				  #"Removed columns"
+				  #"Complete days"
 
 	annotation PBI_ResultType = Table
 

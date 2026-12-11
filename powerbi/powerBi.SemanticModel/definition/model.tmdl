@@ -14,9 +14,9 @@ annotation PBI_QueryOrder = ["DataFolder","daily","regime_events"]
 annotation PBI_ProTooling = ["DevMode"]
 
 ref table daily
-ref table regime_events
 ref table DateTableTemplate_68f9671e-b4fd-4f3d-a29c-1fe3496bd746
 ref table LocalDateTable_6d2836ea-0e3e-440e-adf2-0c95d7a9a549
+ref table regime_events
 
 ref cultureInfo en-US
 

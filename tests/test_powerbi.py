@@ -37,6 +37,9 @@ def test_daily_csv_is_read_through_the_data_folder_parameter():
     tmdl = DAILY_TMDL.read_text(encoding="utf-8")
     assert 'File.Contents(Text.TrimEnd(DataFolder, {"\\", "/"}) & "\\clean\\daily.csv")' in tmdl
     assert not re.search(r'"[A-Za-z]:\\', tmdl), "a fixed path on one machine"
+    # today is not over: the rows are cut in Power Query, so every visual leaves it out
+    assert "TodayTripoli = Date.From(DateTimeZone.SwitchZone(DateTimeZone.UtcNow(), 2))" in tmdl
+    assert re.search(r'#"Complete days" = Table\.SelectRows\(#"Removed columns", each \[date\] < TodayTripoli\)\s+in\s+#"Complete days"', tmdl)
     expr = (MODEL / "expressions.tmdl").read_text(encoding="utf-8")
     assert re.search(r'^expression DataFolder = "[^"]*" meta \[IsParameterQuery = true, Type = "Text"', expr, re.M)
 
@@ -85,8 +88,33 @@ def test_overview_has_the_regime_events_table_oldest_first():
     assert v["visualContainerObjects"]["title"][0]["properties"]["text"]["expr"]["Literal"]["Value"] == "'Regime events'"
 
 
+def _line_charts() -> dict[str, dict]:
+    """page name -> its line chart's visual."""
+    pages = PBI / "powerBi.Report" / "definition" / "pages"
+    found = {}
+    for page in pages.glob("*/page.json"):
+        for v in page.parent.glob("visuals/*/visual.json"):
+            visual = json.loads(v.read_text(encoding="utf-8"))["visual"]
+            if visual["visualType"] == "lineChart":
+                found[json.loads(page.read_text(encoding="utf-8"))["displayName"]] = visual
+    return found
+
+
+def test_markers_only_on_the_cheque_chart():
+    # the cheque line joins days far apart (5-6 days a month before 2026-04): the markers show
+    # the real days. Overview has about 1,400 points, so no markers there (nor on Premium).
+    def markers(visual):
+        return any(s["properties"].get("showMarker", {}).get("expr", {}).get("Literal", {}).get("Value") == "true"
+                   for s in visual.get("objects", {}).get("lineStyles", []))
+    charts = _line_charts()
+    assert sorted(charts) == ["Cheque vs cash", "Overview", "Premium"]
+    assert {name: markers(v) for name, v in charts.items()} == {
+        "Cheque vs cash": True, "Overview": False, "Premium": False}
+
+
 def test_the_local_cache_and_settings_are_not_committed():
     for path in ("powerbi/powerBi.SemanticModel/.pbi/cache.abf",
                  "powerbi/powerBi.SemanticModel/.pbi/localSettings.json",
-                 "powerbi/powerBi.Report/.pbi/localSettings.json"):
+                 "powerbi/powerBi.Report/.pbi/localSettings.json",
+                 "docs/powerbi/lyd_index.pdf"):
         assert subprocess.run(["git", "check-ignore", "-q", path], cwd=ROOT).returncode == 0, path
