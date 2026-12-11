@@ -6,7 +6,7 @@
       "name": "Power BI dashboard",
       "description": "A Power BI report on data/clean/daily.csv and data/ref/regime_events.csv: the parallel and official rates over time with the regime events, the premium, the cheque-cash gap, and the weekday pattern.",
       "dependencies": [],
-      "status": "not_started",
+      "status": "in_progress",
       "done_criteria": [
         "The report is saved in powerbi/ (PBIP text format preferred, so git can show the changes) and loads daily.csv and regime_events.csv through one folder parameter, not a fixed path on this machine.",
         "Pages: rates over time with the events, premium with and without tax, cheque-cash gap by month, changes by weekday.",
@@ -15,7 +15,7 @@
         "A screenshot of each page is in docs/ and linked from README.",
         "Nothing in data/ changes; pytest -q passes; the daily workflow on the pushed commit is green; progress.md is updated."
       ],
-      "evidence": ""
+      "evidence": "Done (2026-12-11): PBIP in powerbi/ (4 pages: Overview, Premium, Cheque vs cash, Weekday); daily.csv read through the DataFolder parameter (the repo's data folder), no fixed path; .pbi/cache.abf and .pbi/localSettings.json ignored; KEEPFILTERS on every filter inside CALCULATE; the 10 numbers seen on the pages match run_sql.py (progress.md, Power BI Match; test_the_power_bi_numbers_are_the_ones_reported); tests/test_powerbi.py guards the paths, the parameter, KEEPFILTERS and the ignored cache; 437 tests pass. Left: (1) a screenshot of each of the 4 pages in docs/, linked from README; (2) regime_events.csv is not loaded yet, so the rates page has no events (it would use the same DataFolder: ref/regime_events.csv); (3) gaps, not zeros, on no-data days and a refresh with DataFolder changed are to be checked in Power BI by the user (not opened here)."
     },
     {
       "id": "feat-011",

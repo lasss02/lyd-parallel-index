@@ -3,9 +3,9 @@
 ## Current State
 
 **Last Updated:** 2026-12-11
-**Active Feature:** none. Next: `feat-010` (Power BI), see `feature_list.json`.
+**Active Feature:** `feat-010` (Power BI), `in_progress`: the report is in, the page screenshots are not.
 
-- Sessions 1-9 are done, plus two follow-ups to session 7 (the citizen's tax). 424 tests pass.
+- Sessions 1-9 are done, plus two follow-ups to session 7 (the citizen's tax). 437 tests pass.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-10, rate 11.56, status ok.
@@ -25,6 +25,29 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 | 7 | Devaluation of 2026-01-18 (`06`, `07`), practice 06; citizen's 15% kept to 2026-02-26 | premium with tax -17.17 points in 14 days |
 | 8 | Injection of 2026 (`08`), dated events, weekly practice 08 | 10.785 -> 7.73 (-28.33%); 23.4% of it before the announcement |
 | 9 | Cheque vs cash and weekdays (`09`), practice 09 | cheque gap 18% (2025-10) -> about 2% (from 2026-06); Sunday up 67% |
+| 10 | Power BI report in `powerbi/` (PBIP, 4 pages), `DataFolder` parameter, `sql/10_latest_day.sql` (in progress) | every number on the pages = its query (table below) |
+
+## Power BI Match (session 10)
+
+The numbers seen on the Power BI pages (report refreshed 2026-12-11, so "today" = 2026-12-11 and
+the last complete day is 2026-12-10) against `run_sql.py --today 2026-12-11`. Checked in
+`tests/test_run_sql.py::test_the_power_bi_numbers_are_the_ones_reported`.
+
+| Page: value | Power BI | run_sql.py | SQL file (column) |
+|---|---|---|---|
+| Overview: Latest rate | 11.56 | 11.56 | `10_latest_day.sql` (`rate`, day 2026-12-10); also `01_yearly.sql` 2026 `last_rate` |
+| Overview: Latest premium | 77.51 | 77.51 | `10_latest_day.sql` (`premium_with_tax_pct`) |
+| Premium: 2024 without / with tax | 40.32 / 19.60 | 40.32 / 19.6 | `03_premium.sql` (`premium_avg` / `premium_with_tax_avg`) |
+| Premium: 2025 without / with tax | 39.08 / 20.94 | 39.08 / 20.94 | `03_premium.sql` (`premium_avg` / `premium_with_tax_avg`) |
+| Cheque vs cash: gap 2025-10 | 17.99 | 17.99 | `09_cheque_monthly.sql` (`gap_pct`) |
+| Cheque vs cash: gap 2026-04 | 3.93 | 3.93 | `09_cheque_monthly.sql` (`gap_pct`) |
+| Weekday: Sunday changes | 195 | 195 | `09_weekday_moves.sql` (`changes`) |
+| Weekday: Sunday up days | 124 | 124 | `09_weekday_moves.sql` (`up_days`) |
+| Weekday: Sunday down days | 61 | 61 | `09_weekday_moves.sql` (`down_days`) |
+| Weekday: Sunday avg daily change % | 0.263 | 0.263 | `09_weekday_moves.sql` (`avg_change_pct`) |
+
+All 10 match. The cards move with every refresh (TODAY() in the measures, `getvariable('today')`
+in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 ## Known Open Limits (Blockers / Risks)
 
@@ -41,6 +64,8 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 ## Files
 
 - Harness: `CLAUDE.md`, `progress.md`, `feature_list.json`, `init.sh`.
+- Power BI: `powerbi/powerBi.pbip` (report + semantic model as text); set the `DataFolder`
+  parameter to your clone's `data` folder (Transform data > Edit parameters); `tests/test_powerbi.py`.
 - Analysis: `sql/*.sql`, `analysis/findings.md`, `tests/test_run_sql.py`; practice: `sql/practice/`,
   `src/check_practice.py`.
 
@@ -51,9 +76,13 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
    read t.me/s/suqalmushir from the bot (a GitHub Actions run), never from this machine, and
    report: does the channel still exist, and did its name or username change. Change nothing in the
    index. As of 2026-12-11 the bot still gets the page (each run: "fetched: 20, new: 0").
-3. Set `feat-010` to `in_progress` and agree its plan with the user before building.
+3. Finish `feat-010` (see its `evidence` in `feature_list.json` for what is left): a screenshot of
+   each of the 4 pages in `docs/`, linked from README. Power BI is opened by the user only.
 
 ## Decisions
 
 - 2026-12-11: no Node.js for now (validate-harness was run through a Python port of its scoring);
   no `session-handoff.md`, `progress.md` is enough; the five page notes go into `feat-012`.
+- 2026-12-11 (session 10): the Power BI files live in `powerbi/`; `DataFolder` is the repo's `data`
+  folder (not `data/clean`), so `ref/regime_events.csv` can use the same parameter later; the
+  filters inside CALCULATE are wrapped in KEEPFILTERS so a chart on the date keeps its own filter.

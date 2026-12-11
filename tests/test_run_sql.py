@@ -41,7 +41,8 @@ def test_the_queries_are_these():
                                            "06_event_jan2026_days.sql", "07_event_tax_sensitivity.sql",
                                            "08_injection_event.sql", "08_injection_peak_trough.sql",
                                            "08_injection_rebound.sql", "08_injection_weekly.sql",
-                                           "09_cheque_monthly.sql", "09_cheque_periods.sql", "09_weekday_moves.sql"]
+                                           "09_cheque_monthly.sql", "09_cheque_periods.sql", "09_weekday_moves.sql",
+                                           "10_latest_day.sql"]
 
 
 @pytest.mark.parametrize("sql_file", SQL_FILES, ids=lambda p: p.name)
@@ -630,3 +631,35 @@ def test_the_sunday_pattern_is_more_than_chance():
     spread = means.max() - means.min()
     shuffled = [np.ptp(np.bincount(wcodes, weights=rng.permutation(change), minlength=7) / wcount) for _ in range(4000)]
     assert 0.005 < np.mean(np.array(shuffled) >= spread) < 0.05
+
+
+# --------------------------------------------------------------------------- 10: the Power BI report
+# progress.md (session 10) matches the numbers on the Power BI pages with --today 2026-12-11.
+
+TODAY_10 = date(2026, 12, 11)
+
+
+def test_latest_day_matches_pandas():
+    df = pd.read_csv(DAILY, parse_dates=["date"])
+    for today in (TODAY, TODAY_10):
+        e = df[(df["date"] < pd.Timestamp(today)) & df["rate"].notna()].sort_values("date").iloc[-1]
+        got = run("10_latest_day.sql", DAILY, today)
+        assert len(got) == 1
+        row = got.iloc[0]
+        assert (pd.Timestamp(row["date"]), row["rate"], row["status"]) == (e["date"], e["rate"], e["status"])
+        for col in ("premium_pct", "premium_with_tax_pct"):
+            assert (pd.isna(row[col]) and pd.isna(e[col])) or row[col] == pytest.approx(e[col])
+
+
+def test_the_power_bi_numbers_are_the_ones_reported():
+    # progress.md, session 10: the value on the Power BI page = the value of the query
+    latest = run("10_latest_day.sql", DAILY, TODAY_10).iloc[0]
+    assert (str(latest["date"]), latest["rate"], latest["premium_with_tax_pct"]) == ("2026-12-10", 11.56, 77.51)
+    premium = run("03_premium.sql", DAILY, TODAY_10).set_index("year")
+    assert tuple(premium.loc["2024", ["premium_avg", "premium_with_tax_avg"]]) == (40.32, 19.6)
+    assert tuple(premium.loc["2025", ["premium_avg", "premium_with_tax_avg"]]) == (39.08, 20.94)
+    monthly = run("09_cheque_monthly.sql", DAILY, TODAY_10)
+    gap = {pd.Timestamp(m).strftime("%Y-%m"): g for m, g in zip(monthly["month"], monthly["gap_pct"])}
+    assert (gap["2025-10"], gap["2026-04"]) == (17.99, 3.93)
+    sunday = run("09_weekday_moves.sql", DAILY, TODAY_10).set_index("weekday").loc["Sunday"]
+    assert tuple(sunday[["changes", "up_days", "down_days", "avg_change_pct"]]) == (195, 124, 61, 0.263)
