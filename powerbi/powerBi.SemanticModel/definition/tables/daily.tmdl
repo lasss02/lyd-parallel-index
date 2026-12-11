@@ -1,0 +1,243 @@
+table daily
+	lineageTag: f278792a-d35b-4cf8-8beb-66692c2490d8
+
+	measure 'Latest rate' =
+			
+			VAR LastDay =
+			    CALCULATE ( MAX ( daily[date] ), NOT ISBLANK ( daily[rate] ), daily[date] < TODAY () )
+			RETURN
+			    CALCULATE ( AVERAGE ( daily[rate] ), daily[date] = LastDay )
+		formatString: 0.00
+		lineageTag: 3fea449b-6df5-4903-9333-cc62853656dd
+
+	measure 'Latest premium' =
+			
+			VAR LastDay =
+			    CALCULATE ( MAX ( daily[date] ), NOT ISBLANK ( daily[rate] ), daily[date] < TODAY () )
+			RETURN
+			        CALCULATE ( AVERAGE ( daily[premium_with_tax_pct] ), daily[date] = LastDay )
+		formatString: 0.00
+		lineageTag: 93560f20-0186-4187-abed-db4317259eb5
+
+	measure 'Cash price' = CALCULATE ( AVERAGE ( daily[rate] ), KEEPFILTERS ( NOT ISBLANK ( daily[cheque_rate] ) ), KEEPFILTERS ( daily[date] < TODAY () ) )
+		lineageTag: 154449dc-9b04-4076-948c-699b5526e713
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Cheque price' = CALCULATE ( AVERAGE ( daily[cheque_rate] ), KEEPFILTERS ( NOT ISBLANK ( daily[rate] ) ), KEEPFILTERS ( daily[date] < TODAY () ) )
+		formatString: 0.00
+		lineageTag: be162407-0fd4-4662-baf0-31537da5f1de
+
+	measure 'Cheque days' = COUNTROWS ( FILTER ( daily, NOT ISBLANK ( daily[cheque_rate] ) && NOT ISBLANK ( daily[rate] ) && daily[date] < TODAY () ) )
+		formatString: 0
+		lineageTag: f7a2b6c9-cbb5-4520-bed5-693fb5a69f41
+
+	measure 'Cheque gap %' =
+			VAR Both = FILTER ( daily, NOT ISBLANK ( daily[cheque_rate] ) && NOT ISBLANK ( daily[rate] ) && daily[date] < TODAY () )
+			VAR Cash = AVERAGEX ( Both, daily[rate] )
+			VAR Cheque = AVERAGEX ( Both, daily[cheque_rate] )
+			RETURN
+			    DIVIDE ( Cheque - Cash, Cash ) * 100
+		formatString: 0.00
+		lineageTag: 48903d04-8f07-4091-b882-c9ab5f27cd9a
+
+	measure Changes = CALCULATE ( COUNT ( daily[Daily change %] ), KEEPFILTERS ( daily[date] < TODAY () ) )
+		formatString: 0
+		lineageTag: 69d97177-afd3-490c-a518-999c289028d1
+
+	measure 'Up days' = CALCULATE ( COUNTROWS ( daily ), KEEPFILTERS ( daily[Daily change %] > 0 ), KEEPFILTERS ( daily[date] < TODAY () ) )
+		formatString: 0
+		lineageTag: 4511a77d-5340-4baa-88c4-12370b5ed474
+
+	measure 'Down days' = CALCULATE ( COUNTROWS ( daily ), KEEPFILTERS ( daily[Daily change %] < 0 ), KEEPFILTERS ( daily[date] < TODAY () ) )
+		formatString: 0
+		lineageTag: b299bd08-7bc2-47ac-8a65-a0c62ad07ec9
+
+	measure 'Up share %' = DIVIDE ( [Up days], [Up days] + [Down days] ) * 100
+		formatString: 0.0
+		lineageTag: 088e6cf2-1806-448e-9773-458ad43b8fb7
+
+	measure 'Avg daily change %' = CALCULATE ( AVERAGE ( daily[Daily change %] ), KEEPFILTERS ( daily[date] < TODAY () ) )
+		formatString: 0.000
+		lineageTag: 604ee01d-d3c3-4806-961a-41ec40d5ba65
+
+	column date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 6d9bc254-56c6-40a9-b261-e2da4b3262ad
+		summarizeBy: none
+		sourceColumn: date
+
+		variation Variation
+			isDefault
+			relationship: d693425e-bc8e-446c-aea5-c1913c3c5218
+			defaultHierarchy: LocalDateTable_6d2836ea-0e3e-440e-adf2-0c95d7a9a549.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column rate
+		dataType: double
+		lineageTag: 7a5a0dd9-f1a8-4c86-99f3-d0915df47664
+		summarizeBy: sum
+		sourceColumn: rate
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column rate_open
+		dataType: double
+		lineageTag: 573fb986-9bd0-4b71-95db-535358c1fe8e
+		summarizeBy: sum
+		sourceColumn: rate_open
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column rate_min
+		dataType: double
+		lineageTag: 7c9330d3-8605-459b-ac71-df070313771b
+		summarizeBy: sum
+		sourceColumn: rate_min
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column rate_max
+		dataType: double
+		lineageTag: 4b353911-2819-4a23-9886-275dba08b16f
+		summarizeBy: sum
+		sourceColumn: rate_max
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column sources_independent
+		dataType: int64
+		formatString: 0
+		lineageTag: 3f6fd6a2-1ef1-4d54-92b9-e5a511309ea0
+		summarizeBy: sum
+		sourceColumn: sources_independent
+
+		annotation SummarizationSetBy = Automatic
+
+	column quotes_count
+		dataType: int64
+		formatString: 0
+		lineageTag: fcd5d0dd-82c9-4679-977d-4ca6c43d1cd2
+		summarizeBy: sum
+		sourceColumn: quotes_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column cheque_rate
+		dataType: double
+		lineageTag: 68ec7a41-a1b5-4e63-832d-c1d2b9837571
+		summarizeBy: sum
+		sourceColumn: cheque_rate
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column official_base
+		dataType: double
+		lineageTag: 694b0a0f-eb93-4089-81fe-dbc78c412b85
+		summarizeBy: sum
+		sourceColumn: official_base
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column official_with_tax
+		dataType: double
+		lineageTag: acf3f151-26af-47cc-83db-756b940a8a42
+		summarizeBy: sum
+		sourceColumn: official_with_tax
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column premium_pct
+		dataType: double
+		lineageTag: 03f2e519-9d6c-4ced-b6ac-8bb1fed75bcc
+		summarizeBy: sum
+		sourceColumn: premium_pct
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column premium_with_tax_pct
+		dataType: double
+		lineageTag: 82ba886f-fa12-48d5-ac51-ce47388ac0cf
+		summarizeBy: sum
+		sourceColumn: premium_with_tax_pct
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column status
+		dataType: string
+		lineageTag: 3d47cc2e-87e4-490b-b233-4c4322373762
+		summarizeBy: none
+		sourceColumn: status
+
+		annotation SummarizationSetBy = Automatic
+
+	column flags
+		dataType: string
+		lineageTag: 1c0cbb1d-2345-495a-a9f3-e6468c35441b
+		summarizeBy: none
+		sourceColumn: flags
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Daily change %' =
+			VAR PrevRate = LOOKUPVALUE ( daily[rate], daily[date], daily[date] - 1 )
+			RETURN
+			    IF ( NOT ISBLANK ( daily[rate] ) && NOT ISBLANK ( PrevRate ), ( daily[rate] / PrevRate - 1 ) * 100 )
+		dataType: double
+		formatString: 0.000
+		lineageTag: 16c5b5a8-3dba-48a7-997b-73c1ea259269
+		summarizeBy: none
+
+		annotation SummarizationSetBy = User
+
+	column 'Weekday no' = WEEKDAY ( daily[date], 1 )
+		dataType: int64
+		formatString: 0
+		lineageTag: 331c3b48-d805-494b-bbea-7e53725e3b67
+		summarizeBy: none
+
+		annotation SummarizationSetBy = User
+
+	column Weekday = FORMAT ( daily[date], "dddd" )
+		dataType: string
+		lineageTag: 90c4d162-f1e5-43cb-8298-a35fea77b3f7
+		summarizeBy: none
+		sortByColumn: 'Weekday no'
+
+		annotation SummarizationSetBy = User
+
+	partition daily = m
+		mode: import
+		source =
+				let
+				  Source = Csv.Document(File.Contents(Text.TrimEnd(DataFolder, {"\", "/"}) & "\clean\daily.csv"),[Delimiter = ",", Columns = 15, QuoteStyle = QuoteStyle.None]),
+				  #"Promoted headers" = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				  #"Changed column type" = Table.TransformColumnTypes(#"Promoted headers", {{"date", type date}, {"rate", type number}, {"rate_open", type number}, {"rate_min", type number}, {"rate_max", type number}, {"sources_independent", Int64.Type}, {"quotes_count", Int64.Type}, {"cheque_rate", type number}, {"official_base", type number}, {"official_with_tax", type number}, {"premium_pct", type number}, {"premium_with_tax_pct", type number}, {"status", type text}, {"flags", type text}, {"raw_ids", type text}}),
+				  #"Removed columns" = Table.RemoveColumns(#"Changed column type", {"raw_ids"})
+				in
+				  #"Removed columns"
+
+	annotation PBI_ResultType = Table
+

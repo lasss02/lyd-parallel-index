@@ -1,0 +1,5 @@
+relationship d693425e-bc8e-446c-aea5-c1913c3c5218
+	joinOnDateBehavior: datePartOnly
+	fromColumn: daily.date
+	toColumn: LocalDateTable_6d2836ea-0e3e-440e-adf2-0c95d7a9a549.Date
+

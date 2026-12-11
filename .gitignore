@@ -13,6 +13,11 @@ Thumbs.db
 # Secrets (none needed today, ignore just in case)
 .env
 
+# Power BI (PBIP): local data cache and per-machine settings, never committed
+**/.pbi/cache.abf
+**/.pbi/localSettings.json
+*.abf
+
 # DuckDB database files (src/run_sql.py works in memory and makes none; just in case)
 *.duckdb
 *.duckdb.wal

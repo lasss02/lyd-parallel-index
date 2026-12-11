@@ -1,0 +1,7 @@
+/// The repo's data folder (the one that holds clean\daily.csv). Change it to your own copy:
+/// Transform data > Edit parameters > DataFolder.
+expression DataFolder = "E:\project_DA\lyd-parallel-index\data" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	lineageTag: 5c1fd9fc-68a2-4c48-aecf-dc5fd69ddfb1
+
+	annotation PBI_ResultType = Text
+

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "name": "01a17d4949c493d208b3",
+  "position": {
+    "x": 1665.1856815022027,
+    "y": 168.78272667883883,
+    "z": 2000,
+    "height": 162.60774887351548,
+    "width": 170.84105261394663,
+    "tabOrder": 2000
+  },
+  "visual": {
+    "visualType": "cardVisual",
+    "query": {
+      "queryState": {
+        "Data": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "daily"
+                    }
+                  },
+                  "Property": "Latest premium"
+                }
+              },
+              "queryRef": "daily.Latest premium",
+              "nativeQueryRef": "Latest premium"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

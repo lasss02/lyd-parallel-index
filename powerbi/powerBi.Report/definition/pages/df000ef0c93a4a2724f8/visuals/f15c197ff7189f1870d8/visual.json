@@ -1,0 +1,235 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "name": "f15c197ff7189f1870d8",
+  "position": {
+    "x": 80,
+    "y": 610,
+    "z": 1000,
+    "height": 420,
+    "width": 1100,
+    "tabOrder": 1000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "daily"
+                    }
+                  },
+                  "Property": "Weekday"
+                }
+              },
+              "queryRef": "daily.Weekday",
+              "nativeQueryRef": "Weekday",
+              "displayName": "Weekday"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "daily"
+                    }
+                  },
+                  "Property": "Changes"
+                }
+              },
+              "queryRef": "daily.Changes",
+              "nativeQueryRef": "Changes",
+              "displayName": "Changes"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "daily"
+                    }
+                  },
+                  "Property": "Up days"
+                }
+              },
+              "queryRef": "daily.Up days",
+              "nativeQueryRef": "Up",
+              "displayName": "Up"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "daily"
+                    }
+                  },
+                  "Property": "Down days"
+                }
+              },
+              "queryRef": "daily.Down days",
+              "nativeQueryRef": "Down",
+              "displayName": "Down"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "daily"
+                    }
+                  },
+                  "Property": "Up share %"
+                }
+              },
+              "queryRef": "daily.Up share %",
+              "nativeQueryRef": "Up share (%)",
+              "displayName": "Up share (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "daily"
+                    }
+                  },
+                  "Property": "Avg daily change %"
+                }
+              },
+              "queryRef": "daily.Avg daily change %",
+              "nativeQueryRef": "Avg change (%)",
+              "displayName": "Avg change (%)"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "daily"
+                  }
+                },
+                "Property": "Weekday"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Up and down days by weekday (matches sql/09_weekday_moves.sql)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "64e0b295704893d64a7a",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "daily"
+              }
+            },
+            "Property": "Weekday"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "7291eea300d8dce3a034",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "daily"
+              }
+            },
+            "Property": "Changes"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "a2c367f759f778e38f54",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "daily"
+              }
+            },
+            "Property": "Up days"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "046dd8312c9390e70802",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "daily"
+              }
+            },
+            "Property": "Down days"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "492785454226f2920e61",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "daily"
+              }
+            },
+            "Property": "Up share %"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "0506bdd961f101da7c61",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "daily"
+              }
+            },
+            "Property": "Avg daily change %"
+          }
+        },
+        "type": "Advanced"
+      }
+    ]
+  }
+}
