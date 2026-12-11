@@ -2,7 +2,8 @@ table daily
 	lineageTag: f278792a-d35b-4cf8-8beb-66692c2490d8
 
 	measure 'Latest rate' =
-			
+			// No KEEPFILTERS here, on purpose: "the last day" ignores the date filter of the visual,
+			// so the card always shows the last complete day (sql/10_latest_day.sql).
 			VAR LastDay =
 			    CALCULATE ( MAX ( daily[date] ), NOT ISBLANK ( daily[rate] ), daily[date] < TODAY () )
 			RETURN
@@ -11,7 +12,8 @@ table daily
 		lineageTag: 3fea449b-6df5-4903-9333-cc62853656dd
 
 	measure 'Latest premium' =
-			
+			// No KEEPFILTERS here, on purpose: "the last day" ignores the date filter of the visual,
+			// so the card always shows the last complete day (sql/10_latest_day.sql).
 			VAR LastDay =
 			    CALCULATE ( MAX ( daily[date] ), NOT ISBLANK ( daily[rate] ), daily[date] < TODAY () )
 			RETURN

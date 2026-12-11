@@ -51,6 +51,40 @@ def test_filters_in_calculate_keep_the_visual_filters(name):
     assert not re.search(r"\), (?!KEEPFILTERS)", dax), dax
 
 
+@pytest.mark.parametrize("name", ["Latest rate", "Latest premium"])
+def test_the_latest_day_ignores_the_date_filter_on_purpose(name):
+    dax = measures(DAILY_TMDL.read_text(encoding="utf-8"))[name]
+    code = re.sub(r"//.*?(?= VAR | RETURN |$)", "", dax)  # the DAX without its // comments
+    assert "No KEEPFILTERS here, on purpose" in dax and "KEEPFILTERS" not in code
+    assert "daily[date] < TODAY ()" in code
+
+
+def test_regime_events_comes_from_the_same_folder_with_no_relationship():
+    tmdl = (MODEL / "tables" / "regime_events.tmdl").read_text(encoding="utf-8")
+    assert 'File.Contents(Text.TrimEnd(DataFolder, {"\\", "/"}) & "\\ref\\regime_events.csv")' in tmdl
+    assert "QuoteStyle.Csv" in tmdl and "Encoding = 65001" in tmdl  # quoted commas, Arabic text
+    assert re.search(r"^\tcolumn date\n\t\tdataType: string$", tmdl, re.M)
+    assert "ref table regime_events" in (MODEL / "model.tmdl").read_text(encoding="utf-8")
+    assert "regime_events" not in (MODEL / "relationships.tmdl").read_text(encoding="utf-8")
+
+
+def test_overview_has_the_regime_events_table_oldest_first():
+    pages = PBI / "powerBi.Report" / "definition" / "pages"
+    overview = next(p.parent for p in pages.glob("*/page.json")
+                    if json.loads(p.read_text(encoding="utf-8"))["displayName"] == "Overview")
+    tables = [json.loads(v.read_text(encoding="utf-8")) for v in overview.glob("visuals/*/visual.json")]
+    tables = [v for v in tables if any(p["field"].get("Column", {}).get("Expression", {}).get("SourceRef", {})
+                                       .get("Entity") == "regime_events"
+                                       for p in v["visual"]["query"]["queryState"].get("Values", {}).get("projections", []))]
+    assert len(tables) == 1
+    v = tables[0]["visual"]
+    cols = [p["field"]["Column"]["Property"] for p in v["query"]["queryState"]["Values"]["projections"]]
+    assert v["visualType"] == "tableEx" and cols == ["date", "event"]
+    sort = v["query"]["sortDefinition"]["sort"]
+    assert [(s["field"]["Column"]["Property"], s["direction"]) for s in sort] == [("date", "Ascending")]
+    assert v["visualContainerObjects"]["title"][0]["properties"]["text"]["expr"]["Literal"]["Value"] == "'Regime events'"
+
+
 def test_the_local_cache_and_settings_are_not_committed():
     for path in ("powerbi/powerBi.SemanticModel/.pbi/cache.abf",
                  "powerbi/powerBi.SemanticModel/.pbi/localSettings.json",

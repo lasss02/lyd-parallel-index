@@ -1,0 +1,55 @@
+/// Dated regime events from data/ref/regime_events.csv (through DataFolder). No relationship with
+/// daily on purpose. date is text, as in sql/05: an event may give only the month; ISO text sorts
+/// in date order.
+table regime_events
+	lineageTag: 78ca94cf-96f8-4912-adec-17d0d21c6044
+
+	column date
+		dataType: string
+		lineageTag: 6158e694-d6c6-49d3-9fee-9e636482e935
+		summarizeBy: none
+		sourceColumn: date
+
+		annotation SummarizationSetBy = Automatic
+
+	column event
+		dataType: string
+		lineageTag: b98e38cc-90e3-48cf-83af-64caf7b7e238
+		summarizeBy: none
+		sourceColumn: event
+
+		annotation SummarizationSetBy = Automatic
+
+	column tax_pct
+		dataType: double
+		lineageTag: 2ae09acb-9f61-48bc-94d7-806182b11418
+		summarizeBy: none
+		sourceColumn: tax_pct
+
+		annotation SummarizationSetBy = User
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column devaluation_pct
+		dataType: double
+		lineageTag: f1f0fa91-a5ed-47bd-8710-e9bf28dba3e6
+		summarizeBy: none
+		sourceColumn: devaluation_pct
+
+		annotation SummarizationSetBy = User
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition regime_events = m
+		mode: import
+		source =
+				let
+				  Source = Csv.Document(File.Contents(Text.TrimEnd(DataFolder, {"\", "/"}) & "\ref\regime_events.csv"), [Delimiter = ",", Columns = 6, Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				  #"Promoted headers" = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				  #"Kept columns" = Table.SelectColumns(#"Promoted headers", {"date", "event", "tax_pct", "devaluation_pct"}),
+				  #"Changed column type" = Table.TransformColumnTypes(#"Kept columns", {{"date", type text}, {"event", type text}, {"tax_pct", type number}, {"devaluation_pct", type number}}, "en-US")
+				in
+				  #"Changed column type"
+
+	annotation PBI_ResultType = Table
+

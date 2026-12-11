@@ -86,3 +86,10 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 - 2026-12-11 (session 10): the Power BI files live in `powerbi/`; `DataFolder` is the repo's `data`
   folder (not `data/clean`), so `ref/regime_events.csv` can use the same parameter later; the
   filters inside CALCULATE are wrapped in KEEPFILTERS so a chart on the date keeps its own filter.
+- 2026-12-11 (session 10): `Latest rate` and `Latest premium` stay WITHOUT KEEPFILTERS, on purpose:
+  "the last day" ignores the date filter of the visual, so the card always shows the last complete
+  day (`sql/10_latest_day.sql`). The same note is a comment in both measures.
+- 2026-12-11 (session 10): `regime_events` is in the model from the same `DataFolder`
+  (`ref/regime_events.csv`), with no relationship to `daily`; its `date` is text, as in `sql/05`
+  (an event may give only the month). Overview shows it under the chart: table "Regime events",
+  date and event only, oldest first.
