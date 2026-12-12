@@ -677,7 +677,7 @@ def test_audit_result_comes_from_audit_csv(tmp_path):
     result = bd.load_audit(path)
     assert (result["correct"], result["total"]) == (1, 2)
     assert bd.load_audit(tmp_path / "missing.csv") is None
-    assert bd.load_audit(bd.ROOT / "tests" / "fixtures" / "audit.csv")["wilson_low"] == 0.9287
+    assert bd.load_audit(bd.ROOT / "data" / "ref" / "audit.csv")["wilson_low"] == 0.9287
 
 
 def test_status_leaves_out_today_and_takes_the_newest_post_per_channel():

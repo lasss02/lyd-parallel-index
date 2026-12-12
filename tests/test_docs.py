@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from urllib.parse import unquote
 
 import pytest
 
+import build_daily as bd
 import run_sql as rs
 
 ROOT = rs.ROOT
@@ -95,8 +97,56 @@ def numbers(markdown: str) -> set[str]:
     return set(NUMBER.findall(text.replace("−", "-")))
 
 
-def test_every_number_in_the_readme_is_in_the_findings():
-    assert numbers(read(README)) - numbers(read(ROOT / "analysis" / "findings.md")) == set()
+def audit_numbers() -> set[str]:
+    audit = bd.load_audit(ROOT / "data" / "ref" / "audit.csv")
+    return {str(audit["correct"]), str(audit["total"])}
+
+
+# The rule (progress.md, Decisions): a number of a result is in findings.md, from a file in sql/; a number about the
+# quality of the data is computed from a file in data/ and stands next to the link to that file.
+QUALITY = {"data/ref/audit.csv": audit_numbers}
+
+
+def same(found: set[str]) -> set:
+    """19.60 and 19.6 are one number; a date stays a date."""
+    return {n if "-" in n else Decimal(n) for n in found}
+
+
+def unsourced(readme: str, findings: str) -> list[str]:
+    results, bad = same(numbers(findings)), []
+    for block in re.split(r"\n\s*\n|\n(?=(?:\d+\.|-) )", readme):
+        linked = set().union(*(get() for path, get in QUALITY.items() if f"]({path})" in block))
+        bad += [n for n in numbers(block) if not same({n}) <= results | same(linked)]
+    return bad
+
+
+def test_every_number_in_the_readme_has_its_source():
+    assert unsourced(read(README), read(ROOT / "analysis" / "findings.md")) == []
+
+
+@pytest.mark.parametrize("readme, bad", [
+    ("The premium was 19.60% in 2024.", []),                                       # a result, with the zero of the table
+    ("The premium was 19.61% in 2024.", ["19.61"]),
+    ("1. Build.\n2. Check: [50 of 50](data/ref/audit.csv) were right.", []),       # quality, next to its file
+    ("1. Build.\n2. Check: 50 of 50 were right.", ["50"]),                         # no link
+    ("1. Build: 50 days.\n2. Check: [50 of 50](data/ref/audit.csv).", ["50"]),     # the link is in another step
+    ("Check: [49 of 50](data/ref/audit.csv) were right.", ["49"]),                 # not what the file says
+    ("Check: [50 of 50](data/ref/other.csv) were right.", ["50"]),
+])
+def test_the_number_rule_itself(readme, bad):
+    assert sorted(set(unsourced(readme, "In 2024 it was 19.6%."))) == bad
+
+
+def test_the_price_check_in_the_readme_is_the_one_in_the_file():
+    step, = re.findall(r"^3\. \*\*Check:.*(?:\n   .*)*", read(README), re.MULTILINE)
+    audit = bd.load_audit(ROOT / "data" / "ref" / "audit.csv")
+    assert f"{audit['correct']} of {audit['total']}" in step and "](data/ref/audit.csv)" in step
+
+
+def test_percentages_have_two_decimals():
+    # 23.4% is the wording the user chose, and all the digits sql/08_injection_peak_trough.sql gives.
+    shown = set(re.findall(r"(\d+(?:\.\d+)?)%", read(README)))
+    assert {p for p in shown if not re.fullmatch(r"\d+\.\d\d", p)} == {"23.4"}
 
 
 def query(name: str) -> list[dict]:
@@ -111,15 +161,16 @@ def test_the_three_results_are_what_their_queries_give():
 
     by_year = {r["year"]: r for r in query("03_premium.sql")}
     for year in ("2024", "2025", "2026"):
-        assert f"| {year} | {by_year[year]['premium_avg']}% | {by_year[year]['premium_with_tax_avg']}% |" in one
+        assert f"| {year} | {by_year[year]['premium_avg']:.2f}% | {by_year[year]['premium_with_tax_avg']:.2f}% |" in one
 
     fall = query("08_injection_peak_trough.sql")
     shown = {str(v) for r in fall for v in r.values()}
     assert {"10.785", "7.73", "23.4", "2026-03-14", "2026-04-30"} <= shown & numbers(two)
+    assert "about a quarter of the fall (23.4%) came before the first news of the injection" in " ".join(two.split())
 
     months = {str(r["month"])[:7]: r for r in query("09_cheque_monthly.sql")}
     for month in ("2025-10", "2026-04", "2026-11"):
-        assert f"| {month} | {months[month]['days']} | {months[month]['gap_pct']}% |" in three
+        assert f"| {month} | {months[month]['days']} | {months[month]['gap_pct']:.2f}% |" in three
 
 
 def test_the_readme_is_short_and_the_details_are_in_operations():
@@ -135,10 +186,11 @@ def test_the_readme_is_short_and_the_details_are_in_operations():
     assert "A public page comes later" not in read(README) + read(OPERATIONS)
 
 
-def test_the_cv_lines():
+def test_the_cv_line():
     section = read(ROOT / "progress.md").partition("## CV line")[2].partition("\n## ")[0]
-    lines = [" ".join(line.split()) for line in re.findall(r"^\d\. (.+(?:\n   .+)*)", section, re.MULTILINE)]
-    assert len(lines) in (1, 3)                                     # three to choose from, then the one chosen
-    for line in lines:
-        assert len(line) <= 200 and line.isascii()                  # two lines of a CV, in English
-        assert numbers(line) - {"2025", "2026"} and numbers(line) <= numbers(read(ROOT / "analysis" / "findings.md"))
+    line, = [" ".join(q.replace("\n> ", " ")[2:].split()) for q in re.findall(r"^> .+(?:\n> .+)*", section, re.MULTILINE)]
+    assert line.startswith("Built an automated daily USD/LYD parallel-market index") and line.isascii()
+    assert numbers(line) == {"20.94", "2025", "42.37", "2026"}
+    with_tax = {r["year"]: r["premium_with_tax_avg"] for r in query("03_premium.sql")}
+    assert (with_tax["2025"], with_tax["2026"]) == (20.94, 42.37)
+    assert same(numbers(line)) <= same(numbers(read(ROOT / "analysis" / "findings.md")))

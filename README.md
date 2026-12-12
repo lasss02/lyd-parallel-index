@@ -28,7 +28,8 @@ on Telegram. How far apart are they really, and what happens to the gap when the
 2. **Extract:** written rules, not a language model, read prices out of the Arabic text. They were scored against
    posts labeled by hand.
 3. **Check:** a price that is not in its post, or is far from the days before it, is rejected or flagged, with the
-   reason in a log. A random sample was checked by hand.
+   reason in a log. The author checked random prices by hand, most with AI help
+   ([how](docs/OPERATIONS.md#price-audit-50-random-prices)): [50 of 50 were right](data/ref/audit.csv).
 4. **Build:** the day's rate is the median of the independent sources' last prices.
 5. **Analyse:** each question is a SQL file, and the tests recompute its result with pandas.
 
@@ -39,11 +40,11 @@ Days up to 2026-12-08. Every answer with its limits: [`analysis/findings.md`](an
 ### The real premium doubled in 2026
 
 Until early 2026 a citizen also paid a tax on dollars at the official rate. Leave it out, and the premium looks
-like about 40% in every year since 2024. Count it, and the premium was about 20%, then doubled.
+much the same in every year since 2024. Count it, and the premium doubled, from 20.94% in 2025 to 42.37% in 2026.
 
 | year | average premium, without tax | average premium, with tax |
 |---|---:|---:|
-| 2024 | 40.32% | 19.6% |
+| 2024 | 40.32% | 19.60% |
 | 2025 | 39.08% | 20.94% |
 | 2026 | 45.75% | 42.37% |
 
@@ -52,8 +53,8 @@ Query: [`sql/03_premium.sql`](sql/03_premium.sql)
 ### The dollar was falling before the injection was announced
 
 The rate fell 28.33% in 47 days, from 10.785 dinars on 2026-03-14 to 7.73 on 2026-04-30. The fall coincided with the
-central bank's injection of foreign currency, but 23.4% of it came before the first news of the injection. A plain
-before-and-after comparison would hide that.
+central bank's injection of foreign currency, but about a quarter of the fall (23.4%) came before the first news of the
+injection. A plain before-and-after comparison would hide that.
 
 Query: [`sql/08_injection_peak_trough.sql`](sql/08_injection_peak_trough.sql)
 

@@ -796,7 +796,7 @@ def complete_days(daily: list[dict], now: datetime, settings: Settings) -> list[
 
 
 def load_audit(path: Path) -> dict | None:
-    """Result of the hand audit (tests/fixtures/audit.csv), or None if there is none yet."""
+    """Result of the hand audit (data/ref/audit.csv), or None if there is none yet."""
     from import_audit import wilson
     try:
         with Path(path).open(encoding="utf-8", newline="") as fh:
@@ -899,7 +899,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="put the report between the daily-report markers of --report-file")
     parser.add_argument("--docs-dir", type=Path, default=None,
                         help="where the page's daily.json, meta.json and daily.csv go (default: docs/data next to --data-dir)")
-    parser.add_argument("--audit", type=Path, default=ROOT / "tests" / "fixtures" / "audit.csv")
+    parser.add_argument("--audit", type=Path, default=ROOT / "data" / "ref" / "audit.csv")
     parser.add_argument("--now", type=datetime.fromisoformat, default=None,
                         help="time of this run for status.json, ISO with a timezone (default: the clock)")
     args = parser.parse_args(argv)

@@ -136,7 +136,7 @@ https://lasss02.github.io/lyd-parallel-index/ is served by GitHub Pages from `do
   - `daily.csv`: a copy of `data/clean/daily.csv` for the *Download* link (a browser downloads a file only
     from the page's own site). Like the original, its last row is usually today, not over yet;
   - `meta.json`: time of the run, the last complete day with a price, days per status, the hand audit
-    (from `tests/fixtures/audit.csv`), the comparison with news rates, and the regime events.
+    (from `data/ref/audit.csv`), the comparison with news rates, and the regime events.
 - The page shows: the last close, premium, day status and official rate; a "Last updated" badge
   (red after 26 hours: the scheduled runs may have stopped); a chart of the parallel and official
   rates since 2023 with the regime events (3M / 1Y / All); the last 14 complete days; data quality;
@@ -453,11 +453,11 @@ A hand check of prices the index actually uses, on posts the parser was not buil
   The reviewer fills `correct` (yes / no), `correct_value` (only for `no`: the right price, or blank if
   the post has no such price at all) and `notes`. Nothing is pre-filled.
 - `import_audit.py` checks every row (all-or-nothing, like `import_labels.py`), writes
-  `tests/fixtures/audit.csv` and prints the accuracy with a 95% Wilson interval, overall and per
+  `data/ref/audit.csv` and prints the accuracy with a 95% Wilson interval, overall and per
   field and channel. Because the rows are spread equally over channel × year, this is the accuracy
   of that spread, not weighted by how many prices each group has.
 
-**Result** (`tests/fixtures/audit.csv`): 50 of 50 prices correct = 100%, 95% Wilson interval
+**Result** (`data/ref/audit.csv`): 50 of 50 prices correct = 100%, 95% Wilson interval
 92.9% – 100%.
 
 | group | correct | 95% Wilson |
@@ -631,7 +631,7 @@ src/evaluate.py             score parse.py against the hand labels (dev / test)
 src/check_archive.py        run parse.py over the whole archive (prints only)
 src/build_daily.py          checks + official rate + daily index, rebuilt from data/raw every run
 src/sample_for_audit.py     pick 50 accepted prices and write labeling/audit.xlsx (read-only on data/raw)
-src/import_audit.py         check the filled audit.xlsx, print the accuracy, write tests/fixtures/audit.csv
+src/import_audit.py         check the filled audit.xlsx, print the accuracy, write data/ref/audit.csv
 src/audit_sheet.py          sheet names, columns and allowed values shared by the two above
 src/check_health.py         fail on no new post (26 h) or no price (4 days); warn on one silent channel (72 h)
 src/run_sql.py              run one sql/*.sql file on daily.csv (DuckDB in memory, read-only), print a table
@@ -647,7 +647,8 @@ config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, 
                             the health check limits (health_*), every limit of the daily index (daily:),
                             and the weekly report's model (weekly:)
 data/raw/                   the archive (committed)
-data/ref/                   official_rates.csv (built), regime_events.csv and published_rates.csv (by hand)
+data/ref/                   official_rates.csv (built), regime_events.csv and published_rates.csv (by hand),
+                            audit.csv (the 50 prices checked by hand)
 data/clean/daily.csv        the daily index (built)
 data/clean/status.json      last run, newest post per channel, last complete day, last day with a price (built)
 docs/index.html             the public page (GitHub Pages, from docs/ on main)
@@ -660,6 +661,6 @@ data/logs/failure_log.csv   every rejected or flagged value (built)
 labeling/labels.xlsx        the labeling workbook
 labeling/audit.xlsx         the price audit workbook (50 prices, answers filled by hand)
 tests/                      offline pytest suite; tests/fixtures/ holds real saved pages; tests/test_docs.py checks
-                            the links of every text and that each number in README.md is in the findings,
+                            the links of every text and that each number in README.md has its source,
                             tests/test_page.py the page
 ```

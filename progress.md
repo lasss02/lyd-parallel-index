@@ -33,17 +33,14 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 
 ## CV line
 
-For a Data Analyst job; at most two lines. Days up to 2026-12-08; the numbers are in `analysis/findings.md`.
+For a Data Analyst job, chosen by the user on 2026-12-12. Days up to 2026-12-08.
 
-1. Built an automated daily USD/LYD parallel-market index (Python, SQL, GitHub Actions, Power BI) and found that the
-   real premium over the official rate doubled, from 20.94% in 2025 to 42.37% in 2026.
-2. Used SQL on a self-built exchange-rate dataset to show that 23.4% of the dollar's 28.33% fall in Libya in spring
-   2026 came before the central bank's currency injection was announced.
-3. Turned free-text Arabic Telegram posts into a tested daily exchange-rate dataset (1340 days with both rates) with
-   Python and SQL, published as a self-updating web page and a Power BI report.
+> Built an automated daily USD/LYD parallel-market index from Arabic Telegram posts (Python, SQL, GitHub Actions,
+> Power BI); showed that once the official FX tax is counted, the premium doubled from 20.94% (2025) to 42.37%
+> (2026), a jump the usual measure hides.
 
-Sources: 1 = `sql/03_premium.sql` (with tax); 2 = `sql/08_injection_peak_trough.sql`; 3 = `sql/03_premium.sql` (days used,
-row `all`).
+Source: `sql/03_premium.sql`, average premium with tax (`analysis/findings.md`, section 3). The usual measure, without
+the tax, gives 39.08% and 45.75%.
 
 ## Power BI Match (session 10)
 
@@ -123,10 +120,14 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 ## Decisions
 
+- 2026-12-12 (session 12), **the rule for numbers in README.md** (the user's): the numbers of the results come from SQL
+  and are in `analysis/findings.md`; the numbers about the quality of the data come from a file in `data/`, with a link
+  to that file next to the number. `tests/test_docs.py` (`unsourced`, `QUALITY`) refuses any other number. For this the
+  price audit moved from `tests/fixtures/audit.csv` to `data/ref/audit.csv`. Percentages have 2 decimals, except 23.4%
+  (the user's wording, and all the digits the query gives).
 - 2026-12-12 (session 12): README.md is for a reader with two minutes; how to run it and every rule are in
-  `docs/OPERATIONS.md`, where the bot also refreshes the daily report (`build_daily.py --update-report`). Every number
-  in README.md must be in `analysis/findings.md` (`tests/test_docs.py`), so the test count, the number of posts and the
-  price audit are not in it.
+  `docs/OPERATIONS.md`, where the bot also refreshes the daily report (`build_daily.py --update-report`). Where its
+  numbers may come from: the rule above.
 - 2026-12-12 (session 12): the channels are named as the source and never linked in a published text (Markdown files,
   `docs/`). `config.yaml`, `src/`, the tests and the saved Telegram pages keep the address: the bot and its tests need it.
 - 2026-12-12 (session 12): a word of direction in the weekly text must be the week's direction, whatever it is said

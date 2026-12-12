@@ -1,4 +1,4 @@
-"""Check the filled labeling/audit.xlsx, print the accuracy, and write tests/fixtures/audit.csv.
+"""Check the filled labeling/audit.xlsx, print the accuracy, and write data/ref/audit.csv.
 
 All-or-nothing: every row is checked first; if any row is wrong, each problem is printed
 with its row number and nothing is written (an older audit.csv stays as it was).
@@ -8,7 +8,7 @@ per field and channel. The 50 rows are spread equally over channel and year, so 
 the accuracy of that spread, not weighted by how many prices each group has.
 
 Usage:
-    python src/import_audit.py [--xlsx labeling/audit.xlsx] [--out tests/fixtures/audit.csv]
+    python src/import_audit.py [--xlsx labeling/audit.xlsx] [--out data/ref/audit.csv]
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from audit_sheet import ANSWERS, COLUMNS, FIELDS, FIRST_DATA_ROW, HEADER_ROW, PR
 from fetch import ROOT
 
 DEFAULT_XLSX = ROOT / "labeling" / "audit.xlsx"
-DEFAULT_OUT = ROOT / "tests" / "fixtures" / "audit.csv"
+DEFAULT_OUT = ROOT / "data" / "ref" / "audit.csv"
 Z_95 = 1.959963984540054  # two-sided 95% normal quantile
 
 _NUMBER_TEXT = re.compile(r"\d+(\.\d+)?")
