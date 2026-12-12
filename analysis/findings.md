@@ -40,7 +40,7 @@ climbs steadily does not count as volatile. Only months with at least 10 daily c
 
 **Answer:** the most volatile month was September 2024, with November 2023 close behind. The five
 months are close to each other (1.78 to 1.96), so a small change in the rules can reorder them
-(see the exercise in the README's *Analysis* section).
+(see the exercise in [docs/OPERATIONS.md, *Analysis*](../docs/OPERATIONS.md#analysis-sql)).
 
 | month | volatility (%) | biggest daily move (%) | lowest rate | highest rate | daily changes | flagged days |
 |---|---:|---:|---:|---:|---:|---:|
@@ -275,7 +275,8 @@ index now has it (6.3115 x 1.15 = 7.2582, plus the fee).
 So: the archive proves, with numbers, that personal purposes paid 15% until **2026-02-26**. The
 headlines of 14-16 March say a decision on that tax came then, so it probably lasted until about
 mid-March, but the archive does not show the new price. The index uses 2026-02-26, the last day
-proved; README's *Known limitations* says the end date is not certain. The tax on letters of
+proved; [docs/OPERATIONS.md, *Known limitations*](../docs/OPERATIONS.md#known-limitations) says the end date is
+not certain. The tax on letters of
 credit (imports) is not covered by these posts.
 
 ## 7. The fall of March-April 2026 and the injection of foreign currency
@@ -397,7 +398,8 @@ premium changes in points unless it says "relative" (06 shows both).
 
 `cheque_rate` is the price of a dollar paid with a cheque, that is with dinars in a bank account,
 instead of with cash dinars. It is the general one: a line with a cheque word (`صك`, `شيك`) and no
-named bank, no place abroad, and no city other than Tripoli (README, *Price extraction*).
+named bank, no place abroad, and no city other than Tripoli
+([docs/OPERATIONS.md, *Price extraction*](../docs/OPERATIONS.md#price-extraction-rules-no-llm)).
 
 ### The data first: how many days, and where from
 
@@ -463,7 +465,7 @@ and a bank cheque price they are close: 2025-10-08 general 8.19, banks 8.14 to 8
 `الصك=`, sometimes as a range (`8.19 ~ 8.17`); from 2026-04 it is almost always `💳الصك=`. Which
 banks the general price stands for, and whether that changed, the archive does not say.
 
-**Known limits** (README, *Known limitations*): before 2026-04 a month has 5 or 6 cheque days, none
+**Known limits** ([docs/OPERATIONS.md, *Known limitations*](../docs/OPERATIONS.md#known-limitations)): before 2026-04 a month has 5 or 6 cheque days, none
 in 2025-11 and 2025-12 and none before 2025-10; those days come almost all from one channel
 (`lydollar`: 2025-10 and 2026-03 have no other); the meaning of the cheque price may not be the same
 in all periods; and bank cheques are left out.
@@ -560,7 +562,7 @@ The same data gives different answers depending on a definition. Six examples fr
    doubled when the tax ended. Only the second matches what a buyer at the official rate paid.
 2. **Flagged days in the volatility** (02). With flagged days kept, the five most volatile months
    are 2024-09, 2023-11, 2026-03, 2024-02, 2026-04. With them left out (one changed line, the
-   exercise in the README's *Analysis* section), November 2023 leaves the list, January 2024
+   exercise in [docs/OPERATIONS.md, *Analysis*](../docs/OPERATIONS.md#analysis-sql)), November 2023 leaves the list, January 2024
    comes in, and March 2026 becomes first:
 
    | rank | flagged kept | flagged left out |
@@ -604,8 +606,8 @@ The same data gives different answers depending on a definition. Six examples fr
    with the tax counted, no day of the tax periods of 2024 comes above it (03).
 7. **The lowest premium with tax** of all, 2.1% on 2024-11-02, is in the 20% tax period, whose
    average with tax (6.1%) is the lowest of all periods (03, 05).
-8. **43 days with a rate have no official rate** (03); 19 of them are in 2023. README's *Known
-   limitations* lists 6 days of 2023 whose official rate is carried from an older post.
+8. **43 days with a rate have no official rate** (03); 19 of them are in 2023.
+   [docs/OPERATIONS.md, *Known limitations*](../docs/OPERATIONS.md#known-limitations) lists 6 days of 2023 whose official rate is carried from an older post.
 9. **The end of the 15% for personal purposes is not certain.** The archive proves it until
    2026-02-26 (section 6), and the index ends it on 2026-02-27. Headlines of 14-16 March say a
    decision on that tax came then; if it lasted until then, the premium with tax from 02-27 to

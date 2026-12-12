@@ -70,12 +70,13 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
   started by hand). Nothing is lost (catch-up), but the page can be a day behind. The weekly report
   stops if no daily update ran since Sunday ended.
 - **The check of the weekly text** does not see numbers written as words, a true number used for the
-  wrong thing, a wrong direction, or wording the prompt asks for and the model ignores (README, Weekly report).
+  wrong thing, a wrong direction, or wording the prompt asks for and the model ignores
+  ([docs/OPERATIONS.md](docs/OPERATIONS.md#weekly-report)).
 - **Meaning of «ارضه»** in «دولار بشيك ارضه» (suqalmushir, 5 lines, 2026-06/07): a deal really done,
   or the floor? Not known. The index reads it as the general cheque price (findings, section 8).
 - **End of the citizen's 15% tax**: proved until 2026-02-26 (lydollar:17622), so the index ends it on
   2026-02-27; headlines of 14-16 March 2026 suggest it lasted to about 2026-03-15. `sql/07` shows
-  how much the January event study depends on it (README, Known limitations).
+  how much the January event study depends on it ([docs/OPERATIONS.md](docs/OPERATIONS.md#known-limitations)).
 - **suqalmushir is silent**: no post since 2026-12-06 17:26 UTC. The health check warns (over 72 h)
   and the index runs on lydollar alone. The check fails only with no post at all for 26 h or no
   price for 4 days.
@@ -93,7 +94,7 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 1. `git pull`, read this file, `feature_list.json`, `git log --oneline -10`; run `init.sh`.
 2. **suqalmushir check, from 2026-12-13 on, if it is still silent** (user's decision, 2026-12-11):
-   read t.me/s/suqalmushir from the bot (a GitHub Actions run), never from this machine, and
+   read the preview page of suqalmushir from the bot (a GitHub Actions run), never from this machine, and
    report: does the channel still exist, and did its name or username change. Change nothing in the
    index. As of 2026-12-11 the bot still gets the page (each run: "fetched: 20, new: 0").
 3. After Monday 2026-12-14: see that the scheduled weekly run is green and read `reports/weekly/2026-W50.md`.

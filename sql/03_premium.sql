@@ -8,7 +8,7 @@
 --                         2026-02-26 there was a tax (27%, then 20%, then 15%), so in those days this
 --                         is the fair comparison. (The devaluation of 2026-01-18 ended the tax for
 --                         most uses, but personal purposes paid 15% until at least 2026-02-26; the
---                         end date is not certain, see README's Known limitations.)
+--                         end date is not certain, see Known limitations in docs/OPERATIONS.md.)
 --                         With no tax the two are the same. (Tax periods: 05_premium_by_tax_period.sql.)
 -- Both as build_daily.py computes them: (parallel rate / official rate - 1) * 100.
 --

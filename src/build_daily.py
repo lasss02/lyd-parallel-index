@@ -1,7 +1,7 @@
 """Rebuild the daily dollar index from data/raw. Same input, same output, every run.
 
     python src/build_daily.py                  # write the files below and print the report
-    python src/build_daily.py --update-readme  # also put the report in README.md ("Daily index")
+    python src/build_daily.py --update-report  # also put the report in docs/OPERATIONS.md ("Daily index")
 
 Reads   data/raw/*.jsonl                 latest version of each post (newest fetched_at)
         data/ref/regime_events.csv       exchange regime events, kept by hand
@@ -63,7 +63,7 @@ OFFICIAL_COLUMNS = ["date", "official_buy", "official_sell", "official_base", "t
 FAILURE_COLUMNS = ["date", "channel", "message_id", "value", "check", "reason"]
 EVENT_COLUMNS = ["date", "event", "tax_pct", "devaluation_pct", "keyword", "source"]
 STATUSES = ("confirmed", "ok", "flagged", "no_data")
-README_START, README_END = "<!-- daily-report:start -->", "<!-- daily-report:end -->"
+REPORT_START, REPORT_END = "<!-- daily-report:start -->", "<!-- daily-report:end -->"
 
 
 # --------------------------------------------------------------------------- #
@@ -852,12 +852,12 @@ def _utc_text(t: datetime) -> str:
     return t.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def update_readme(path: Path, text: str) -> None:
+def update_report(path: Path, text: str) -> None:
     content = Path(path).read_text(encoding="utf-8")
-    start, end = content.find(README_START), content.find(README_END)
+    start, end = content.find(REPORT_START), content.find(REPORT_END)
     if start < 0 or end < start:
-        raise ValueError(f"{path}: no {README_START} ... {README_END} markers")
-    new = content[:start + len(README_START)] + "\n" + text + "\n" + content[end:]
+        raise ValueError(f"{path}: no {REPORT_START} ... {REPORT_END} markers")
+    new = content[:start + len(REPORT_START)] + "\n" + text + "\n" + content[end:]
     _atomic_write(Path(path), new)
 
 
@@ -894,9 +894,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--raw-dir", type=Path, default=ROOT / "data" / "raw")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data",
                         help="where ref/, clean/ and logs/ live")
-    parser.add_argument("--readme", type=Path, default=ROOT / "README.md")
-    parser.add_argument("--update-readme", action="store_true",
-                        help="put the report between the daily-report markers in README.md")
+    parser.add_argument("--report-file", type=Path, default=ROOT / "docs" / "OPERATIONS.md")
+    parser.add_argument("--update-report", action="store_true",
+                        help="put the report between the daily-report markers of --report-file")
     parser.add_argument("--docs-dir", type=Path, default=None,
                         help="where the page's daily.json and meta.json go (default: docs/data next to --data-dir)")
     parser.add_argument("--audit", type=Path, default=ROOT / "tests" / "fixtures" / "audit.csv")
@@ -931,9 +931,9 @@ def main(argv: list[str] | None = None) -> int:
     _atomic_write(docs / "meta.json", json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
     text = report(result, event_lines, published)
     print(text)
-    if args.update_readme:
+    if args.update_report:
         try:
-            update_readme(args.readme, text)
+            update_report(args.report_file, text)
         except (ValueError, OSError) as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 2

@@ -100,7 +100,7 @@ def test_an_empty_or_unplain_paragraph_is_refused(text):
 
 
 def test_numbers_written_as_words_are_not_seen():
-    # A stated limit (README, "Weekly report"): the prompt asks for digits, the check cannot tell.
+    # A stated limit (docs/OPERATIONS.md, "Weekly report"): the prompt asks for digits, the check cannot tell.
     assert check("It rose for seven days to twelve dinars.", FACTS) == []
     assert find_numbers("خمسة أيام") == []
 

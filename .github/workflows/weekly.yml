@@ -1,5 +1,5 @@
 # Write last week's report (reports/weekly/YYYY-Www.md) and commit it, every Monday morning.
-# See "Weekly report" in README.md.
+# See "Weekly report" in docs/OPERATIONS.md.
 name: Weekly report
 
 on:

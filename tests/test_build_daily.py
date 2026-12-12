@@ -709,13 +709,13 @@ def test_main_refuses_a_broken_events_file(tmp_path, capsys):
     assert not (out / "clean").exists()
 
 
-def test_update_readme_replaces_only_the_marked_section(tmp_path):
-    readme = tmp_path / "README.md"
-    readme.write_text("top\n<!-- daily-report:start -->\nold\n<!-- daily-report:end -->\nbottom\n",
+def test_update_report_replaces_only_the_marked_section(tmp_path):
+    page = tmp_path / "OPERATIONS.md"
+    page.write_text("top\n<!-- daily-report:start -->\nold\n<!-- daily-report:end -->\nbottom\n",
                       encoding="utf-8")
-    bd.update_readme(readme, "new report")
-    assert readme.read_text(encoding="utf-8") == (
+    bd.update_report(page, "new report")
+    assert page.read_text(encoding="utf-8") == (
         "top\n<!-- daily-report:start -->\nnew report\n<!-- daily-report:end -->\nbottom\n")
-    readme.write_text("no markers\n", encoding="utf-8")
+    page.write_text("no markers\n", encoding="utf-8")
     with pytest.raises(ValueError, match="markers"):
-        bd.update_readme(readme, "x")
+        bd.update_report(page, "x")
