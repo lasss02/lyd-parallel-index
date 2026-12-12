@@ -5,14 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Libyan Parallel Market USD/LYD Index</title>
 <meta name="description" content="Daily close of the Libyan dinar's parallel-market US dollar rate, from prices posted publicly. Complete days only.">
-<!-- Link preview (LinkedIn, X, chat apps). No og:image yet: the card shows the title and text only. -->
+<!-- Link preview (LinkedIn, X, chat apps). The image is drawn by src/og_image.py. -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Libyan Parallel Market USD/LYD Index">
 <meta property="og:description" content="Daily close of the Libyan dinar's parallel-market US dollar rate since 2023, from prices posted publicly, next to the official rate. Open data and method.">
 <meta property="og:url" content="https://lasss02.github.io/lyd-parallel-index/">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://lasss02.github.io/lyd-parallel-index/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="Line chart of the parallel-market and the official dollar rate in Libyan dinars, daily since 2023. The parallel line is above the official one all along.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9f9f9">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b0b">
 <meta name="referrer" content="no-referrer">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <style>
   :root {
     color-scheme: light;
@@ -122,6 +130,11 @@
   .range button + button { border-left: 1px solid var(--border); }
   .range button[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 600; }
   .range button:focus-visible { outline-offset: -3px; }
+  @media (hover: hover) {  /* not on touch screens, where it would stay after a tap */
+    .range button:hover { background: var(--grid); }
+    .range button[aria-pressed="true"]:hover { background: var(--ink-2); }
+    .alert button:hover { background: var(--grid); }
+  }
 
   .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 8px; padding: 0; list-style: none; font-size: 0.875rem; color: var(--ink-2); }
   .legend li { display: inline-flex; align-items: center; gap: 8px; }
@@ -305,7 +318,7 @@
     <h2 id="h-links">Data and method</h2>
     <ul class="links">
       <li><a href="https://github.com/lasss02/lyd-parallel-index">Repository on GitHub</a></li>
-      <li><a href="https://raw.githubusercontent.com/lasss02/lyd-parallel-index/main/data/clean/daily.csv" download="daily.csv">Download daily.csv</a></li>
+      <li><a href="data/daily.csv" download="daily.csv">Download daily.csv</a></li>
       <li><a href="https://github.com/lasss02/lyd-parallel-index/blob/main/docs/OPERATIONS.md#daily-index">Method</a></li>
     </ul>
   </section>
@@ -344,6 +357,7 @@
   const $ = (id) => document.getElementById(id);
   const rateFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   const pctFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" });
+  const shareFmt = new Intl.NumberFormat("en-US", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const dayFmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const monthFmt = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -449,10 +463,9 @@
 
     const audit = meta.audit;
     if (audit) {
-      const lo = (audit.wilson_low * 100).toFixed(1), hi = (audit.wilson_high * 100).toFixed(1);
       $("audit-big").textContent = audit.correct + " / " + audit.total + " correct";
       $("audit-sub").textContent = "Prices drawn at random from the ones the index uses, checked by hand against the post text. "
-        + "95% Wilson interval: " + lo + "%–" + hi + "%.";
+        + "95% Wilson interval: " + shareFmt.format(audit.wilson_low) + "–" + shareFmt.format(audit.wilson_high) + ".";
     } else {
       $("audit-big").textContent = "Not done yet";
     }

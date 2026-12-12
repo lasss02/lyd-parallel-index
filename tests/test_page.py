@@ -1,0 +1,128 @@
+"""docs/index.html, its link preview image (src/og_image.py) and the daily.csv it offers."""
+
+from __future__ import annotations
+
+import json
+import re
+import struct
+from html.parser import HTMLParser
+
+import pytest
+
+import build_daily as bd
+import og_image
+
+ROOT = bd.ROOT
+HTML = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+IMAGE = ROOT / "docs" / "og-image.png"
+
+
+class Tags(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.found = []
+
+    def handle_starttag(self, tag, attrs):
+        self.found.append((tag, dict(attrs)))
+
+
+def tags(name: str) -> list[dict]:
+    parser = Tags()
+    parser.feed(HTML)
+    return [attrs for tag, attrs in parser.found if tag == name]
+
+
+def meta(key: str) -> str | None:
+    return next((m["content"] for m in tags("meta") if key in (m.get("property"), m.get("name"))), None)
+
+
+def rule(selector: str) -> str:
+    return HTML.split(selector + " {", 1)[1].split("}", 1)[0]
+
+
+# --------------------------------------------------------------------------- the link preview
+
+
+def png_chunks(data: bytes) -> list[tuple[bytes, bytes]]:
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    chunks, at = [], 8
+    while at < len(data):
+        size, kind = struct.unpack(">I4s", data[at:at + 8])
+        chunks.append((kind, data[at + 8:at + 8 + size]))
+        at += size + 12
+    return chunks
+
+
+def test_the_image_is_1200_by_627_and_carries_no_text_of_its_own():
+    chunks = png_chunks(IMAGE.read_bytes())
+    assert struct.unpack(">II", chunks[0][1][:8]) == (1200, 627)
+    assert {kind for kind, _ in chunks} & {b"tEXt", b"iTXt", b"zTXt", b"eXIf", b"tIME"} == set()   # no author, path or time
+    assert IMAGE.stat().st_size < 1_000_000
+
+
+def test_the_page_names_the_image():
+    assert meta("og:image") == "https://lasss02.github.io/lyd-parallel-index/og-image.png"
+    assert (meta("og:image:width"), meta("og:image:height"), meta("og:image:type")) == ("1200", "627", "image/png")
+    assert len(meta("og:image:alt")) > 40 and meta("twitter:card") == "summary_large_image"
+    assert "No og:image yet" not in HTML
+
+
+DAYS = [{"date": "2026-01-01", "rate": 8.0, "official_base": 5.0}, {"date": "2026-01-02", "rate": None, "official_base": 5.0},
+        {"date": "2026-01-03", "rate": 9.0, "official_base": 6.0}, {"date": "2026-01-20", "rate": 10.0, "official_base": None}]
+
+
+def test_the_lines_are_the_days_of_the_index():
+    points = og_image.line(DAYS, "rate")
+    assert points.count("M") == 2 and points.count("L") == 1              # 1 and 3 January joined, the long gap is not
+    days = json.loads((ROOT / "docs" / "data" / "daily.json").read_text(encoding="utf-8"))
+    drawn = og_image.line(days, "rate")
+    assert drawn.count("M") + drawn.count("L") == sum(1 for d in days if d["rate"] is not None)
+    ys = [float(y) for _, y in re.findall(r"[ML]([\d.]+),([\d.]+)", og_image.line(DAYS, "rate"))]
+    assert ys == sorted(ys, reverse=True)                                  # a higher rate is higher on the image
+
+
+def test_the_image_says_the_author_and_nothing_else_about_anyone():
+    svg = og_image.svg(DAYS)
+    words = " ".join(re.findall(r">([^<>]+)<", svg))
+    assert "lasss02" in words and "@" not in words and "http" not in re.sub(r'xmlns="[^"]+"', "", svg)
+    assert 'width="1200" height="627"' in svg and "Parallel market" in words and "Official rate" in words
+
+
+# --------------------------------------------------------------------------- the page
+
+
+def test_daily_csv_is_served_by_the_page_itself(tmp_path):
+    link, = [a for a in tags("a") if "daily.csv" in a["href"]]
+    assert (link["href"], link.get("download")) == ("data/daily.csv", "daily.csv")
+    assert (ROOT / "docs/data/daily.csv").read_bytes() == (ROOT / "data/clean/daily.csv").read_bytes()
+    # build_daily.py writes both on every run
+    (tmp_path / "raw").mkdir()
+    (tmp_path / "data" / "ref").mkdir(parents=True)
+    for name in ("regime_events.csv", "published_rates.csv"):
+        (tmp_path / "data" / "ref" / name).write_bytes((ROOT / "data" / "ref" / name).read_bytes())
+    (tmp_path / "raw" / "2026-12-08.jsonl").write_bytes((ROOT / "data" / "raw" / "2026-12-08.jsonl").read_bytes())
+    assert bd.main(["--raw-dir", str(tmp_path / "raw"), "--data-dir", str(tmp_path / "data")]) == 0
+    served = (tmp_path / "docs" / "data" / "daily.csv").read_bytes()
+    assert served == (tmp_path / "data" / "clean" / "daily.csv").read_bytes() and served.count(b"\n") > 1
+
+
+@pytest.mark.parametrize("selector", [".range button:hover", '.range button[aria-pressed="true"]:hover', ".alert button:hover"])
+def test_the_buttons_have_a_hover_state_in_both_modes(selector):
+    used = re.findall(r"background: var\((--[\w-]+)\)", rule(selector))
+    light, dark = HTML.split("@media (prefers-color-scheme: dark)")[0], HTML.split("@media (prefers-color-scheme: dark)")[1].split("*, *::before")[0]
+    assert used and all(f"{name}:" in light and f"{name}:" in dark for name in used)
+
+
+def test_theme_color_is_the_page_background():
+    colors = {m["media"]: m["content"] for m in tags("meta") if m.get("name") == "theme-color"}
+    light, dark = re.findall(r"--page: (#[0-9a-f]{6});", HTML)
+    assert colors == {"(prefers-color-scheme: light)": light, "(prefers-color-scheme: dark)": dark}
+
+
+def test_the_chart_library_connection_opens_early():
+    hint, = [link for link in tags("link") if link.get("rel") == "preconnect"]
+    assert hint["href"] == "https://cdn.jsdelivr.net" and "crossorigin" in hint   # the script is fetched with crossorigin
+
+
+def test_numbers_are_formatted_with_intl():
+    assert "toFixed" not in HTML and "shareFmt.format(audit.wilson_low)" in HTML

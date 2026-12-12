@@ -129,16 +129,22 @@ https://lasss02.github.io/lyd-parallel-index/ is served by GitHub Pages from `do
 
 - `docs/index.html` is one file (HTML, CSS, JS). The only outside script is Chart.js 4.6.3 from
   `cdn.jsdelivr.net`, pinned with a subresource-integrity hash.
-- It reads `docs/data/daily.json` and `docs/data/meta.json`, which `build_daily.py` writes on every run
-  and the workflow commits:
+- It reads `docs/data/daily.json` and `docs/data/meta.json`, and offers `docs/data/daily.csv`;
+  `build_daily.py` writes the three on every run and the workflow commits them:
   - `daily.json`: every **complete** day (before today, Tripoli time; today's rate still moves) with
     `date`, `rate`, `cheque_rate`, `official_base`, `premium_pct`, `status`;
+  - `daily.csv`: a copy of `data/clean/daily.csv` for the *Download* link (a browser downloads a file only
+    from the page's own site). Like the original, its last row is usually today, not over yet;
   - `meta.json`: time of the run, the last complete day with a price, days per status, the hand audit
     (from `tests/fixtures/audit.csv`), the comparison with news rates, and the regime events.
 - The page shows: the last close, premium, day status and official rate; a "Last updated" badge
   (red after 26 hours: the scheduled runs may have stopped); a chart of the parallel and official
   rates since 2023 with the regime events (3M / 1Y / All); the last 14 complete days; data quality;
   links to this repository, `daily.csv` and this file; and a disclaimer in English and Arabic.
+- `docs/og-image.png` (1200 x 627) is the picture a shared link shows: the two rates since 2023, drawn from
+  `daily.json` by `src/og_image.py`. It is made by hand and does not change every day; sites that show it
+  keep their own copy for a while.
+- `docs/.nojekyll` makes GitHub Pages serve `docs/` as it is.
 - No phone numbers, no names of people, no links to the channels. Author: lasss02.
 - "Last updated" is the time of the last run that committed something (a run with nothing new does
   not commit `meta.json`); with channels posting daily that is never more than a few hours.
@@ -645,12 +651,15 @@ data/ref/                   official_rates.csv (built), regime_events.csv and pu
 data/clean/daily.csv        the daily index (built)
 data/clean/status.json      last run, newest post per channel, last complete day, last day with a price (built)
 docs/index.html             the public page (GitHub Pages, from docs/ on main)
-docs/data/                  daily.json and meta.json for the page (built)
+docs/data/                  daily.json, meta.json and daily.csv for the page (built)
+docs/og-image.png           the picture a shared link shows
+src/og_image.py             draws it from docs/data/daily.json (by hand, needs Edge or Chrome)
 docs/powerbi/               one PNG per page of the Power BI report (the exported PDF stays local)
 powerbi/                    the Power BI report (PBIP: report and semantic model as text, see Power BI)
 data/logs/failure_log.csv   every rejected or flagged value (built)
 labeling/labels.xlsx        the labeling workbook
 labeling/audit.xlsx         the price audit workbook (50 prices, answers filled by hand)
 tests/                      offline pytest suite; tests/fixtures/ holds real saved pages; tests/test_docs.py checks
-                            the links of every text and that each number in README.md is in the findings
+                            the links of every text and that each number in README.md is in the findings,
+                            tests/test_page.py the page
 ```

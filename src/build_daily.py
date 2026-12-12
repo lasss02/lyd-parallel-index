@@ -898,7 +898,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--update-report", action="store_true",
                         help="put the report between the daily-report markers of --report-file")
     parser.add_argument("--docs-dir", type=Path, default=None,
-                        help="where the page's daily.json and meta.json go (default: docs/data next to --data-dir)")
+                        help="where the page's daily.json, meta.json and daily.csv go (default: docs/data next to --data-dir)")
     parser.add_argument("--audit", type=Path, default=ROOT / "tests" / "fixtures" / "audit.csv")
     parser.add_argument("--now", type=datetime.fromisoformat, default=None,
                         help="time of this run for status.json, ISO with a timezone (default: the clock)")
@@ -926,6 +926,7 @@ def main(argv: list[str] | None = None) -> int:
     write_csv(args.data_dir / "logs" / "failure_log.csv", FAILURE_COLUMNS, result.failures)
     status = build_status(posts.values(), result.daily, now, settings)
     _atomic_write(args.data_dir / "clean" / "status.json", json.dumps(status, indent=2, ensure_ascii=False) + "\n")
+    write_csv(docs / "daily.csv", DAILY_COLUMNS, result.daily)  # the page's download: same file, from its own site
     page_days, meta = page_data(result.daily, now, settings, events, published, audit)
     _atomic_write(docs / "daily.json", page_json(page_days))
     _atomic_write(docs / "meta.json", json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
