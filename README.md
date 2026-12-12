@@ -552,7 +552,8 @@ gh workflow run weekly.yml -f week=2026-W49 -f force=true   # write it again
   update ran since the week ended (Sunday's last posts could be missing).
 
 **What the check cannot see:** numbers written as words ("seven", "خمسة"); a true number used for the
-wrong thing (the week's high called its close); a wrong direction ("fell" for "rose"). The prompt
+wrong thing (the week's high called its close); a wrong direction ("fell" for "rose"); the wording the
+prompt asks for ("highest daily rate", rates with 2 decimals, no word about 0 flagged days). The prompt
 asks for digits and explains every fact, and the table above the text is always right.
 
 **The key** is the GitHub secret `GEMINI_API_KEY` (Settings > Secrets and variables > Actions), given to

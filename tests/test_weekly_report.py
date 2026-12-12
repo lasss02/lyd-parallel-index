@@ -360,6 +360,20 @@ def test_the_prompt_asks_for_what_the_check_wants():
         assert words in wr.SYSTEM
 
 
+# The wording agreed with the user after the first real report (2026-W49). The check does not enforce it.
+@pytest.mark.parametrize("asked, gone", [
+    (["highest daily rate", "lowest daily rate", "أعلى سعر يومي", "أدنى سعر يومي", 'Never write "fluctuated between" or "تراوح"'], []),
+    (["If no_data_days is 0, do not mention it", "If flagged_days is 0, do not mention it",
+      '"flagged days"', '"أيام عليها علامة مراجعة"', 'never "مشكوك فيها"'], ["doubtful"]),
+    (["every rate with exactly 2 decimals", "11.60, not 11.6"], ["Write it as it is given, or rounded"]),
+    (["Short sentences", 'No filler words such as "Additionally" or "كما"'], []),
+], ids=["daily high and low", "zero days left out", "two decimals", "short sentences"])
+def test_the_prompt_asks_for_the_agreed_wording(asked, gone):
+    prompt = " ".join(wr.SYSTEM.split())  # a line break is not a difference
+    assert [words for words in asked if words not in prompt] == []
+    assert [words for words in gone if words in prompt] == []
+
+
 def test_the_workflow_gives_the_key_to_one_step_only():
     text = (ROOT / ".github" / "workflows" / "weekly.yml").read_text(encoding="utf-8")
     flow = yaml.safe_load(text)

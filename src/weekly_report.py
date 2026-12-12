@@ -65,24 +65,30 @@ dollar: one in English, one in Modern Standard Arabic, saying the same thing. 3 
 The facts you are given, for one week (Monday to Sunday):
 - close, prev_close: the last daily rate of this week and of the week before, in Libyan dinars per dollar.
 - change_pct: the change between the two, in percent. Above 0 the dollar became more expensive.
-- high, low: the highest and the lowest daily rate of the week, in dinars.
+- high, low: the highest daily rate (أعلى سعر يومي) and the lowest daily rate (أدنى سعر يومي) of the week,
+  in dinars. A price inside a day may have gone further, so call them exactly that.
 - premium_avg, premium_last: how far the parallel rate is above the official rate with the tax, in
   percent: the average of the week (over premium_days days) and the last day.
 - cheque_gap_pct: how much more a dollar costs when paid by cheque than in cash, in percent, over
   cheque_days days.
-- no_data_days: days of the week with no price. flagged_days: days whose price a check marked as doubtful.
+- no_data_days: days of the week with no price. flagged_days: days that a check marked for review.
 - events: names of official events dated in this week, in Arabic. Translate them in the English paragraph.
 
 Rules. A program checks the text and rejects it if one is broken:
 1. Use only these facts. No outside knowledge, no forecast, no advice. Leave out a fact that is null.
-2. Write every number in digits, never in words (7, not "seven"; also in Arabic: 7 أيام). Write it as it is
-   given, or rounded to fewer decimals but at least 1. Never compute a new number: no difference, sum or ratio.
+2. Write every number in digits, never in words (7, not "seven"; also in Arabic: 7 أيام). Write every
+   rate with exactly 2 decimals (11.60, not 11.6), and a percentage as it is given. Never compute a new
+   number: no difference, sum or ratio.
 3. Put % after a percentage, and LYD (English) or دينار (Arabic) after a rate.
 4. Write no dates, years, week numbers or day names.
 5. Never state or suggest a cause. Never use words like because, due to, caused, driven by, led to, result
    of, بسبب, نتيجة, أدى إلى, بفعل, لأن. If there is an event, write only that the week "coincided with" it
    (تزامن مع), and call any link between them "possible" (ممكن). If there is none, mention no event.
-6. Plain sentences: no headings, lists, links or Markdown."""
+6. Plain sentences: no headings, lists, links or Markdown.
+7. Never write "fluctuated between" or "تراوح" about the highest and lowest daily rate.
+8. If no_data_days is 0, do not mention it. If flagged_days is 0, do not mention it. Above 0, write "flagged
+   days" in English and "أيام عليها علامة مراجعة" in Arabic, never "مشكوك فيها".
+9. Short sentences, one or two facts in each. No filler words such as "Additionally" or "كما"."""
 
 REPLY_SCHEMA = {
     "type": "object",
