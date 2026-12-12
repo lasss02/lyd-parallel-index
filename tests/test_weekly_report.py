@@ -16,6 +16,7 @@ import requests
 import yaml
 
 import build_daily as bd
+import report_check
 import weekly_report as wr
 from report_check import COUNT, DINAR, PERCENT, Fact, check, clean, find_numbers
 
@@ -32,6 +33,8 @@ GOOD = {
 }
 INVENTED = GOOD | {"english": "The dollar closed the week at 12.47 LYD, up 1.86%."}
 CAUSAL = GOOD | {"arabic": "ارتفع الدولار بنسبة 1.86% بسبب زيادة الطلب."}
+FELL_EN = GOOD | {"english": "The dollar fell 1.86% to 11.53 LYD."}           # true numbers, but W49 rose
+FELL_AR = GOOD | {"arabic": "انخفض الدولار بنسبة 1.86% إلى 11.53 دينار."}
 ARABIC_DIGITS = GOOD | {"arabic": "أغلق الدولار عند ١١٫٥٣ دينار، مرتفعًا بنسبة ١٫٨٦٪، والعلاوة ٧٤٫٧٥ بالمئة خلال ٧ أيام."}
 
 FACTS = [Fact(Decimal(v), u) for v, u in [("11.53", DINAR), ("11.315", DINAR), ("-1.86", PERCENT), ("74.75", PERCENT),
@@ -102,6 +105,47 @@ def test_numbers_written_as_words_are_not_seen():
     assert find_numbers("خمسة أيام") == []
 
 
+# --------------------------------------------------------------------------- the direction of the week
+
+ROSE = ["The dollar rose 1.86% to 11.53 LYD.", "It closed at 11.53 LYD, up 1.86%.", "An increase of 1.86%.", "It climbed to 11.53 LYD.",
+        "It closed the week higher.", "The dollar became more expensive.",
+        "ارتفع الدولار بنسبة 1.86%.", "أغلق الأسبوع مرتفعًا بنسبة 1.86%.", "وارتفعت الأسعار.", "سجل ارتفاعاً بنسبة 1.86%.", "اِرتَفَعَ السعر.",
+        "ارتـفع السعر.", "صعد الدولار إلى 11.53 دينار.", "بزيادة 1.86%.", "أغلق أعلى من الأسبوع السابق."]
+FELL = ["The dollar fell 1.86% to 11.53 LYD.", "It closed at 11.53 LYD, down 1.86%.", "A decline of 1.86%.", "It dropped to 11.53 LYD.",
+        "It closed the week lower.", "The dollar became cheaper.",
+        "انخفض الدولار بنسبة 1.86%.", "أغلق الأسبوع منخفضًا بنسبة 1.86%.", "وتراجعت الأسعار.", "سجل انخفاضاً بنسبة 1.86%.", "هبط الدولار.",
+        "نزل الدولار إلى 11.53 دينار.", "أغلق أقل من الأسبوع السابق."]
+SAME = ["The rate was unchanged.", "It closed with no change.", "The rate was flat.", "أغلق السعر دون تغيير.", "لم يتغير السعر."]
+
+
+@pytest.mark.parametrize("direction, true, false", [
+    ("up", ROSE, FELL + SAME), ("down", FELL, ROSE + SAME), ("flat", SAME, ROSE + FELL),
+    (None, [], ROSE + FELL + SAME),                                         # no week before: no direction is known
+], ids=["up", "down", "flat", "no week before"])
+def test_the_text_may_only_say_the_direction_of_the_week(direction, true, false):
+    assert [t for t in true if report_check.check_direction(clean(t), direction)] == []
+    assert [t for t in false if not report_check.check_direction(clean(t), direction)] == []
+
+
+@pytest.mark.parametrize("text", [
+    "The highest daily rate was 11.60 LYD and the lowest daily rate was 11.29 LYD.",
+    "بلغ أعلى سعر يومي 11.60 دينار، وأدنى سعر يومي 11.29 دينار.",
+    "A dollar cost 2.54% more by cheque than in cash, that is higher than the cash price.",
+    "كان سعر الصك أعلى من النقد بنسبة 2.54%.",
+    "The premium over the official rate averaged 74.75%, higher than the official rate.",
+    "The week coincided with a 12.9% devaluation of the dinar; a link is possible.",
+    "تزامن الأسبوع مع تخفيض الدينار 12.9%.", "تزامن الأسبوع مع قرار تقليص الفجوة.", "الفجوة بين الصك والكاش 2.54%.",
+])
+def test_words_that_are_no_direction_pass_in_every_week(text):
+    assert [d for d in ("up", "down", "flat", None) if report_check.check_direction(clean(text), d)] == []
+
+
+def test_no_event_name_reads_as_a_direction():
+    with wr.DEFAULT_EVENTS.open(encoding="utf-8") as fh:
+        names = [r["event"] for r in csv.DictReader(fh)]
+    assert names and [n for n in names if report_check.check_direction(clean(n), None)] == []
+
+
 # --------------------------------------------------------------------------- a whole run, with fixed answers
 
 
@@ -170,7 +214,10 @@ def test_a_correct_text_is_published_at_once(project, answer):
 
 
 @pytest.mark.parametrize("bad, reason", [(INVENTED, "English: the number 12.47 dinar is not in the facts"),
-                                         (CAUSAL, "Arabic: causal wording: بسبب")], ids=["invented number", "causal"])
+                                         (CAUSAL, "Arabic: causal wording: بسبب"),
+                                         (FELL_EN, 'English: "fell" is the wrong direction (this week: up)'),
+                                         (FELL_AR, 'Arabic: "انخفض" is the wrong direction (this week: up)')],
+                         ids=["invented number", "causal", "fell in a rising week", "انخفض in a rising week"])
 def test_a_bad_text_is_asked_again_with_the_reason(project, bad, reason):
     model = Model(bad, GOOD)
     assert run(project, model) == 0
@@ -180,6 +227,7 @@ def test_a_bad_text_is_asked_again_with_the_reason(project, bad, reason):
 
 @pytest.mark.parametrize("bad, reason", [(INVENTED, "English: the number 12.47 dinar is not in the facts"),
                                          (CAUSAL, "Arabic: causal wording: بسبب"),
+                                         (FELL_EN, 'English: "fell" is the wrong direction (this week: up)'),
                                          ("not json", "the reply was not the two paragraphs asked for"),
                                          ({"english": "Only one."}, "the reply was not the two paragraphs asked for"),
                                          (wr.BadReply("the model did not finish its reply"), "the model did not finish its reply"),
@@ -196,12 +244,23 @@ def test_twice_rejected_leaves_the_table_and_the_reasons(project, bad, reason, c
     assert len(model.prompts) == 2 and "WARNING" in capsys.readouterr().out
 
 
+def test_in_a_falling_week_rose_is_refused(project):
+    # 2026-W15, 2026-04-06 to 04-12: 8.795 to 7.74.
+    rose = {"english": "The dollar rose 12.0% to 7.74 LYD.", "arabic": "ارتفع الدولار بنسبة 12.0% إلى 7.74 دينار."}
+    fell = {"english": "The dollar fell 12.0% to 7.74 LYD.", "arabic": "انخفض الدولار بنسبة 12.0% إلى 7.74 دينار."}
+    model = Model(rose, fell)
+    assert run(project, model, "--week", "2026-W15") == 0
+    assert 'English: "rose" is the wrong direction (this week: down)' in model.prompts[1]
+    assert 'Arabic: "ارتفع" is the wrong direction (this week: down)' in model.prompts[1]
+    assert fell["english"] in report(project, "2026-W15") and "rose" not in report(project, "2026-W15")
+
+
 def test_only_numbers_and_event_names_are_sent(project):
     model = Model(GOOD, "x", "x")
     run(project, model)
     facts = json.loads(model.prompts[0].partition("\n")[2])
-    assert set(facts) == set(wr.UNITS) | {"events"} and facts["events"] == []
-    assert all(v is None or isinstance(v, (int, float)) for k, v in facts.items() if k != "events")
+    assert set(facts) == set(wr.UNITS) | {"direction", "events"} and facts["events"] == [] and facts["direction"] == "up"
+    assert all(v is None or isinstance(v, (int, float)) for k, v in facts.items() if k not in ("direction", "events"))
     # a week with an event: its name, as regime_events.csv has it, and not its source or the post it is in
     run(project, model, "--week", "2025-W14")
     assert json.loads(model.prompts[1].partition("\n")[2])["events"] == ["تخفيض الدينار 12.9% (الأخبار قالت 13.3%)"]
@@ -367,7 +426,9 @@ def test_the_prompt_asks_for_what_the_check_wants():
       '"flagged days"', '"أيام عليها علامة مراجعة"', 'never "مشكوك فيها"'], ["doubtful"]),
     (["every rate with exactly 2 decimals", "11.60, not 11.6"], ["Write it as it is given, or rounded"]),
     (["Short sentences", 'No filler words such as "Additionally" or "كما"'], []),
-], ids=["daily high and low", "zero days left out", "two decimals", "short sentences"])
+    (["Say which way the dollar went", 'direction is "up"', '"rose" / "ارتفع"', '"fell" / "انخفض"', '"unchanged" / "دون تغيير"',
+      "Use these words for nothing else"], []),
+], ids=["daily high and low", "zero days left out", "two decimals", "short sentences", "direction"])
 def test_the_prompt_asks_for_the_agreed_wording(asked, gone):
     prompt = " ".join(wr.SYSTEM.split())  # a line break is not a difference
     assert [words for words in asked if words not in prompt] == []

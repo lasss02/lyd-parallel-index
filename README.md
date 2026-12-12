@@ -534,27 +534,31 @@ gh workflow run weekly.yml -f week=2026-W49 -f force=true   # write it again
 ```
 
 - **The numbers** come from `sql/11_weekly_facts.sql`: close, the close of the week before, change,
-  highest and lowest daily rate, premium with the tax (average and last day), cheque gap, days with no
+  its direction (up, down or flat), highest and lowest daily rate, premium with the tax (average and last day), cheque gap, days with no
   data, flagged days, and the events of the week. The table is made from them by
   `src/weekly_report.py`; the model never touches it.
-- **The model** is Google Gemini, free tier (`weekly.model` in `config.yaml`). It gets those numbers
-  and the names of the week's events from `data/ref/regime_events.csv`, and nothing else: no text of
+- **The model** is Google Gemini, free tier (`weekly.model` in `config.yaml`). It gets those numbers,
+  the direction and the names of the week's events from `data/ref/regime_events.csv`, and nothing else: no text of
   any channel. (On the free tier Google may use what it is sent to improve its products.)
 - **The check** (`src/report_check.py`) reads both paragraphs before anything is written:
   - every number in digits (٠-٩ too) must be one of the facts. Written with decimals, it may be the
     fact rounded to that many decimals (for 1.86: 1.86 or 1.9, not 1.8); a whole number passes only
     for a whole fact. With % it must be a percentage, with LYD or دينار a rate;
   - causal words are refused ("because", "due to", "driven by", بسبب, نتيجة, أدى إلى, ...): an event may
-    only have "coincided with" the week (تزامن مع), and a link is at most "possible" (ممكن).
+    only have "coincided with" the week (تزامن مع), and a link is at most "possible" (ممكن);
+  - a word of direction ("rose", "fell", "unchanged", ارتفع, انخفض, دون تغيير, ...) must be the direction the SQL
+    gives for the week. The prompt keeps these words for the week's change, so "the premium rose" in a
+    week when the dollar fell is refused too. "higher" or "أعلى من" in a sentence about the cheque, cash, the
+    premium or the official rate compares two prices and is left alone.
 - **If the text is rejected**, the model is asked once more with the reasons. Rejected again, the
   report has the table only, and says that the text was rejected and why.
 - **It stops, and writes nothing**, when there is no key, when the API does not answer, or when no daily
   update ran since the week ended (Sunday's last posts could be missing).
 
 **What the check cannot see:** numbers written as words ("seven", "خمسة"); a true number used for the
-wrong thing (the week's high called its close); a wrong direction ("fell" for "rose"); the wording the
-prompt asks for ("highest daily rate", rates with 2 decimals, no word about 0 flagged days). The prompt
-asks for digits and explains every fact, and the table above the text is always right.
+wrong thing (the week's high called its close); a direction said with a word that is not in its lists, or
+not said at all; the wording the prompt asks for ("highest daily rate", rates with 2 decimals, no word
+about 0 flagged days). The prompt asks for digits and explains every fact, and the table above the text is always right.
 
 **The key** is the GitHub secret `GEMINI_API_KEY` (Settings > Secrets and variables > Actions), given to
 the one step that calls the API. It is never in a file.

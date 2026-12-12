@@ -700,6 +700,7 @@ def test_weekly_facts_match_pandas():
     sql = (ROOT / "sql" / "11_weekly_facts.sql").read_text(encoding="utf-8")
     con = rs.connect(DAILY, TODAY)                                              # loaded once for all the weeks
     with_events = flagged = 0
+    directions = set()
     for monday in mondays:
         days = pd.date_range(monday, periods=7)
         week, before = df.reindex(days), df.reindex(days - pd.Timedelta(days=7))["rate"].dropna()
@@ -715,9 +716,12 @@ def test_weekly_facts_match_pandas():
         assert (got["low"], got["low_day"]) == (rate.min(), rate.idxmin().date())
         if len(before):
             assert (got["prev_close"], got["prev_close_day"]) == (before.iloc[-1], before.index[-1].date())
-            assert got["change_pct"] == rounded((rate.iloc[-1] / before.iloc[-1] - 1) * 100, 2)
+            raw = (rate.iloc[-1] / before.iloc[-1] - 1) * 100
+            change = rounded(raw, 2)
+            assert (got["change_pct"], got["direction"]) == (change, "flat" if abs(raw) < 0.005 else "up" if raw > 0 else "down")
         else:
-            assert got["prev_close"] is got["prev_close_day"] is got["change_pct"] is None
+            assert got["prev_close"] is got["prev_close_day"] is got["change_pct"] is got["direction"] is None
+        directions.add(got["direction"])
         assert got["premium_days"] == len(premium)
         if len(premium):
             assert got["premium_avg"] == rounded(premium.mean(), 2)
@@ -733,6 +737,7 @@ def test_weekly_facts_match_pandas():
         with_events += len(inside)
         flagged += got["flagged_days"]
     con.close()
+    assert {"up", "down"} <= directions
     # every dated event and every flagged day of those weeks was in exactly one of them
     assert with_events == len(events[events["date"] < "2026-12-07"])
     assert flagged == (df[:"2026-12-06"]["status"] == "flagged").sum() > 0
@@ -740,9 +745,9 @@ def test_weekly_facts_match_pandas():
 
 def test_weekly_facts_of_2026_w49():
     got = facts_11(date(2026, 12, 7))
-    assert {k: got[k] for k in ("week", "close", "prev_close", "change_pct", "high", "low", "premium_avg", "premium_last",
+    assert {k: got[k] for k in ("week", "close", "prev_close", "change_pct", "direction", "high", "low", "premium_avg", "premium_last",
                                 "cheque_gap_pct", "no_data_days", "flagged_days", "events")} == {
-        "week": "2026-W49", "close": 11.53, "prev_close": 11.32, "change_pct": 1.86, "high": 11.6, "low": 11.29,
+        "week": "2026-W49", "close": 11.53, "prev_close": 11.32, "change_pct": 1.86, "direction": "up", "high": 11.6, "low": 11.29,
         "premium_avg": 74.75, "premium_last": 76.98, "cheque_gap_pct": 2.54, "no_data_days": 0, "flagged_days": 0, "events": []}
     assert all(facts_11(date(2026, 12, d)) == got for d in range(8, 14))       # the same until the next Monday
 
@@ -754,6 +759,21 @@ def test_weekly_facts_leave_out_this_week(small_daily):
         assert (got["week"], got["close"], got["high"], got["no_data_days"]) == ("2026-W02", 9.1, 9.1, 0)
     got = facts_11(date(2026, 1, 19), small_daily)                              # now that week is over
     assert (got["week"], got["close"], got["no_data_days"]) == ("2026-W03", 99.0, 2)
+
+
+@pytest.mark.parametrize("close, change, direction", [
+    ("10.2", 2.0, "up"), ("9.8", -2.0, "down"), ("10.0", 0.0, "flat"),
+    ("10.0004", 0.0, "flat"), ("9.9996", 0.0, "flat"),   # the word follows the change as the report shows it
+    ("10.001", 0.01, "up"),
+])
+def test_the_direction_is_the_sign_of_the_change_shown(tmp_path, close, change, direction):
+    path = tmp_path / "daily.csv"
+    with DAILY.open(encoding="utf-8") as fh:
+        columns = fh.readline().strip().split(",")
+    rows = [{"date": "2026-01-04", "rate": "10.0", "status": "ok"}, {"date": "2026-01-11", "rate": close, "status": "ok"}]
+    path.write_text("\n".join([",".join(columns)] + [",".join(r.get(c, "") for c in columns) for r in rows]) + "\n", encoding="utf-8")
+    got = facts_11(date(2026, 1, 12), path)
+    assert (got["change_pct"], got["direction"]) == (change, direction)
 
 
 def test_weekly_facts_by_hand(small_daily, tmp_path):

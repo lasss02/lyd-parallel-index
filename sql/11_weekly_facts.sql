@@ -9,6 +9,8 @@
 --   * close, prev_close     the last daily rate of the week, and of the week before it (empty if that
 --                           week has no rate at all: an older one would not be "the week before")
 --   * change_pct            (close - prev_close) / prev_close * 100
+--   * direction             up, down or flat: the sign of change_pct as it is shown (2 decimals), so the
+--                           word and the number never disagree; empty when change_pct is
 --   * high, low             the highest and lowest daily rate (rate), not the highest single price in a
 --                           day (rate_max), as in 08_injection_weekly.sql; the first day if equal
 --   * premium_avg, premium_last   the premium over the official rate with the tax: the average of the
@@ -60,6 +62,10 @@ dated AS (
         coalesce(list(e.event ORDER BY e.date, e.event), []) AS events
     FROM regime_events AS e, span
     WHERE try_cast(e.date AS DATE) BETWEEN week_start AND week_start + 6
+),
+change AS (
+    SELECT round((close - prev_close) / prev_close * 100, 2) AS change_pct
+    FROM numbers, prev
 )
 SELECT
     strftime(week_start, '%G-W%V') AS week,
@@ -69,7 +75,8 @@ SELECT
     close_day,
     prev_close,
     prev_close_day,
-    round((close - prev_close) / prev_close * 100, 2) AS change_pct,
+    change_pct,
+    CASE WHEN change_pct > 0 THEN 'up' WHEN change_pct < 0 THEN 'down' WHEN change_pct = 0 THEN 'flat' END AS direction,
     high,
     high_day,
     low,
@@ -84,4 +91,4 @@ SELECT
     flagged_days,
     event_days,
     events
-FROM span, numbers, prev, dated;
+FROM span, numbers, prev, change, dated;

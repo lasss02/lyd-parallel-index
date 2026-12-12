@@ -6,12 +6,12 @@
 
 1. The numbers come from sql/11_weekly_facts.sql. The table of the report is made from them here; the
    model never touches it.
-2. Google Gemini (config.yaml, weekly.model) gets those numbers and the names of the week's events
-   (data/ref/regime_events.csv), nothing else: no text of any channel. It writes a paragraph in English
-   and one in Arabic.
-3. report_check.py reads both. A number that is not a fact, or a causal claim, rejects the pair: the
-   model is asked once more, with the reasons. Rejected again, the report is written with the table
-   only, and says that the text was rejected and why.
+2. Google Gemini (config.yaml, weekly.model) gets those numbers, the direction of the week (up, down or
+   flat) and the names of the week's events (data/ref/regime_events.csv), nothing else: no text of any
+   channel. It writes a paragraph in English and one in Arabic.
+3. report_check.py reads both. A number that is not a fact, a causal claim, or a wrong direction ("fell"
+   in a week that rose) rejects the pair: the model is asked once more, with the reasons. Rejected
+   again, the report is written with the table only, and says that the text was rejected and why.
 
 Needs the environment variable GEMINI_API_KEY (a GitHub secret in .github/workflows/weekly.yml).
 Exit codes: 0 written (or already there), 1 the API did not answer, 2 no key or nothing to report on.
@@ -37,7 +37,7 @@ import requests
 import yaml
 
 from fetch import ROOT
-from report_check import COUNT, DINAR, PERCENT, Fact, check, clean, find_numbers
+from report_check import COUNT, DINAR, PERCENT, Fact, check, check_direction, clean, find_numbers
 from run_sql import DEFAULT_EVENTS, run, tripoli_today
 
 KEY_NAME = "GEMINI_API_KEY"
@@ -65,6 +65,7 @@ dollar: one in English, one in Modern Standard Arabic, saying the same thing. 3 
 The facts you are given, for one week (Monday to Sunday):
 - close, prev_close: the last daily rate of this week and of the week before, in Libyan dinars per dollar.
 - change_pct: the change between the two, in percent. Above 0 the dollar became more expensive.
+- direction: up, down or flat, which way the dollar went from prev_close to close.
 - high, low: the highest daily rate (أعلى سعر يومي) and the lowest daily rate (أدنى سعر يومي) of the week,
   in dinars. A price inside a day may have gone further, so call them exactly that.
 - premium_avg, premium_last: how far the parallel rate is above the official rate with the tax, in
@@ -88,7 +89,10 @@ Rules. A program checks the text and rejects it if one is broken:
 7. Never write "fluctuated between" or "تراوح" about the highest and lowest daily rate.
 8. If no_data_days is 0, do not mention it. If flagged_days is 0, do not mention it. Above 0, write "flagged
    days" in English and "أيام عليها علامة مراجعة" in Arabic, never "مشكوك فيها".
-9. Short sentences, one or two facts in each. No filler words such as "Additionally" or "كما"."""
+9. Short sentences, one or two facts in each. No filler words such as "Additionally" or "كما".
+10. Say which way the dollar went with change_pct, in both paragraphs: if direction is "up", "rose" / "ارتفع"; if
+   "down", "fell" / "انخفض"; if "flat", "unchanged" / "دون تغيير". Use these words for nothing else: the premium
+   "was" or "averaged" (بلغت، بلغ متوسطها) a number, and a dollar "cost more" by cheque (كان أغلى بالصك)."""
 
 REPLY_SCHEMA = {
     "type": "object",
@@ -137,8 +141,8 @@ def check_index_is_ready(status: dict, week_end: date, tz: str) -> None:
 
 
 def model_facts(week: dict) -> dict:
-    """All that is sent about the week: numbers and event names. No dates, no ids, no post."""
-    return {name: week[name] for name in UNITS} | {"events": list(week["events"])}
+    """All that is sent about the week: numbers, up/down/flat and event names. No dates, no ids, no post."""
+    return {name: week[name] for name in UNITS} | {"direction": week["direction"], "events": list(week["events"])}
 
 
 def allowed_numbers(week: dict) -> list[Fact]:
@@ -245,8 +249,9 @@ class Paragraphs:
         return bool(self.english and self.arabic)
 
 
-def _problems(english: str, arabic: str, facts: list[Fact]) -> list[str]:
-    problems = [f"English: {r}" for r in check(english, facts)] + [f"Arabic: {r}" for r in check(arabic, facts)]
+def _problems(english: str, arabic: str, facts: list[Fact], direction: str | None) -> list[str]:
+    problems = [f"{name}: {reason}" for name, text in (("English", english), ("Arabic", arabic))
+                for reason in check(text, facts) + check_direction(text, direction)]
     if english and not re.search(r"[A-Za-z]", english):
         problems.append("English: the paragraph is not in English")
     if arabic and not re.search(r"[ء-ي]", arabic):
@@ -262,7 +267,7 @@ def write_paragraphs(week: dict, ask: Callable[[str], str]) -> Paragraphs:
     for _ in range(ATTEMPTS):
         try:
             english, arabic = read_reply(ask(prompt))
-            problems = _problems(english, arabic, facts)
+            problems = _problems(english, arabic, facts, week["direction"])
         except BadReply as exc:
             problems = [str(exc)]
         if not problems:

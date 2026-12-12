@@ -1,4 +1,5 @@
-"""Check a generated paragraph against the week's facts: no number that is not a fact, no causal claim.
+"""Check a generated paragraph against the week's facts: no number that is not a fact, no causal claim,
+no wrong direction.
 
 Numbers. Every number written in digits (0-9, ٠-٩, ۰-۹; read with normalize.py) must equal a fact:
   - written with decimals, it may be the fact rounded to that many decimals: it passes when it is at
@@ -12,8 +13,13 @@ Anything else that reads as a number (½, ², 12:30, 2026-12-07) is refused.
 Cause. A word of CAUSAL_EN or CAUSAL_AR refuses the paragraph. Accents, tatweel and hamza forms do
 not hide a word; clean() takes out the invisible characters that could.
 
+Direction. A word of RISE, FALL or SAME ("rose", "انخفض", "unchanged") must be the week's direction (up,
+down or flat, from sql/11_weekly_facts.sql), whatever the sentence is about: the prompt keeps these
+words for the week's change. "higher", "lower", "أعلى من" and the like are left alone in a sentence about
+the cheque, cash, the premium or the official rate, where they compare two prices.
+
 What it cannot see: numbers written as words ("seven", "خمسة"), a true number used for the wrong
-thing (the week's high called its close), a wrong direction ("fell" for "rose").
+thing (the week's high called its close), a direction said with a word that is not in the lists.
 """
 
 from __future__ import annotations
@@ -118,6 +124,43 @@ def _plain(text: str) -> str:
     """Arabic with one spelling per word, so that an accent or a hamza does not hide it."""
     text = unicodedata.normalize("NFKC", text).translate(_ONE_LETTER)
     return "".join(ch for ch in text if unicodedata.category(ch) != "Mn" and ch != "ـ")
+
+
+# --------------------------------------------------------------------------- direction
+
+_AR_BEFORE = r"(?<!\w)[وف]?[بلك]?(?:ال)?"
+# Arabic as _plain() writes it. No word for "devaluation" or "reduction" (تخفيض, تقليص): event names have them.
+RISE = re.compile(
+    r"\b(?:rose|ris(?:e|es|en|ing)|up|increas(?:e|es|ed|ing)|climb(?:s|ed|ing)?|gain(?:s|ed|ing)?|jump(?:s|ed|ing)?"
+    r"|surg(?:e|es|ed|ing)|advanc(?:e|es|ed|ing)|soar(?:s|ed|ing)?|rall(?:y|ied|ying))\b"
+    r"|" + _AR_BEFORE + r"(?:[اينت]?رتفع\w*|ارتفاع\w*|مرتفع\w*|[يت]?صعد\w*|صعود\w*|صاعد\w*|زاد(?:ت)?|زياده|قفز\w*|طلع(?:ت)?)(?!\w)",
+    re.IGNORECASE)
+FALL = re.compile(
+    r"\b(?:fell|fall(?:s|en|ing)?|down|decreas(?:e|es|ed|ing)|declin(?:e|es|ed|ing)|drop(?:s|ped|ping)?|slid(?:es?|ing)?"
+    r"|slip(?:s|ped|ping)?|dip(?:s|ped|ping)?|los(?:t|es|ing)|retreat(?:s|ed|ing)?|weaken(?:s|ed|ing)?)\b"
+    r"|" + _AR_BEFORE + r"(?:[اينت]?نخفض\w*|انخفاض\w*|منخفض\w*|[يت]?هبط\w*|هبوط\w*|هابط\w*|[يت]?تراجع\w*|متراجع\w*"
+    r"|نزل(?:ت)?|نزول\w*|خسر(?:ت)?|تدني|تدنت)(?!\w)",
+    re.IGNORECASE)
+SAME = re.compile(r"\b(?:unchanged|flat|no\s+change)\b|(?<!\w)(?:دون|بلا|بدون)\s+(?:اي\s+)?تغ(?:يير|ير)(?!\w)|لم\s+[يت]تغير(?!\w)",
+                  re.IGNORECASE)
+# These compare two prices as often as two weeks.
+_HIGHER = re.compile(r"\b(?:higher|more\s+expensive)\b|(?<!\w)(?:اعلي\s+من|اغلي)(?!\w)", re.IGNORECASE)
+_LOWER = re.compile(r"\b(?:lower|cheaper|less\s+expensive)\b|(?<!\w)(?:ادني\s+من|اقل\s+من|ارخص)(?!\w)", re.IGNORECASE)
+_TWO_PRICES = re.compile(r"\b(?:cheques?|checks?|cash|premium|official)\b|صك|صكوك|شيك|نقد|كاش|علاوه|رسمي", re.IGNORECASE)
+
+
+def check_direction(text: str, direction: str | None) -> list[str]:
+    """One reason per word that says another direction than the week's: "up", "down", "flat" or None (not known)."""
+    reasons = []
+    for sentence in re.split(r"(?<=[.!?؟])\s+", _plain(text)):
+        comparing = _TWO_PRICES.search(sentence)
+        for said, patterns in (("up", [RISE, _HIGHER]), ("down", [FALL, _LOWER]), ("flat", [SAME])):
+            if said == direction:
+                continue
+            for pattern in patterns[:1] if comparing else patterns:
+                reasons += [f'"{m.group()}" is the wrong direction (this week: {direction or "not known"})'
+                            for m in pattern.finditer(sentence)]
+    return list(dict.fromkeys(reasons))
 
 
 # --------------------------------------------------------------------------- the check
