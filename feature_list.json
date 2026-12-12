@@ -40,7 +40,7 @@
       "name": "English README and CV line",
       "description": "Rewrite the top of README.md in English for a reader who does not know the project (what it is, how it works, main results, the page), and write one CV line about it.",
       "dependencies": ["feat-010", "feat-011"],
-      "status": "not_started",
+      "status": "in_progress",
       "done_criteria": [
         "README starts with a short English overview: the question, the data, the method, three main results with the query each comes from, the page link, and the known limits.",
         "Every number in the README and the CV line is in analysis/findings.md and comes from a file in sql/.",
@@ -51,9 +51,14 @@
         "The range buttons (3M, 1Y, All) and the Retry button have a hover state, in light and dark mode.",
         "docs/index.html has <meta name=\"theme-color\"> matching the page background (light and dark) and <link rel=\"preconnect\"> to cdn.jsdelivr.net.",
         "The audit interval on the page is formatted with Intl.NumberFormat, not toFixed.",
-        "Every link in README works; pytest -q passes; the workflow on the pushed commit is green; progress.md is updated."
+        "Every link in README works; pytest -q passes; the workflow on the pushed commit is green; progress.md is updated.",
+        "README.md is short (two minutes); every instruction and detail it had is in docs/OPERATIONS.md, and every reference to an old README section points there.",
+        "The channels are named, with no t.me link, in README.md, docs/ and the page; config.yaml is unchanged.",
+        "Three CV lines for a Data Analyst job are in progress.md, each with a number from findings.md; the user picks one.",
+        "sql/11_weekly_facts.sql gives the direction of the week (up, down, flat), and report_check.py refuses a text that says another one; 2026-W49 is not written again.",
+        "The og:image is drawn from the project's data and names lasss02 only."
       ],
-      "evidence": ""
+      "evidence": "Built 2026-12-12; open only until the user picks the CV line. (1) README.md: question, data, method, three results (sql/03, sql/08_injection_peak_trough, sql/09_cheque_monthly), page, Power BI images, weekly report, limits; tests/test_docs.py: each of its numbers is in findings.md, the three results equal their queries, every link and anchor in the project works, no t.me in a Markdown file or docs/. (2) docs/OPERATIONS.md: the old README compared line by line, only moved references and channel links changed. (3) Page: og-image.png 1200x627 with width, height, alt and summary_large_image; data/daily.csv served by the page (written by build_daily.py); hover states, theme-color, preconnect, Intl percent (tests/test_page.py; looked at in a browser, light, dark and 375 px). (4) Direction: equal to pandas on 206 weeks; tests for up, down, flat and no week before, seen failing first. 604 tests pass."
     }
   ]
 }

@@ -3,9 +3,10 @@
 ## Current State
 
 **Last Updated:** 2026-12-12
-**Active Feature:** none. `feat-011` (AI weekly report) is done; next is `feat-012`, not started.
+**Active Feature:** `feat-012` (README and CV line): everything is built and checked; left: the user picks one
+of the three CV lines below.
 
-- Sessions 1-11 are done, plus two follow-ups to session 7 (the citizen's tax). 553 tests pass.
+- Sessions 1-11 are done, plus two follow-ups to session 7 (the citizen's tax). 604 tests pass.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-10, rate 11.56, status ok.
@@ -28,6 +29,21 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 | 10 | Power BI report in `powerbi/` (PBIP, 4 pages), `DataFolder` parameter, page PNGs in `docs/powerbi/`, `sql/10_latest_day.sql` and `sql/10_cheque_all_days.sql` | every number on the pages = its query (table below); Premium 2026 45.94 / 42.57 |
 
 | 11 | Weekly report: `sql/11_weekly_facts.sql`, `src/weekly_report.py` (Gemini), `src/report_check.py` (numbers and causal words), `weekly.yml` every Monday | 2026-W49: close 11.53, +1.86%, premium 74.75%; 206 weeks match pandas; first real text accepted on the first attempt |
+| 12 | Short README (three results), details moved to `docs/OPERATIONS.md`, no channel links, link preview image, page fixes, direction of the week in the weekly report, three CV lines | 206 weeks: 121 up, 83 down, 1 flat, 1 with no week before |
+
+## CV line
+
+For a Data Analyst job; at most two lines. Days up to 2026-12-08; the numbers are in `analysis/findings.md`.
+
+1. Built an automated daily USD/LYD parallel-market index (Python, SQL, GitHub Actions, Power BI) and found that the
+   real premium over the official rate doubled, from 20.94% in 2025 to 42.37% in 2026.
+2. Used SQL on a self-built exchange-rate dataset to show that 23.4% of the dollar's 28.33% fall in Libya in spring
+   2026 came before the central bank's currency injection was announced.
+3. Turned free-text Arabic Telegram posts into a tested daily exchange-rate dataset (1340 days with both rates) with
+   Python and SQL, published as a self-updating web page and a Power BI report.
+
+Sources: 1 = `sql/03_premium.sql` (with tax); 2 = `sql/08_injection_peak_trough.sql`; 3 = `sql/03_premium.sql` (days used,
+row `all`).
 
 ## Power BI Match (session 10)
 
@@ -64,13 +80,15 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 - **The scheduled Monday run of the weekly report has not happened yet**: both real reports (2026-W49,
   2026-12-12) were started by hand. The first scheduled one is due 2026-12-14 (week 2026-W50). A
-  rejected text and a week with an event were seen only in tests, not from the real model.
+  rejected text and a week with an event were seen only in tests, not from the real model. Nor was the
+  prompt of session 12 (it asks for "rose" / "fell"): W49 was not written again, on the user's decision.
+- **`docs/og-image.png` is drawn by hand** (`src/og_image.py`, days up to 2026-12-08): its line does not grow by itself.
 - **GitHub runs the daily schedule late and skips runs**: of the 3 runs a day asked for, the only
   scheduled ones up to 2026-12-12 started 2026-12-10 06:16, 12-11 01:33 and 12-12 01:30 UTC (the others were
   started by hand). Nothing is lost (catch-up), but the page can be a day behind. The weekly report
   stops if no daily update ran since Sunday ended.
 - **The check of the weekly text** does not see numbers written as words, a true number used for the
-  wrong thing, a wrong direction, or wording the prompt asks for and the model ignores
+  wrong thing, a direction said with a word that is not in its lists, or wording the prompt asks for and the model ignores
   ([docs/OPERATIONS.md](docs/OPERATIONS.md#weekly-report)).
 - **Meaning of «ارضه»** in «دولار بشيك ارضه» (suqalmushir, 5 lines, 2026-06/07): a deal really done,
   or the floor? Not known. The index reads it as the general cheque price (findings, section 8).
@@ -97,13 +115,22 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
    read the preview page of suqalmushir from the bot (a GitHub Actions run), never from this machine, and
    report: does the channel still exist, and did its name or username change. Change nothing in the
    index. As of 2026-12-11 the bot still gets the page (each run: "fetched: 20, new: 0").
-3. After Monday 2026-12-14: see that the scheduled weekly run is green and read `reports/weekly/2026-W50.md`.
-   Then `feat-012` (README and CV line), when the user starts it.
-4. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
+3. After Monday 2026-12-14: see that the scheduled weekly run is green and read `reports/weekly/2026-W50.md`: does
+   it say "rose" or "fell", and was it accepted at once?
+4. `feat-012`: keep the CV line the user picks, then set the feature to done.
+5. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
    (it stays local), then each page becomes a PNG again. Power BI is opened by the user only.
 
 ## Decisions
 
+- 2026-12-12 (session 12): README.md is for a reader with two minutes; how to run it and every rule are in
+  `docs/OPERATIONS.md`, where the bot also refreshes the daily report (`build_daily.py --update-report`). Every number
+  in README.md must be in `analysis/findings.md` (`tests/test_docs.py`), so the test count, the number of posts and the
+  price audit are not in it.
+- 2026-12-12 (session 12): the channels are named as the source and never linked in a published text (Markdown files,
+  `docs/`). `config.yaml`, `src/`, the tests and the saved Telegram pages keep the address: the bot and its tests need it.
+- 2026-12-12 (session 12): a word of direction in the weekly text must be the week's direction, whatever it is said
+  about ("the premium rose" in a falling week is refused): the prompt keeps these words for the dollar's change.
 - 2026-12-12 (session 11): wording of the weekly text, after the first real report: "highest/lowest daily
   rate" (أعلى/أدنى سعر يومي) and never "fluctuated between" (تراوح), because prices inside a day went
   further (11.23 and 11.65 in W49); days with no data or flagged are left out when 0, and called

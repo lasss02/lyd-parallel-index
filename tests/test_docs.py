@@ -133,3 +133,12 @@ def test_the_readme_is_short_and_the_details_are_in_operations():
     assert [h for h in moved if h not in headings] == []
     assert "docs/OPERATIONS.md" in read(README)
     assert "A public page comes later" not in read(README) + read(OPERATIONS)
+
+
+def test_the_cv_lines():
+    section = read(ROOT / "progress.md").partition("## CV line")[2].partition("\n## ")[0]
+    lines = [" ".join(line.split()) for line in re.findall(r"^\d\. (.+(?:\n   .+)*)", section, re.MULTILINE)]
+    assert len(lines) in (1, 3)                                     # three to choose from, then the one chosen
+    for line in lines:
+        assert len(line) <= 200 and line.isascii()                  # two lines of a CV, in English
+        assert numbers(line) - {"2025", "2026"} and numbers(line) <= numbers(read(ROOT / "analysis" / "findings.md"))
