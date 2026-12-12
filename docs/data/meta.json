@@ -1,20 +1,20 @@
 {
-  "last_run_utc": "2026-12-11T19:16:34Z",
+  "last_run_utc": "2026-12-12T01:31:25Z",
   "first_day": "2023-01-01",
   "last_complete_day": {
-    "date": "2026-12-10",
-    "rate": 11.56,
+    "date": "2026-12-11",
+    "rate": 11.57,
     "status": "ok",
     "flags": "",
     "sources_independent": 1,
     "official_base": 6.5124,
     "official_with_tax": 6.5124,
-    "premium_pct": 77.51,
-    "premium_with_tax_pct": 77.51
+    "premium_pct": 77.66,
+    "premium_with_tax_pct": 77.66
   },
   "status_counts": {
     "confirmed": 430,
-    "ok": 944,
+    "ok": 945,
     "flagged": 11,
     "no_data": 55
   },
