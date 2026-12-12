@@ -42,7 +42,7 @@ def test_the_queries_are_these():
                                            "08_injection_event.sql", "08_injection_peak_trough.sql",
                                            "08_injection_rebound.sql", "08_injection_weekly.sql",
                                            "09_cheque_monthly.sql", "09_cheque_periods.sql", "09_weekday_moves.sql",
-                                           "10_cheque_all_days.sql", "10_latest_day.sql"]
+                                           "10_cheque_all_days.sql", "10_latest_day.sql", "11_weekly_facts.sql"]
 
 
 @pytest.mark.parametrize("sql_file", SQL_FILES, ids=lambda p: p.name)
@@ -122,7 +122,8 @@ def small_daily(tmp_path) -> Path:
 
 
 # The 08 queries look at March-May 2026, outside small_daily: test_08_leaves_out_today covers them.
-@pytest.mark.parametrize("sql_file", [f for f in SQL_FILES if not f.name.startswith("08")], ids=lambda p: p.name)
+# 11 looks at the last complete week, the same one on both days: test_weekly_facts_leave_out_this_week.
+@pytest.mark.parametrize("sql_file", [f for f in SQL_FILES if f.name[:2] not in ("08", "11")], ids=lambda p: p.name)
 def test_today_is_left_out_of_every_query(small_daily, sql_file):
     columns, rows = rs.run(sql_file, small_daily, date(2026, 1, 16))
     cells = [v for row in rows for v in row]
@@ -680,3 +681,88 @@ def test_the_power_bi_numbers_are_the_ones_reported():
     assert (total["days"], total["gap_pct"]) == (227, 3.21)
     sunday = run("09_weekday_moves.sql", DAILY, TODAY_10).set_index("weekday").loc["Sunday"]
     assert tuple(sunday[["changes", "up_days", "down_days", "avg_change_pct"]]) == (195, 124, 61, 0.263)
+
+
+# --------------------------------------------------------------------------- 11: the weekly report
+
+
+def facts_11(today: date, daily: Path = DAILY, events: Path = rs.DEFAULT_EVENTS) -> dict:
+    columns, rows = rs.run(ROOT / "sql" / "11_weekly_facts.sql", daily, today, events)
+    assert len(rows) == 1
+    return dict(zip(columns, rows[0]))
+
+
+def test_weekly_facts_match_pandas():
+    df = pd.read_csv(DAILY, parse_dates=["date"]).set_index("date")
+    events = pd.read_csv(rs.DEFAULT_EVENTS, dtype=str)
+    mondays = pd.date_range("2022-12-26", "2026-11-30", freq="7D")            # every week, the partial first one too
+    assert len(mondays) == 206
+    sql = (ROOT / "sql" / "11_weekly_facts.sql").read_text(encoding="utf-8")
+    con = rs.connect(DAILY, TODAY)                                              # loaded once for all the weeks
+    with_events = flagged = 0
+    for monday in mondays:
+        days = pd.date_range(monday, periods=7)
+        week, before = df.reindex(days), df.reindex(days - pd.Timedelta(days=7))["rate"].dropna()
+        rate, premium, both = week["rate"].dropna(), week["premium_with_tax_pct"].dropna(), week.dropna(subset=["rate", "cheque_rate"])
+        con.execute(f"SET VARIABLE today = DATE '{(monday + pd.Timedelta(days=7)).date()}'")
+        cur = con.execute(sql)
+        got = dict(zip([d[0] for d in cur.description], cur.fetchone()))
+        iso = monday.isocalendar()
+        assert got["week"] == f"{iso.year}-W{iso.week:02d}"
+        assert (got["week_start"], got["week_end"]) == (days[0].date(), days[-1].date())
+        assert (got["close"], got["close_day"]) == (rate.iloc[-1], rate.index[-1].date())
+        assert (got["high"], got["high_day"]) == (rate.max(), rate.idxmax().date())
+        assert (got["low"], got["low_day"]) == (rate.min(), rate.idxmin().date())
+        if len(before):
+            assert (got["prev_close"], got["prev_close_day"]) == (before.iloc[-1], before.index[-1].date())
+            assert got["change_pct"] == rounded((rate.iloc[-1] / before.iloc[-1] - 1) * 100, 2)
+        else:
+            assert got["prev_close"] is got["prev_close_day"] is got["change_pct"] is None
+        assert got["premium_days"] == len(premium)
+        if len(premium):
+            assert got["premium_avg"] == rounded(premium.mean(), 2)
+            assert (got["premium_last"], got["premium_last_day"]) == (premium.iloc[-1], premium.index[-1].date())
+        else:
+            assert got["premium_avg"] is got["premium_last"] is got["premium_last_day"] is None
+        assert got["cheque_days"] == len(both)
+        assert (got["cheque_gap_pct"] is None) if both.empty else (
+            got["cheque_gap_pct"] == rounded((both["cheque_rate"].mean() / both["rate"].mean() - 1) * 100, 2))
+        assert (got["no_data_days"], got["flagged_days"]) == (7 - len(rate), (week["status"] == "flagged").sum())
+        inside = events[events["date"].isin(days.strftime("%Y-%m-%d"))].sort_values("date")
+        assert (got["event_days"], got["events"]) == (inside["date"].tolist(), inside["event"].tolist())
+        with_events += len(inside)
+        flagged += got["flagged_days"]
+    con.close()
+    # every dated event and every flagged day of those weeks was in exactly one of them
+    assert with_events == len(events[events["date"] < "2026-12-07"])
+    assert flagged == (df[:"2026-12-06"]["status"] == "flagged").sum() > 0
+
+
+def test_weekly_facts_of_2026_w49():
+    got = facts_11(date(2026, 12, 7))
+    assert {k: got[k] for k in ("week", "close", "prev_close", "change_pct", "high", "low", "premium_avg", "premium_last",
+                                "cheque_gap_pct", "no_data_days", "flagged_days", "events")} == {
+        "week": "2026-W49", "close": 11.53, "prev_close": 11.32, "change_pct": 1.86, "high": 11.6, "low": 11.29,
+        "premium_avg": 74.75, "premium_last": 76.98, "cheque_gap_pct": 2.54, "no_data_days": 0, "flagged_days": 0, "events": []}
+    assert all(facts_11(date(2026, 12, d)) == got for d in range(8, 14))       # the same until the next Monday
+
+
+def test_weekly_facts_leave_out_this_week(small_daily):
+    # small_daily's "today", Friday 2026-01-16 (rate 99), is in the week of 2026-01-12.
+    for today in (date(2026, 1, 16), date(2026, 1, 18)):
+        got = facts_11(today, small_daily)
+        assert (got["week"], got["close"], got["high"], got["no_data_days"]) == ("2026-W02", 9.1, 9.1, 0)
+    got = facts_11(date(2026, 1, 19), small_daily)                              # now that week is over
+    assert (got["week"], got["close"], got["no_data_days"]) == ("2026-W03", 99.0, 2)
+
+
+def test_weekly_facts_by_hand(small_daily, tmp_path):
+    # 2025-12-29 to 2026-01-04: rates 8.0, 8.2 (flagged), none, 8.2, 8.3, 8.4; the 29th is not in the file.
+    events = tmp_path / "events.csv"
+    events.write_text("date,event,tax_pct,devaluation_pct,keyword,source\n2026-01-04,second,,,x,y\n2025-12-29,first,,,x,y\n"
+                      "2026-01-05,next week,,,x,y\n2026-01,only a month,,,x,y\n", encoding="utf-8")
+    got = facts_11(date(2026, 1, 5), small_daily, events)
+    assert (got["close"], got["prev_close"], got["change_pct"]) == (8.4, None, None)
+    assert (got["high"], got["low"], got["no_data_days"], got["flagged_days"]) == (8.4, 8.0, 2, 1)
+    assert (got["cheque_days"], got["cheque_gap_pct"]) == (5, 6.08)             # 0.5 above an average of 8.22
+    assert (got["event_days"], got["events"]) == (["2025-12-29", "2026-01-04"], ["first", "second"])
