@@ -23,7 +23,7 @@
       "name": "AI weekly report with a number check",
       "description": "A script that computes the week's numbers from daily.csv with SQL, asks a language model to write a short weekly report from those numbers only, and rejects the report if it contains a number that is not in the computed facts.",
       "dependencies": [],
-      "status": "not_started",
+      "status": "in_progress",
       "done_criteria": [
         "The facts (close, change, high, low, premium, cheque gap, days with no data, events of the week) come from a file in sql/ and are checked against pandas in a test.",
         "Every number in the generated text is checked against the facts (with a stated rounding tolerance); one invented or wrong number fails the report, and the failure says which number.",
@@ -32,7 +32,7 @@
         "The prompt forbids causal claims; the report uses 'coincided with' and 'possible' wording.",
         "Reports are written to reports/weekly/YYYY-Www.md; pytest -q passes; the workflow on the pushed commit is green; progress.md is updated."
       ],
-      "evidence": ""
+      "evidence": "Built 2026-12-12, not closed: no report from the real API yet (it waits for the GEMINI_API_KEY secret). Facts in sql/11_weekly_facts.sql, equal to pandas on 206 weeks; check in src/report_check.py; the whole run tested with fixed texts (correct, invented number, causal, Arabic digits)."
     },
     {
       "id": "feat-012",

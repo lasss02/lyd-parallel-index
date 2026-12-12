@@ -2,10 +2,11 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-11
-**Active Feature:** none. `feat-010` (Power BI) is done (f61b254, workflow run 48867779582 green, 445 passed); next: `feat-011` (AI weekly report).
+**Last Updated:** 2026-12-12
+**Active Feature:** `feat-011` (AI weekly report): built and tested without the API. Left: the user adds the
+secret `GEMINI_API_KEY`, then the first real report (`gh workflow run weekly.yml`).
 
-- Sessions 1-10 are done, plus two follow-ups to session 7 (the citizen's tax). 445 tests pass.
+- Sessions 1-10 are done, plus two follow-ups to session 7 (the citizen's tax). 549 tests pass.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-10, rate 11.56, status ok.
@@ -26,6 +27,8 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 | 8 | Injection of 2026 (`08`), dated events, weekly practice 08 | 10.785 -> 7.73 (-28.33%); 23.4% of it before the announcement |
 | 9 | Cheque vs cash and weekdays (`09`), practice 09 | cheque gap 18% (2025-10) -> about 2% (from 2026-06); Sunday up 67% |
 | 10 | Power BI report in `powerbi/` (PBIP, 4 pages), `DataFolder` parameter, page PNGs in `docs/powerbi/`, `sql/10_latest_day.sql` and `sql/10_cheque_all_days.sql` | every number on the pages = its query (table below); Premium 2026 45.94 / 42.57 |
+
+| 11 | Weekly report: `sql/11_weekly_facts.sql`, `src/weekly_report.py` (Gemini), `src/report_check.py` (numbers and causal words), `weekly.yml` every Monday | 2026-W49: close 11.53, +1.86%, premium 74.75%; 206 weeks match pandas |
 
 ## Power BI Match (session 10)
 
@@ -60,6 +63,14 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 ## Known Open Limits (Blockers / Risks)
 
+- **The weekly report has not run against the real API yet** (no key, 2026-12-12). The request follows
+  Google's Interactions API reference; the only real answer seen is the refusal of a fake key.
+- **GitHub runs the daily schedule late and skips runs**: of the 3 runs a day asked for, the only
+  scheduled ones up to 2026-12-12 started 2026-12-10 06:16, 12-11 01:33 and 12-12 01:30 UTC (the others were
+  started by hand). Nothing is lost (catch-up), but the page can be a day behind. The weekly report
+  stops if no daily update ran since Sunday ended.
+- **The check of the weekly text** does not see numbers written as words, a true number used for the
+  wrong thing, or a wrong direction (README, Weekly report).
 - **Meaning of «ارضه»** in «دولار بشيك ارضه» (suqalmushir, 5 lines, 2026-06/07): a deal really done,
   or the floor? Not known. The index reads it as the general cheque price (findings, section 8).
 - **End of the citizen's 15% tax**: proved until 2026-02-26 (lydollar:17622), so the index ends it on
@@ -85,8 +96,9 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
    read t.me/s/suqalmushir from the bot (a GitHub Actions run), never from this machine, and
    report: does the channel still exist, and did its name or username change. Change nothing in the
    index. As of 2026-12-11 the bot still gets the page (each run: "fetched: 20, new: 0").
-3. Set `feat-011` (AI weekly report) to `in_progress` and agree its plan with the user before building.
-   If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
+3. `feat-011`: once the user has added `GEMINI_API_KEY`, `gh workflow run weekly.yml -f week=2026-W49`, read the
+   report with the user, then close the feature (Definition of Done).
+4. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
    (it stays local), then each page becomes a PNG again. Power BI is opened by the user only.
 
 ## Decisions

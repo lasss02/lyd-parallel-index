@@ -494,9 +494,10 @@ python src/run_sql.py sql/01_yearly.sql --today 2026-12-09  # as if run that day
   week: average, median, how often up and down, and a rough 95% range ·
   `10_latest_day.sql` the last complete day: its rate and premium (the Power BI cards) ·
   `10_cheque_all_days.sql` the cheque-cash gap over all days with both rates (the Total row of the
-  Power BI months table).
+  Power BI months table) ·
+  `11_weekly_facts.sql` every number of the weekly report, for the last complete week.
   Each file says at the top which days it keeps (flagged, no_data) and why.
-- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–10
+- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–11
   with pandas.
 
 **Exercise.** In `sql/02_volatility.sql`, change the line `      AND rate IS NOT NULL` (in `days`)
@@ -519,6 +520,43 @@ python src/check_practice.py 08
 It runs the filled-in copy and the original, and prints "مطابق ✅" or what differs (values, missing
 or extra rows, or the order of the rows); an SQL error is explained in plain words, with DuckDB's
 message under it. With no number it checks 06.
+
+## Weekly report
+
+Every Monday at 11:37 Libya time, `.github/workflows/weekly.yml` writes
+`reports/weekly/YYYY-Www.md` for the ISO week (Monday to Sunday) that just ended: a table of its
+numbers, and one paragraph in English and one in Arabic written by an AI model.
+
+```powershell
+gh workflow run weekly.yml                          # the last complete week
+gh workflow run weekly.yml -f week=2026-W49         # that week
+gh workflow run weekly.yml -f week=2026-W49 -f force=true   # write it again
+```
+
+- **The numbers** come from `sql/11_weekly_facts.sql`: close, the close of the week before, change,
+  highest and lowest daily rate, premium with the tax (average and last day), cheque gap, days with no
+  data, flagged days, and the events of the week. The table is made from them by
+  `src/weekly_report.py`; the model never touches it.
+- **The model** is Google Gemini, free tier (`weekly.model` in `config.yaml`). It gets those numbers
+  and the names of the week's events from `data/ref/regime_events.csv`, and nothing else: no text of
+  any channel. (On the free tier Google may use what it is sent to improve its products.)
+- **The check** (`src/report_check.py`) reads both paragraphs before anything is written:
+  - every number in digits (٠-٩ too) must be one of the facts. Written with decimals, it may be the
+    fact rounded to that many decimals (for 1.86: 1.86 or 1.9, not 1.8); a whole number passes only
+    for a whole fact. With % it must be a percentage, with LYD or دينار a rate;
+  - causal words are refused ("because", "due to", "driven by", بسبب, نتيجة, أدى إلى, ...): an event may
+    only have "coincided with" the week (تزامن مع), and a link is at most "possible" (ممكن).
+- **If the text is rejected**, the model is asked once more with the reasons. Rejected again, the
+  report has the table only, and says that the text was rejected and why.
+- **It stops, and writes nothing**, when there is no key, when the API does not answer, or when no daily
+  update ran since the week ended (Sunday's last posts could be missing).
+
+**What the check cannot see:** numbers written as words ("seven", "خمسة"); a true number used for the
+wrong thing (the week's high called its close); a wrong direction ("fell" for "rose"). The prompt
+asks for digits and explains every fact, and the table above the text is always right.
+
+**The key** is the GitHub secret `GEMINI_API_KEY` (Settings > Secrets and variables > Actions), given to
+the one step that calls the API. It is never in a file.
 
 ## Power BI
 
@@ -583,8 +621,13 @@ sql/                        the analysis queries (see Analysis); sql/practice/ t
 src/check_practice.py       check a filled-in practice query against the original
 analysis/findings.md        the answers, with the query each number comes from
 .github/workflows/daily.yml the scheduled run on GitHub Actions (see Automation)
+src/weekly_report.py        last week's numbers + two AI paragraphs -> reports/weekly/ (see Weekly report)
+src/report_check.py         refuse a paragraph with a number that is not a fact, or a causal claim
+.github/workflows/weekly.yml the Monday run that writes the weekly report
+reports/weekly/             one report per ISO week, YYYY-Www.md (written by the workflow)
 config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages,
-                            the health check limits (health_*), and every limit of the daily index (daily:)
+                            the health check limits (health_*), every limit of the daily index (daily:),
+                            and the weekly report's model (weekly:)
 data/raw/                   the archive (committed)
 data/ref/                   official_rates.csv (built), regime_events.csv and published_rates.csv (by hand)
 data/clean/daily.csv        the daily index (built)
