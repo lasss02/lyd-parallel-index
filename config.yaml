@@ -44,3 +44,9 @@ daily:
   copy_minutes: 30             # the same value from two channels this close in time is one source
   source_markers:              # a post whose text matches comes from that market, whatever channel posted it
     suqalmushir: "سوق[_\\s]المشير"
+
+# Weekly report (python src/weekly_report.py, .github/workflows/weekly.yml).
+weekly:
+  # The newest stable Flash model in Google's list, free tier (aistudio.google.com/docs/models and
+  # /docs/pricing, read 2026-12-12). The key is the GitHub secret GEMINI_API_KEY, never in a file.
+  model: gemini-3.8-flash
