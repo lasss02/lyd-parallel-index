@@ -3,10 +3,9 @@
 ## Current State
 
 **Last Updated:** 2026-12-12
-**Active Feature:** `feat-012` (README and CV line): everything is built and checked; left: the user picks one
-of the three CV lines below.
+**Active Feature:** none. `feat-012` (README and CV line) is done; every feature in `feature_list.json` is done.
 
-- Sessions 1-11 are done, plus two follow-ups to session 7 (the citizen's tax). 604 tests pass.
+- Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax). 613 tests pass.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-10, rate 11.56, status ok.
@@ -29,7 +28,7 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 | 10 | Power BI report in `powerbi/` (PBIP, 4 pages), `DataFolder` parameter, page PNGs in `docs/powerbi/`, `sql/10_latest_day.sql` and `sql/10_cheque_all_days.sql` | every number on the pages = its query (table below); Premium 2026 45.94 / 42.57 |
 
 | 11 | Weekly report: `sql/11_weekly_facts.sql`, `src/weekly_report.py` (Gemini), `src/report_check.py` (numbers and causal words), `weekly.yml` every Monday | 2026-W49: close 11.53, +1.86%, premium 74.75%; 206 weeks match pandas; first real text accepted on the first attempt |
-| 12 | Short README (three results), details moved to `docs/OPERATIONS.md`, no channel links, link preview image, page fixes, direction of the week in the weekly report, three CV lines | 206 weeks: 121 up, 83 down, 1 flat, 1 with no week before |
+| 12 | Short README (three results), details moved to `docs/OPERATIONS.md`, no channel links, link preview image, page fixes, direction of the week in the weekly report, CV line | 206 weeks: 121 up, 83 down, 1 flat, 1 with no week before |
 
 ## CV line
 
@@ -114,8 +113,7 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
    index. As of 2026-12-11 the bot still gets the page (each run: "fetched: 20, new: 0").
 3. After Monday 2026-12-14: see that the scheduled weekly run is green and read `reports/weekly/2026-W50.md`: does
    it say "rose" or "fell", and was it accepted at once?
-4. `feat-012`: keep the CV line the user picks, then set the feature to done.
-5. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
+4. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
    (it stays local), then each page becomes a PNG again. Power BI is opened by the user only.
 
 ## Decisions

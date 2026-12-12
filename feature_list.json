@@ -40,7 +40,7 @@
       "name": "English README and CV line",
       "description": "Rewrite the top of README.md in English for a reader who does not know the project (what it is, how it works, main results, the page), and write one CV line about it.",
       "dependencies": ["feat-010", "feat-011"],
-      "status": "in_progress",
+      "status": "done",
       "done_criteria": [
         "README starts with a short English overview: the question, the data, the method, three main results with the query each comes from, the page link, and the known limits.",
         "Every number of a result in the README and the CV line is in analysis/findings.md and comes from a file in sql/; a number about the quality of the data comes from a file in data/ and links to it (the user's rule, 2026-12-12).",
@@ -54,11 +54,11 @@
         "Every link in README works; pytest -q passes; the workflow on the pushed commit is green; progress.md is updated.",
         "README.md is short (two minutes); every instruction and detail it had is in docs/OPERATIONS.md, and every reference to an old README section points there.",
         "The channels are named, with no t.me link, in README.md, docs/ and the page; config.yaml is unchanged.",
-        "Three CV lines for a Data Analyst job are in progress.md, each with a number from findings.md; the user picks one.",
+        "The CV line for a Data Analyst job, chosen by the user from three, is in progress.md; its numbers are in findings.md.",
         "sql/11_weekly_facts.sql gives the direction of the week (up, down, flat), and report_check.py refuses a text that says another one; 2026-W49 is not written again.",
         "The og:image is drawn from the project's data and names lasss02 only."
       ],
-      "evidence": "Built 2026-12-12; open only until the user picks the CV line. (1) README.md: question, data, method, three results (sql/03, sql/08_injection_peak_trough, sql/09_cheque_monthly), page, Power BI images, weekly report, limits; tests/test_docs.py: each of its numbers is in findings.md, the three results equal their queries, every link and anchor in the project works, no t.me in a Markdown file or docs/. (2) docs/OPERATIONS.md: the old README compared line by line, only moved references and channel links changed. (3) Page: og-image.png 1200x627 with width, height, alt and summary_large_image; data/daily.csv served by the page (written by build_daily.py); hover states, theme-color, preconnect, Intl percent (tests/test_page.py; looked at in a browser, light, dark and 375 px). (4) Direction: equal to pandas on 206 weeks; tests for up, down, flat and no week before, seen failing first. 604 tests pass."
+      "evidence": "Done 2026-12-12. (1) README.md: question, data, method, three results (sql/03_premium, sql/08_injection_peak_trough, sql/09_cheque_monthly), page, Power BI images, weekly report, limits; under 700 words. tests/test_docs.py: the three results equal their queries; every number is in findings.md, or comes from a file in data/ linked next to it (the 50-price check, data/ref/audit.csv: 50 of 50); every link and anchor in the project works; no t.me in a Markdown file or docs/; no contact of anyone. (2) docs/OPERATIONS.md: the old README compared line by line, only moved references and channel links changed. (3) Page: og-image.png 1200x627 from daily.json with width, height, alt and summary_large_image; data/daily.csv served by the page (written by build_daily.py); hover states, theme-color, preconnect, Intl percent (tests/test_page.py; looked at in a browser, light, dark and 375 px; the live page, image and download checked). (4) Direction in sql/11_weekly_facts.sql equal to pandas on 206 weeks; tests for up, down, flat and no week before, seen failing first; 2026-W49 not written again. (5) CV line chosen by the user, in progress.md; its numbers checked against sql/03_premium.sql. 613 tests pass; daily workflow green on 210d2cf (run 48971149371). Not seen: the card inside LinkedIn, and the new prompt with the real model (first on 2026-12-14)."
     }
   ]
 }
