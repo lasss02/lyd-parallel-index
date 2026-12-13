@@ -10,6 +10,7 @@ import struct
 from html.parser import HTMLParser
 
 import pytest
+from bs4 import BeautifulSoup
 
 import build_daily as bd
 import og_image
@@ -142,18 +143,18 @@ def test_a_close_from_one_source_says_so_in_both_languages():
 
 def test_only_our_script_and_chart_js_may_run():
     """The page's policy: a script or a style that is not exactly the one in the file is refused by the browser."""
-    policy, = re.findall(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">', HTML)
-    rules = {name: values for name, *values in (rule.split() for rule in policy.split(";"))}
+    page = BeautifulSoup(HTML, "html.parser")
+    meta, = page.select('meta[http-equiv="Content-Security-Policy"]')
+    rules = {name: values for name, *values in (rule.split() for rule in meta["content"].split(";"))}
     # If this fails after a change of the script or the style: put the new hash, from this message, in the policy.
-    script, = re.findall(r"<script>(.*?)</script>", HTML, re.DOTALL)
-    style, = re.findall(r"<style>(.*?)</style>", HTML, re.DOTALL)
-    own = {name: "'sha256-" + base64.b64encode(hashlib.sha256(text.encode("utf-8")).digest()).decode() + "'"
-           for name, text in (("script", script), ("style", style))}
-    chart_js, = re.findall(r'<script src="([^"]+)"', HTML)
-    assert chart_js.startswith("https://cdn.jsdelivr.net/npm/chart.js@")
-    assert rules == {"default-src": ["'none'"], "script-src": [own["script"], chart_js], "style-src": [own["style"]],
+    chart_js, script = page("script")
+    style, = page("style")
+    own = {tag.name: "'sha256-" + base64.b64encode(hashlib.sha256(tag.string.encode("utf-8")).digest()).decode() + "'"
+           for tag in (script, style)}
+    assert chart_js["src"].startswith("https://cdn.jsdelivr.net/npm/chart.js@") and not script.attrs
+    assert rules == {"default-src": ["'none'"], "script-src": [own["script"], chart_js["src"]], "style-src": [own["style"]],
                      "connect-src": ["'self'"], "img-src": ["'self'"], "base-uri": ["'none'"], "form-action": ["'none'"]}
     # It holds only for what comes after it, and it blocks handlers and styles written in the tags.
-    assert HTML.index("Content-Security-Policy") < min(HTML.index(tag) for tag in ("<link", "<style", "<script"))
-    assert re.findall(r'\bel\([^)]*\bstyle:|setAttribute\("style"', script) == []    # the browser drops these without a word
-    assert re.findall(r"<[a-z][^>]*\s(?:on[a-z]+|style)=", HTML.replace(script, "")) == []
+    assert [tag.name for tag in meta.find_all_previous(["link", "style", "script"])] == []
+    assert [tag.name for tag in page(True) if any(name == "style" or name.startswith("on") for name in tag.attrs)] == []
+    assert re.findall(r'\bel\([^)]*\bstyle:|setAttribute\("style"', script.string) == []    # the browser drops these without a word
