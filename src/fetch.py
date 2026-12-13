@@ -302,7 +302,7 @@ class RawStore:
             if needs_newline:
                 fh.write("\n")
             for rec in records:
-                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                fh.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n")
             fh.flush()
             os.fsync(fh.fileno())
 

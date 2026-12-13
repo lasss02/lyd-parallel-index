@@ -77,6 +77,7 @@ class Settings:
     hard_max: float = 30.0
     official_carry_workdays: int = 3
     weekend: tuple[str, ...] = ("Friday", "Saturday")
+    official_jump_pct: float = 5.0
     official_near_pct: float = 2.0
     stale_date_days: int = 1
     band_days: int = 7
@@ -90,7 +91,7 @@ class Settings:
     source_markers: tuple[tuple[str, str], ...] = (("suqalmushir", r"سوق[_\s]المشير"),)
 
 
-_PCT_KEYS = ("official_near_pct", "band_pct", "big_move_pct", "agree_pct")
+_PCT_KEYS = ("official_jump_pct", "official_near_pct", "band_pct", "big_move_pct", "agree_pct")
 _INT_KEYS = {"official_carry_workdays": 0, "stale_date_days": 0, "band_days": 1, "copy_minutes": 0}
 
 
@@ -272,6 +273,28 @@ def check_hard_range(value: float, settings: Settings) -> str | None:
     return f"{value:g} outside {settings.hard_min:g}-{settings.hard_max:g}"
 
 
+def check_tax(tax_pct: float | None) -> str | None:
+    if tax_pct is None or 0 <= tax_pct <= 100:
+        return None
+    return f"tax {tax_pct:g}% outside 0-100: tax left out"
+
+
+def check_official_jump(value: float, day: date, accepted: list[OfficialPost], events: list[RegimeEvent],
+                        settings: Settings) -> str | None:
+    """A rate far from the last accepted one is refused, unless it is the devaluation that a person wrote in
+    regime_events.csv: the newest dated one up to this day, and the size it says."""
+    if not accepted or _pct(value, accepted[-1].rate.base) <= settings.official_jump_pct:
+        return None
+    last = accepted[-1].rate.base
+    listed = max((e for e in events if e.full_date and e.full_date <= day and e.devaluation_pct is not None),
+                 key=lambda e: e.full_date, default=None)
+    before = [p for p in accepted if listed and p.day < listed.full_date]
+    if before and _pct(value, before[-1].rate.base / (1 - listed.devaluation_pct / 100)) <= settings.official_jump_pct:
+        return None
+    return (f"official rate {value:g} is {(value / last - 1) * 100:+.1f}% from the last one, {last:g} (limit "
+            f"{settings.official_jump_pct:g}%), and no devaluation in regime_events.csv explains it")
+
+
 def check_kind(kind: str) -> str | None:
     return None if kind == "price" else f"post kind is {kind}, not a market price"
 
@@ -381,6 +404,7 @@ class BuildResult:
     failures: list[dict]
     official_posts: list[OfficialPost]
     accepted: list[AcceptedPrice] = field(default_factory=list)
+    official_refused: dict | None = None  # the newest official rate refused for its jump, if no good one came after it
 
 
 def _fmt(x: float | None, places: int = 4) -> str:
@@ -494,6 +518,7 @@ def build(posts, settings: Settings, events: list[RegimeEvent]) -> BuildResult:
     cheques: list[tuple[date, str, float]] = []
     accepted: list[AcceptedPrice] = []
     official_posts: list[OfficialPost] = []
+    official_refused: dict | None = None
     for p in posts:
         day = p.date_utc.astimezone(tz).date()
         result = parse_post(p.text)
@@ -504,7 +529,14 @@ def build(posts, settings: Settings, events: list[RegimeEvent]) -> BuildResult:
             elif check_hard_range(rate.base, settings):
                 fail(day, p.date_utc, p.channel, p.message_id, rate.base, "official",
                      f"official rate {check_hard_range(rate.base, settings)}")
+            elif jump := check_official_jump(rate.base, day, official_posts, events, settings):
+                fail(day, p.date_utc, p.channel, p.message_id, rate.base, "official", jump)
+                official_refused = failures[-1][1]
             else:
+                official_refused = None
+                if reason := check_tax(rate.tax_pct):
+                    fail(day, p.date_utc, p.channel, p.message_id, rate.tax_pct, "official", reason)
+                    rate = replace(rate, tax_pct=None)
                 if rate.buy is not None and (rate.buy > rate.base or check_hard_range(rate.buy, settings)):
                     fail(day, p.date_utc, p.channel, p.message_id, rate.buy, "official",
                          f"buy rate {rate.buy:g} not at or below the sell rate {rate.base:g}: buy left out")
@@ -637,7 +669,8 @@ def build(posts, settings: Settings, events: list[RegimeEvent]) -> BuildResult:
 
     failures.sort(key=lambda item: item[0])
     accepted.sort(key=lambda a: (a.time, a.channel, a.message_id, a.instrument))
-    return BuildResult(daily, official_rows, [row for _, row in failures], official_posts, accepted)
+    return BuildResult(daily, official_rows, [row for _, row in failures], official_posts, accepted,
+                       official_refused)
 
 
 # --------------------------------------------------------------------------- #
@@ -757,7 +790,8 @@ def report(result: BuildResult, event_lines: list[str], published: list[tuple[da
     return "\n".join(out)
 
 
-def build_status(posts, daily: list[dict], now: datetime, settings: Settings) -> dict:
+def build_status(posts, daily: list[dict], now: datetime, settings: Settings,
+                 official_refused: dict | None = None) -> dict:
     """data/clean/status.json: when this ran, the newest post per channel, the last complete day."""
     newest: dict[str, object] = {}
     for p in posts:
@@ -776,6 +810,8 @@ def build_status(posts, daily: list[dict], now: datetime, settings: Settings) ->
         {"date": last["date"], "status": last["status"], "rate": last["rate"], "flags": last["flags"]},
         "last_price_day": None if priced is None else
         {"date": priced["date"], "status": priced["status"], "rate": priced["rate"]},
+        # check_health.py fails on it: a typing mistake, or a devaluation that a person must write down.
+        "official_refused": official_refused,
     }
 
 
@@ -845,7 +881,7 @@ def page_data(daily: list[dict], now: datetime, settings: Settings, events: list
 
 def page_json(days: list[dict]) -> str:
     """One day per line, so a new day is a one-line diff."""
-    return "[\n" + ",\n".join(json.dumps(d, ensure_ascii=False) for d in days) + "\n]\n"
+    return "[\n" + ",\n".join(json.dumps(d, ensure_ascii=False, allow_nan=False) for d in days) + "\n]\n"
 
 
 def _utc_text(t: datetime) -> str:
@@ -924,12 +960,12 @@ def main(argv: list[str] | None = None) -> int:
     write_csv(ref / "official_rates.csv", OFFICIAL_COLUMNS, result.official)
     write_csv(args.data_dir / "clean" / "daily.csv", DAILY_COLUMNS, result.daily)
     write_csv(args.data_dir / "logs" / "failure_log.csv", FAILURE_COLUMNS, result.failures)
-    status = build_status(posts.values(), result.daily, now, settings)
-    _atomic_write(args.data_dir / "clean" / "status.json", json.dumps(status, indent=2, ensure_ascii=False) + "\n")
+    status = build_status(posts.values(), result.daily, now, settings, result.official_refused)
+    _atomic_write(args.data_dir / "clean" / "status.json", json.dumps(status, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
     write_csv(docs / "daily.csv", DAILY_COLUMNS, result.daily)  # the page's download: same file, from its own site
     page_days, meta = page_data(result.daily, now, settings, events, published, audit)
     _atomic_write(docs / "daily.json", page_json(page_days))
-    _atomic_write(docs / "meta.json", json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+    _atomic_write(docs / "meta.json", json.dumps(meta, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
     text = report(result, event_lines, published)
     print(text)
     if args.update_report:

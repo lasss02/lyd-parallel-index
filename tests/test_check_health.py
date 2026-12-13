@@ -71,6 +71,18 @@ def test_a_channel_silent_for_72_hours_or_less_is_not_a_warning():
     assert health.ok and not health.warnings
 
 
+# --------------------------------------------------------------------------- an official rate that was refused
+
+
+def test_a_refused_official_rate_fails_until_a_person_looks():
+    s = status(suqalmushir="2026-12-09T07:00:00Z", lydollar="2026-12-09T07:00:00Z")
+    s["official_refused"] = {"date": "2026-12-08", "channel": "lydollar", "message_id": "9", "value": "7.5", "reason": "R"}
+    [error] = ch.check(s, CHANNELS, NOW, LIMITS).errors
+    assert "7.5" in error and "lydollar:9" in error and "regime_events.csv" in error
+    s["official_refused"] = None
+    assert ch.check(s, CHANNELS, NOW, LIMITS).ok
+
+
 # --------------------------------------------------------------------------- no price
 
 

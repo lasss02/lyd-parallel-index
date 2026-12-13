@@ -33,6 +33,8 @@ daily:
   hard_range: [3, 30]          # dinars per dollar; a usd_cash value outside is rejected
   official_carry_workdays: 3   # a day with no official post reuses the last rate this many work days
   weekend: [Friday, Saturday]  # not work days in Libya (public holidays are not modelled)
+  official_jump_pct: 5         # an official rate further than this from the last one is refused, unless it is a
+                               # devaluation listed in data/ref/regime_events.csv (most between two posts: 1.88%)
   official_near_pct: 2         # usd_cash closer than this to the same day's official rate is flagged
   stale_date_days: 1           # a date in the post more than this many days from the post date is flagged
   band_days: 7                 # rolling band: median of the last N daily rates ...

@@ -1,9 +1,10 @@
 """Health of the scheduled run, from data/clean/status.json. Run after build_daily.py.
 
-Fails (exit 1) when either:
+Fails (exit 1) when any of these holds:
   - no channel has a post newer than `health_max_silence_hours` (config.yaml), or
   - the last day with a price in daily.csv is more than `health_max_price_gap_days` days back
-    (Tripoli time): posts may keep coming while none of them is read as a price.
+    (Tripoli time): posts may keep coming while none of them is read as a price, or
+  - the newest official rate was refused because it jumped (build_daily.py): a person must look.
 Warns, without failing, when one channel has no post newer than `health_channel_warn_hours`.
 Exit 2 if status.json or config.yaml cannot be read. In GitHub Actions the problems are also
 written as annotations, so they show on the run's page.
@@ -106,7 +107,15 @@ def check(status: dict, channels: list[str], now: datetime, limits: Limits) -> H
                 "If posts still arrive, none of them is read as a price: has a channel changed how it "
                 "writes its prices? Compare the newest posts in data/raw with parse.py.")
 
-    # 3. One channel quiet for long: worth a look, not a failure.
+    # 3. An official rate that jumped is not used: a typing mistake, or a devaluation nobody wrote down yet.
+    refused = status.get("official_refused")
+    if refused:
+        health.errors.append(
+            f"official rate {refused['value']} of {refused['date']} ({refused['channel']}:{refused['message_id']}) was "
+            "refused and the one before it is still used. If the central bank really changed the rate, add the "
+            "devaluation (date and percent) to data/ref/regime_events.csv; if it is a mistake, the next good post clears this.")
+
+    # 4. One channel quiet for long: worth a look, not a failure.
     for ch, age in ages.items():
         if age is None or age > limits.channel_warn_hours:
             quiet = "no post at all" if age is None else \

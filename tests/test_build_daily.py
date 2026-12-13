@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -452,6 +453,80 @@ def test_official_outside_the_hard_range_is_rejected_and_logged():
     assert f["value"] == "48.184" and "outside" in f["reason"]
 
 
+TAX_LINE = "\nيضاف إلى هذا السعر ضريبة {}%."
+
+
+@pytest.mark.parametrize("tax", ["9" * 400, "900", "100.5"])
+def test_a_tax_outside_0_to_100_is_left_out_and_logged(tax):
+    # 400 nines are float("inf"): meta.json got "Infinity", which no browser reads, and the page went down.
+    result = build([
+        post("lydollar", 1, "2026-12-03", "09:00", OFFICIAL_TEXT.format("6.5000") + TAX_LINE.format("15")),
+        post("lydollar", 2, "2026-12-06", "09:00", OFFICIAL_TEXT.format("6.5100") + TAX_LINE.format(tax)),
+    ])
+    row = result.official[-1]
+    assert (row["official_base"], row["tax_pct"], row["tax_used_pct"]) == ("6.5100", "", "15")  # the rate stays, the tax is the one before
+    [f] = failures(result, "official")
+    assert f["message_id"] == "2" and "tax" in f["reason"] and "outside 0-100" in f["reason"] and len(f["reason"]) < 120
+
+
+@pytest.mark.parametrize("tax", ["0", "100"])
+def test_a_tax_of_0_or_100_is_kept(tax):
+    result = build([post("lydollar", 1, "2026-12-03", "09:00", OFFICIAL_TEXT.format("6.5000") + TAX_LINE.format(tax))])
+    assert result.official[0]["tax_used_pct"] == tax and not result.failures
+
+
+@pytest.mark.parametrize("rate", ["29.9", "6.9", "5.51"])
+def test_a_big_jump_of_the_official_rate_is_rejected_and_logged(rate):
+    # 29.9 gave a premium of -61% with status ok. Between two official posts since 2023 the rate never moved
+    # more than 1.88%, the two devaluations aside.
+    result = build([
+        post("lydollar", 1, "2026-12-03", "09:00", OFFICIAL_TEXT.format("6.5000")),
+        post("lydollar", 2, "2026-12-06", "09:00", OFFICIAL_TEXT.format(rate)),
+        post("lydollar", 3, "2026-12-06", "10:00", "الدولار=11.32"),
+        post("lydollar", 4, "2026-12-07", "09:00", OFFICIAL_TEXT.format("6.5100")),
+    ])
+    assert day_row(result, "2026-12-06")["official_base"] == "6.5000"
+    assert day_row(result, "2026-12-06")["premium_pct"] == "74.15"
+    [f] = failures(result, "official")
+    assert (f["message_id"], f["value"]) == ("2", str(float(rate))) and "regime_events.csv" in f["reason"]
+    assert day_row(result, "2026-12-07")["official_base"] == "6.5100"  # the next post is compared with 6.5, not with the refused one
+
+
+def test_a_jump_is_accepted_only_as_the_devaluation_listed_by_hand():
+    before = post("lydollar", 1, "2026-01-15", "09:00", OFFICIAL_TEXT.format("5.4473"))
+    after = [post("lydollar", 2, "2026-01-19", "09:00", OFFICIAL_TEXT.format("6.3896")),
+             post("lydollar", 3, "2026-01-20", "09:00", OFFICIAL_TEXT.format("6.3900"))]
+    listed = [bd.RegimeEvent("2025-04-06", "devaluation", None, 12.9, "", "news"),
+              bd.RegimeEvent("2026-01-18", "devaluation", None, 14.7, "", "news")]
+    assert [p.rate.base for p in build([before, *after], listed).official_posts] == [5.4473, 6.3896, 6.39]
+    # Not listed yet: refused, every day, until a person lists it.
+    result = build([before, *after])
+    assert [p.rate.base for p in result.official_posts] == [5.4473] and len(failures(result, "official")) == 2
+    # Listed, but the post gives another size than the 14.7%.
+    wrong = post("lydollar", 2, "2026-01-19", "09:00", OFFICIAL_TEXT.format("8.3896"))
+    assert [p.rate.base for p in build([before, wrong], listed).official_posts] == [5.4473]
+
+
+def test_a_refused_official_rate_stays_in_the_status_until_a_good_one_comes():
+    posts = [post("lydollar", 1, "2026-12-03", "09:00", OFFICIAL_TEXT.format("6.5000")),
+             post("lydollar", 2, "2026-12-06", "09:00", OFFICIAL_TEXT.format("29.9"))]
+    now = datetime(2026, 12, 7, 8, 0, tzinfo=UTC)
+    result = build(posts)
+    refused = bd.build_status(posts, result.daily, now, SETTINGS, result.official_refused)["official_refused"]
+    assert (refused["date"], refused["message_id"], refused["value"]) == ("2026-12-06", "2", "29.9")
+    posts.append(post("lydollar", 3, "2026-12-06", "12:00", OFFICIAL_TEXT.format("6.5100")))
+    assert build(posts).official_refused is None
+
+
+def test_no_file_for_the_page_can_hold_infinity_or_nan():
+    with pytest.raises(ValueError):
+        bd.page_json([{"date": "2026-12-01", "rate": float("inf")}])
+    calls = [(p.name, line) for p in sorted((bd.ROOT / "src").glob("*.py"))
+             for line in p.read_text(encoding="utf-8").splitlines() if re.search(r"json\.dumps?\(", line)]
+    assert len(calls) >= 5
+    assert [c for c in calls if "allow_nan=False" not in c[1]] == []
+
+
 def test_official_is_carried_three_work_days_then_marked_stale():
     # 2026-12-03 is a Thursday; Friday and Saturday are not work days.
     result = build([
@@ -468,7 +543,8 @@ def test_official_is_carried_three_work_days_then_marked_stale():
 
 
 def test_tax_from_the_post_then_carried_then_ended_by_a_regime_event():
-    events = [bd.RegimeEvent("2026-01-18", "end of tax", 0.0, None, "", "news")]
+    events = [bd.RegimeEvent("2026-01-18", "end of tax", 0.0, None, "", "news"),
+              bd.RegimeEvent("2026-01-18", "devaluation", None, 14.7, "", "news")]
     result = build([
         post("lydollar", 1, "2026-01-13", "09:00", OFFICIAL_TEXT.format("5.4447") + "\nيضاف إلى هذا السعر ضريبة 15%."),
         post("lydollar", 2, "2026-01-14", "09:00", OFFICIAL_TEXT.format("5.4478")),
@@ -575,7 +651,7 @@ def test_regime_events_are_checked_against_official_posts():
         post("lydollar", 3, "2025-03-27", "09:00", OFFICIAL_TEXT.format("4.8492")),
         post("lydollar", 4, "2025-04-06", "09:00", OFFICIAL_TEXT.format("5.5677")),
     ]
-    lines = bd.verify_events(events, build(posts).official_posts, posts, SETTINGS)
+    lines = bd.verify_events(events, build(posts, events).official_posts, posts, SETTINGS)
     assert "2024-03-24" in lines[0] and "lydollar:2" in lines[0]
     assert "12.9%" in lines[1] and "13.3%" in lines[1]
 
@@ -623,6 +699,7 @@ def test_main_writes_the_three_files_and_reads_events(tmp_path, capsys):
         "channels": {"lydollar": {"last_message_id": 2, "last_message_utc": "2026-12-03T08:00:00Z"}},
         "last_complete_day": {"date": "2026-12-03", "status": "ok", "rate": "11.3200", "flags": ""},
         "last_price_day": {"date": "2026-12-03", "status": "ok", "rate": "11.3200"},
+        "official_refused": None,
     }
     page = json.loads((tmp_path / "docs" / "data" / "daily.json").read_text(encoding="utf-8"))
     assert [d["date"] for d in page] == ["2026-12-03"]
@@ -695,7 +772,8 @@ def test_status_leaves_out_today_and_takes_the_newest_post_per_channel():
     # The last day with a price counts today: the health check wants the newest price there is.
     assert status["last_price_day"] == {"date": "2026-12-09", "status": "ok", "rate": "11.3100"}
     assert bd.build_status([], [], now, SETTINGS) == {"last_run_utc": "2026-12-08T23:30:00Z", "channels": {},
-                                                       "last_complete_day": None, "last_price_day": None}
+                                                       "last_complete_day": None, "last_price_day": None,
+                                                       "official_refused": None}
 
 
 def test_main_refuses_a_broken_events_file(tmp_path, capsys):

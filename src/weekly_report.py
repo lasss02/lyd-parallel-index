@@ -271,7 +271,7 @@ def _problems(english: str, arabic: str, facts: list[Fact], direction: str | Non
 def write_paragraphs(week: dict, ask: Callable[[str], str]) -> Paragraphs:
     """Ask, check, and ask once more with the reasons. Only a text with no problem comes back."""
     facts, rejections, error = allowed_numbers(week), [], ""
-    first = "The facts of the week:\n" + json.dumps(model_facts(week), ensure_ascii=False, indent=1)
+    first = "The facts of the week:\n" + json.dumps(model_facts(week), ensure_ascii=False, allow_nan=False, indent=1)
     prompt = first
     for _ in range(ATTEMPTS):
         try:

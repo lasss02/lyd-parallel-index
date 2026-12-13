@@ -118,6 +118,7 @@ Each run:
      schedule it gave none: the longest gap with no price was 4 days, five times (Eid
      al-Fitr 2023 and 2025, Eid al-Adha 2025 and 2026, and Storm Daniel in September 2023, when the
      channels posted only official rates and news). A limit of 3 would have raised those five alarms;
+   - fails if the newest official rate was refused because it jumped (see *The official rate* under *Daily index*);
    - warns, without failing, if one channel has no post newer than 72 hours
      (`health_channel_warn_hours`); the warning shows on the run's page;
 7. fails (red) if `fetch.py` failed in step 3.
@@ -366,6 +367,15 @@ except one outside the band (6): it is left out of every number of the day and i
 7. `big_move`: more than 5% from the last daily rate, and no other independent source that day agrees
    within 2%.
 8. `sources_disagree`: the closes of two independent sources differ by more than 2%.
+
+**The official rate** has its own checks, logged as `official`:
+
+- the rate is outside 3–30 dinars: refused;
+- it is more than 5% from the last accepted one (`daily.official_jump_pct`): refused, and the rate before it stays in use.
+  Between two official posts since 2023 the rate never moved more than 1.88%, the two devaluations aside (14.8% and 17.3%).
+  A real devaluation is accepted once it is in `data/ref/regime_events.csv` with its date and `devaluation_pct`, and only at
+  the size written there. Until then the health check fails, so it cannot go unseen;
+- the stated tax is outside 0–100%: the tax is left out, the rate stays.
 
 **Sources.** The source is the market, not the channel: a `lydollar` post marked `#سوق_المشير` is
 `suqalmushir`. The same value from the two channels within 30 minutes counts as one source.
