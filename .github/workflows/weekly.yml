@@ -4,9 +4,10 @@ name: Weekly report
 
 on:
   schedule:
-    # Monday 09:37 UTC = 11:37 in Libya: after Monday's first daily update (08:17 UTC), which brings
-    # Sunday's last posts. If no daily update ran since Sunday ended, the script stops and says so.
-    - cron: "37 9 * * 1"
+    # Monday 09:37, 11:37 and 15:37 UTC = 11:37, 13:37 and 17:37 in Libya. The last two are backups, because
+    # GitHub may skip a scheduled run: once the report is there they stop, green, without calling the model.
+    # If no daily update ran since Sunday ended, the script stops and says so; the next run tries again.
+    - cron: "37 9,11,15 * * 1"
   workflow_dispatch:
     inputs:
       week:

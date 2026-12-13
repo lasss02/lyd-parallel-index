@@ -321,6 +321,39 @@ def test_a_report_is_not_written_twice_unless_forced(project):
     assert ARABIC_DIGITS["arabic"] in report(project)
 
 
+@pytest.mark.parametrize("broken", ["nothing", "no key", "index not rebuilt", "no index"])
+def test_a_backup_run_stops_quietly_when_the_report_is_there(project, monkeypatch, capsys, broken):
+    """The later Monday runs are green and never call the model, whatever else is wrong that day."""
+    assert run(project, Model(GOOD)) == 0
+    before = report(project)
+    capsys.readouterr()
+    if broken == "no key":
+        monkeypatch.delenv(wr.KEY_NAME)
+    if broken == "index not rebuilt":
+        (project / "status.json").write_text('{"last_run_utc": "2026-12-06T21:30:00Z"}', encoding="utf-8")
+    if broken == "no index":
+        (project / "daily.csv").unlink()
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert run(project, never) == 0                                          # `never` fails the test if it is called
+    out, err = capsys.readouterr()
+    assert "2026-W49.md is already there" in out and "::" not in out and err == ""
+    assert report(project) == before
+
+
+def test_force_still_needs_the_key_and_keeps_the_old_report(project, monkeypatch):
+    assert run(project, Model(GOOD)) == 0
+    before = report(project)
+    monkeypatch.delenv(wr.KEY_NAME)
+    assert run(project, never, "--force") == 2 and report(project) == before
+
+
+@pytest.mark.parametrize("monday", [date(2023, 1, 2), date(2024, 12, 30), date(2025, 12, 29), date(2026, 11, 30)])
+def test_the_file_name_is_the_week_the_sql_gives(monday):
+    label = wr.week_label(monday)                                            # 2024-12-30 is in 2025-W01
+    assert wr.week_monday(label) == monday
+    assert wr.week_facts(monday, DAILY, wr.DEFAULT_EVENTS)["week"] == label
+
+
 def test_no_answer_from_the_api_writes_nothing(project, capsys):
     assert run(project, Model(wr.ApiError("Gemini did not answer"))) == 1
     assert "did not answer" in capsys.readouterr().err and not (project / "weekly").exists()
@@ -446,6 +479,7 @@ def test_the_workflow_gives_the_key_to_one_step_only():
     assert steps[0]["with"]["persist-credentials"] is False
     assert all("${{" not in s.get("run", "") for s in steps)               # no input goes into a script's text
     schedule = flow[True]["schedule"]                                        # YAML reads the key "on" as true
-    assert [s["cron"] for s in schedule] == ["37 9 * * 1"] and "workflow_dispatch" in flow[True]
+    # Monday 11:37 in Libya (UTC+2), then two backups at 13:37 and 17:37: GitHub skips scheduled runs.
+    assert [s["cron"] for s in schedule] == ["37 9,11,15 * * 1"] and "workflow_dispatch" in flow[True]
     key_files = [p for p in (ROOT / "src").glob("*.py") if wr.KEY_NAME in p.read_text(encoding="utf-8")]
     assert [p.name for p in key_files] == ["weekly_report.py"]

@@ -122,6 +122,11 @@ def week_monday(label: str) -> date:
     return date.fromisocalendar(int(m.group(1)), int(m.group(2)), 1)
 
 
+def week_label(monday: date) -> str:
+    year, week, _ = monday.isocalendar()
+    return f"{year}-W{week:02d}"
+
+
 def last_complete_week(today: date) -> date:
     """The Monday of the last week that is over on `today`."""
     return today - timedelta(days=today.weekday() + 7)
@@ -345,20 +350,21 @@ def main(argv: list[str] | None = None, ask: Callable[[str, str, str], str] = as
     args = parser.parse_args(argv)
     github = os.environ.get("GITHUB_ACTIONS") == "true"
     try:
-        key, model = read_key(), load_model(args.config)
         latest = last_complete_week(args.today or tripoli_today(args.config))
         monday = week_monday(args.week) if args.week else latest
         if monday > latest:
             raise ValueError(f"the week {args.week} is not over yet")
+        # Before anything that can fail: the backup runs of a Monday end here, green, once the report is written.
+        path = args.out / f"{week_label(monday)}.md"
+        if path.exists() and not args.force:
+            print(f"{path.name} is already there: nothing to do (--force writes it again)")
+            return 0
+        key, model = read_key(), load_model(args.config)
         tz = (yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))).get("timezone", "Africa/Tripoli")
         check_index_is_ready(json.loads(args.status.read_text(encoding="utf-8")), monday + timedelta(days=6), tz)
         week = week_facts(monday, args.daily, args.events)
         if week["close"] is None:
             raise ValueError(f"no price in the week {week['week']}: nothing to report")
-        path = args.out / f"{week['week']}.md"
-        if path.exists() and not args.force:
-            print(f"{path.name} is already there: nothing to do (--force writes it again)")
-            return 0
         text = write_paragraphs(week, lambda prompt: ask(prompt, key, model))
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(render(week, text, model), encoding="utf-8", newline="\n")
