@@ -198,6 +198,10 @@ https://lasss02.github.io/lyd-parallel-index/ is served by GitHub Pages from `do
 
 - `docs/index.html` is one file (HTML, CSS, JS). The only outside script is Chart.js 4.6.3 from
   `cdn.jsdelivr.net`, pinned with a subresource-integrity hash.
+- **What may run** is named in its Content Security Policy (a `<meta>` tag): the script and the style of the file itself, by
+  their sha256, and that one address of Chart.js. Any other script, style, image or connection is refused by the browser.
+  After a change of the script or the style the hash changes too: `tests/test_page.py` fails and gives the new one. A
+  style set with a `style` attribute is refused without a word, so use a class.
 - It reads `docs/data/daily.json` and `docs/data/meta.json`, and offers `docs/data/daily.csv`;
   `build_daily.py` writes the three on every run and the workflow commits them:
   - `daily.json`: every **complete** day (before today, Tripoli time; today's rate still moves) with

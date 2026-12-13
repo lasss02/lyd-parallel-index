@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import re
 import struct
@@ -136,3 +138,22 @@ def test_a_close_from_one_source_says_so_in_both_languages():
     assert HTML.index('id="c-rate"') < HTML.index('id="c-single"') < HTML.index('id="c-premium"')       # in the card of the rate
     assert 'ok:        { label: "OK", meaning: "One source, not confirmed; every check passed." }' in HTML
     assert "--warning-ink" in rule(".card .single")
+
+
+def test_only_our_script_and_chart_js_may_run():
+    """The page's policy: a script or a style that is not exactly the one in the file is refused by the browser."""
+    policy, = re.findall(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">', HTML)
+    rules = {name: values for name, *values in (rule.split() for rule in policy.split(";"))}
+    # If this fails after a change of the script or the style: put the new hash, from this message, in the policy.
+    script, = re.findall(r"<script>(.*?)</script>", HTML, re.DOTALL)
+    style, = re.findall(r"<style>(.*?)</style>", HTML, re.DOTALL)
+    own = {name: "'sha256-" + base64.b64encode(hashlib.sha256(text.encode("utf-8")).digest()).decode() + "'"
+           for name, text in (("script", script), ("style", style))}
+    chart_js, = re.findall(r'<script src="([^"]+)"', HTML)
+    assert chart_js.startswith("https://cdn.jsdelivr.net/npm/chart.js@")
+    assert rules == {"default-src": ["'none'"], "script-src": [own["script"], chart_js], "style-src": [own["style"]],
+                     "connect-src": ["'self'"], "img-src": ["'self'"], "base-uri": ["'none'"], "form-action": ["'none'"]}
+    # It holds only for what comes after it, and it blocks handlers and styles written in the tags.
+    assert HTML.index("Content-Security-Policy") < min(HTML.index(tag) for tag in ("<link", "<style", "<script"))
+    assert re.findall(r'\bel\([^)]*\bstyle:|setAttribute\("style"', script) == []    # the browser drops these without a word
+    assert re.findall(r"<[a-z][^>]*\s(?:on[a-z]+|style)=", HTML.replace(script, "")) == []

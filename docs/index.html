@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Only the script and the style of this file, and Chart.js, may run. After any change of the script or the style the
+     sha256 here must change too: tests/test_page.py gives the new one. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jMMgvNrwAMSQtzGMxLb7C40Tsj6Dv2Ue4BkYtc8Vhy4=' https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js; style-src 'sha256-BBiraaFbaYOldzjQvyMwgme69gljh5PlX+qHtpfvqiY='; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Libyan Parallel Market USD/LYD Index</title>
 <meta name="description" content="Daily close of the Libyan dinar's parallel-market US dollar rate, from prices posted publicly. Complete days only.">
 <!-- Link preview (LinkedIn, X, chat apps). The image is drawn by src/og_image.py. -->
@@ -160,6 +163,7 @@
   caption { text-align: left; color: var(--ink-2); font-size: 0.875rem; padding-bottom: 6px; }
   th, td { padding: 8px 10px; border-bottom: 1px solid var(--grid); text-align: left; white-space: nowrap; }
   thead th { color: var(--ink-2); font-weight: 600; font-size: 0.8125rem; border-bottom-color: var(--axis); }
+  td.wrap { white-space: normal; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
   tbody th { font-weight: 500; }
@@ -460,7 +464,7 @@
     }
     $("counts").replaceChildren(...Object.keys(STATUS).map((s) => el("tr", null, [
       el("th", { scope: "row" }, [statusNode(s)]),
-      el("td", { text: STATUS[s].meaning, style: "white-space: normal" }),
+      el("td", { text: STATUS[s].meaning, class: "wrap" }),
       el("td", { class: "num", text: String(counts[s] || 0) }),
     ])));
 
