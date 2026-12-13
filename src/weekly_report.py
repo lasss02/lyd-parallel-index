@@ -3,6 +3,7 @@
     python src/weekly_report.py                  # the last complete week (Monday to Sunday, Tripoli time)
     python src/weekly_report.py --week 2026-W49  # that week
     python src/weekly_report.py --force          # write it again if it is already there
+    python src/weekly_report.py --last-try       # if Gemini fails, write the table without a text
 
 1. The numbers come from sql/11_weekly_facts.sql. The table of the report is made from them here; the
    model never touches it.
@@ -12,9 +13,11 @@
 3. report_check.py reads both. A number that is not a fact, a causal claim, or a wrong direction ("fell"
    in a week that rose) rejects the pair: the model is asked once more, with the reasons. Rejected
    again, the report is written with the table only, and says that the text was rejected and why.
+4. If Gemini itself fails (no connection, a timeout, HTTP 429 or 500, a reply that cannot be used), nothing
+   is written, so the next run tries again. With --last-try (the last run of a Monday) the table is written.
 
 Needs the environment variable GEMINI_API_KEY (a GitHub secret in .github/workflows/weekly.yml).
-Exit codes: 0 written (or already there), 1 the API did not answer, 2 no key or nothing to report on.
+Exit codes: 0 written (or already there), 1 Gemini failed and nothing was written, 2 no key or nothing to report on.
 """
 
 from __future__ import annotations
@@ -105,11 +108,11 @@ REPLY_SCHEMA = {
 
 
 class ApiError(Exception):
-    """The API gave no answer: nothing was written, run it again later."""
+    """The API gave no answer, also after the waits of ask_gemini."""
 
 
 class BadReply(Exception):
-    """The API answered, but not with two paragraphs: this counts as a rejected text."""
+    """The API answered, but not with two paragraphs. Asked again at once; a fault of the API, not a rejected text."""
 
 
 # --------------------------------------------------------------------------- the week and its facts
@@ -213,7 +216,7 @@ def ask_gemini(prompt: str, key: str, model: str, post: Callable = requests.post
         if wait is not None:
             print(f"Gemini: {problem}; trying again in {wait} s")
             sleep(wait)
-    raise ApiError(f"Gemini did not answer ({problem}). Nothing was written; run it again later.")
+    raise ApiError(f"Gemini did not answer ({problem})")
 
 
 def _reply_text(response: requests.Response) -> str:
@@ -248,6 +251,7 @@ class Paragraphs:
     english: str = ""
     arabic: str = ""
     rejections: tuple[tuple[str, ...], ...] = ()  # the reasons, for each rejected attempt
+    error: str = ""                               # Gemini failed, so the check did not get to reject it twice
 
     @property
     def accepted(self) -> bool:
@@ -266,21 +270,24 @@ def _problems(english: str, arabic: str, facts: list[Fact], direction: str | Non
 
 def write_paragraphs(week: dict, ask: Callable[[str], str]) -> Paragraphs:
     """Ask, check, and ask once more with the reasons. Only a text with no problem comes back."""
-    facts, rejections = allowed_numbers(week), []
+    facts, rejections, error = allowed_numbers(week), [], ""
     first = "The facts of the week:\n" + json.dumps(model_facts(week), ensure_ascii=False, indent=1)
     prompt = first
     for _ in range(ATTEMPTS):
         try:
             english, arabic = read_reply(ask(prompt))
             problems = _problems(english, arabic, facts, week["direction"])
+        except ApiError as exc:
+            return Paragraphs(rejections=tuple(rejections), error=str(exc))
         except BadReply as exc:
             problems = [str(exc)]
+            error = f"Gemini gave no usable answer ({exc})"
         if not problems:
             return Paragraphs(english, arabic, tuple(rejections))
         rejections.append(tuple(problems))
         prompt = (first + "\n\nYour previous text was rejected for these reasons. Write both paragraphs again "
                   "without these problems:\n" + "\n".join(f"- {p}" for p in problems))
-    return Paragraphs(rejections=tuple(rejections))
+    return Paragraphs(rejections=tuple(rejections), error=error)
 
 
 # --------------------------------------------------------------------------- the report
@@ -326,6 +333,9 @@ def render(week: dict, text: Paragraphs, model: str) -> str:
                   "program: every number in digits is one of them (or rounded from it), and no cause is claimed. The",
                   "program does not read numbers written as words, nor check that each number is used for the right",
                   "thing. Where the text and the table differ, the table is right."]
+    elif text.error:  # the API's own words stay in the log: they may name the account
+        lines += ["## No summary this week", "",
+                  f"The AI model ({model}) gave no usable answer, so only the table is published. The log of the run says why."]
     else:
         lines += ["## No summary this week", "",
                   f"The text written by the AI model ({model}) was rejected {len(text.rejections)} times by the check",
@@ -341,6 +351,7 @@ def main(argv: list[str] | None = None, ask: Callable[[str, str, str], str] = as
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--week", default="", help="ISO week like 2026-W49; default: the last complete one")
     parser.add_argument("--force", action="store_true", help="write the report again if it is already there")
+    parser.add_argument("--last-try", action="store_true", help="if Gemini fails, write the table without a text")
     parser.add_argument("--config", type=Path, default=ROOT / "config.yaml")
     parser.add_argument("--daily", type=Path, default=ROOT / "data" / "clean" / "daily.csv")
     parser.add_argument("--status", type=Path, default=ROOT / "data" / "clean" / "status.json")
@@ -366,16 +377,20 @@ def main(argv: list[str] | None = None, ask: Callable[[str, str, str], str] = as
         if week["close"] is None:
             raise ValueError(f"no price in the week {week['week']}: nothing to report")
         text = write_paragraphs(week, lambda prompt: ask(prompt, key, model))
+        for n, reasons in enumerate(text.rejections, 1):
+            print(f"attempt {n} rejected: {'; '.join(reasons)}")
+        if text.error and not args.last_try:
+            problem = f"{text.error}. Nothing was written: the next run tries again."
+            print(f"::error::{problem}" if github else f"ERROR: {problem}", file=sys.stdout if github else sys.stderr)
+            return 1
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(render(week, text, model), encoding="utf-8", newline="\n")
-    except (ApiError, OSError, ValueError, KeyError, yaml.YAMLError, duckdb.Error) as exc:
+    except (OSError, ValueError, KeyError, yaml.YAMLError, duckdb.Error) as exc:
         print(f"::error::{exc}" if github else f"ERROR: {exc}", file=sys.stdout if github else sys.stderr)
-        return 1 if isinstance(exc, ApiError) else 2
-    for n, reasons in enumerate(text.rejections, 1):
-        print(f"attempt {n} rejected: {'; '.join(reasons)}")
+        return 2
     if not text.accepted:
-        print(f"{'::warning::' if github else 'WARNING: '}{path.name}: the text was rejected {ATTEMPTS} times; "
-              "the report has the table only")
+        why = f"{text.error}, and this was the last try" if text.error else f"the text was rejected {ATTEMPTS} times"
+        print(f"{'::warning::' if github else 'WARNING: '}{path.name}: {why}; the report has the table only")
     print(f"written: {path.name}")
     return 0
 

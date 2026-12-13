@@ -228,9 +228,6 @@ def test_a_bad_text_is_asked_again_with_the_reason(project, bad, reason):
 @pytest.mark.parametrize("bad, reason", [(INVENTED, "English: the number 12.47 dinar is not in the facts"),
                                          (CAUSAL, "Arabic: causal wording: بسبب"),
                                          (FELL_EN, 'English: "fell" is the wrong direction (this week: up)'),
-                                         ("not json", "the reply was not the two paragraphs asked for"),
-                                         ({"english": "Only one."}, "the reply was not the two paragraphs asked for"),
-                                         (wr.BadReply("the model did not finish its reply"), "the model did not finish its reply"),
                                          (GOOD | {"arabic": GOOD["english"]}, "Arabic: the paragraph is not in Arabic")])
 def test_twice_rejected_leaves_the_table_and_the_reasons(project, bad, reason, capsys):
     model = Model(bad, bad)
@@ -354,11 +351,6 @@ def test_the_file_name_is_the_week_the_sql_gives(monday):
     assert wr.week_facts(monday, DAILY, wr.DEFAULT_EVENTS)["week"] == label
 
 
-def test_no_answer_from_the_api_writes_nothing(project, capsys):
-    assert run(project, Model(wr.ApiError("Gemini did not answer"))) == 1
-    assert "did not answer" in capsys.readouterr().err and not (project / "weekly").exists()
-
-
 def test_the_default_week_is_the_last_one_that_is_over():
     assert wr.last_complete_week(date(2026, 12, 6)) == date(2026, 11, 23)    # Sunday: this week is not over
     assert wr.last_complete_week(date(2026, 12, 7)) == date(2026, 11, 30)
@@ -435,6 +427,73 @@ def test_an_unusable_answer_is_a_rejected_text(answer):
         wr.ask_gemini("facts", KEY, "gemini-x", post, never)
 
 
+# --------------------------------------------------------------------------- Gemini fails: the week stays open
+
+
+def gemini(*answers):
+    """The real request code, with these answers of the server and no waiting."""
+    post, _ = post_with(*answers)
+    return lambda prompt, key, model: wr.ask_gemini(prompt, key, model, post, lambda s: None)
+
+
+def rejected_then(*answers):
+    return gemini(completed(json.dumps(INVENTED)), *answers)
+
+
+ERRORS = {
+    "no connection": (lambda: gemini(*[requests.ConnectionError("x")] * 3), "ConnectionError"),
+    "timeout": (lambda: gemini(*[requests.ReadTimeout("x")] * 3), "ReadTimeout"),
+    "429": (lambda: gemini(*[Answer(429, {"error": {"message": "quota of project 12345"}})] * 3), "HTTP 429: quota of project 12345"),
+    "500": (lambda: gemini(*[Answer(500)] * 3), "HTTP 500"),
+    "bad key": (lambda: gemini(Answer(400, {"error": {"message": "API key not valid."}})), "HTTP 400: API key not valid."),
+    "unfinished reply": (lambda: gemini(*[completed("half", "incomplete")] * 2), "the model did not finish its reply"),
+    "unreadable reply": (lambda: gemini(*[Answer(200, None)] * 2), "the reply could not be read"),
+    "not two paragraphs": (lambda: gemini(*[completed("not json")] * 2), "the reply was not the two paragraphs asked for"),
+    "rejected, then 500": (lambda: rejected_then(*[Answer(500)] * 3), "HTTP 500"),
+    "rejected, then unfinished": (lambda: rejected_then(completed("half", "incomplete")), "the model did not finish its reply"),
+}
+
+
+@pytest.mark.parametrize("name", ERRORS)
+def test_after_an_error_of_gemini_the_backup_run_tries_again(project, name, capsys):
+    ask, reason = ERRORS[name]
+    assert run(project, ask()) == 1
+    out, err = capsys.readouterr()
+    assert reason in out + err and KEY not in out + err
+    assert ("attempt 1 rejected: English: the number 12.47" in out) is name.startswith("rejected")
+    assert not (project / "weekly").exists()
+    assert run(project, Model(GOOD)) == 0 and GOOD["english"] in report(project)
+
+
+@pytest.mark.parametrize("name", ERRORS)
+def test_the_last_run_of_monday_writes_the_table(project, name, monkeypatch, capsys):
+    ask, reason = ERRORS[name]
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert run(project, ask(), "--last-try") == 0                           # 0: the next step commits the file
+    out, _ = capsys.readouterr()
+    assert "::warning::" in out and "::error::" not in out and reason in out and KEY not in out
+    text = report(project)
+    assert TABLE in text and "## No summary this week" in text and "gave no usable answer" in text
+    assert "rejected" not in text and "12345" not in text and "12.47" not in text   # the words of the API stay in the log
+    assert run(project, never) == 0                                          # final
+
+
+def test_the_last_run_is_like_any_other_when_gemini_answers(project):
+    assert run(project, Model(GOOD), "--last-try") == 0
+    assert GOOD["english"] in report(project) and GOOD["arabic"] in report(project)
+
+
+def test_twice_rejected_is_final_on_the_first_run(project):
+    assert run(project, Model(INVENTED, INVENTED)) == 0
+    assert "rejected 2 times" in report(project)
+    assert run(project, never) == 0 and run(project, never, "--last-try") == 0
+
+
+def test_the_last_run_does_not_hide_a_fault_of_ours(project, monkeypatch):
+    monkeypatch.delenv(wr.KEY_NAME)
+    assert run(project, never, "--last-try") == 2 and not (project / "weekly").exists()
+
+
 # --------------------------------------------------------------------------- config and workflow
 
 
@@ -480,6 +539,12 @@ def test_the_workflow_gives_the_key_to_one_step_only():
     assert all("${{" not in s.get("run", "") for s in steps)               # no input goes into a script's text
     schedule = flow[True]["schedule"]                                        # YAML reads the key "on" as true
     # Monday 11:37 in Libya (UTC+2), then two backups at 13:37 and 17:37: GitHub skips scheduled runs.
-    assert [s["cron"] for s in schedule] == ["37 9,11,15 * * 1"] and "workflow_dispatch" in flow[True]
+    crons = [s["cron"] for s in schedule]
+    assert crons == ["37 9 * * 1", "37 11 * * 1", "37 15 * * 1"] and "workflow_dispatch" in flow[True]
+    # Only the last of them writes the table when Gemini fails. github.event.schedule is the cron line that
+    # started the run, so this holds also when GitHub starts it hours late; a run by hand has none.
+    write, = [s for s in steps if s["name"] == "Write the report"]
+    assert write["env"]["SCHEDULE"] == "${{ github.event.schedule }}"
+    assert f'if [ "$SCHEDULE" = "{crons[-1]}" ]; then args+=(--last-try); fi' in write["run"]
     key_files = [p for p in (ROOT / "src").glob("*.py") if wr.KEY_NAME in p.read_text(encoding="utf-8")]
     assert [p.name for p in key_files] == ["weekly_report.py"]

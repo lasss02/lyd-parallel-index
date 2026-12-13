@@ -584,7 +584,12 @@ gh workflow run weekly.yml -f week=2026-W49 -f force=true   # write it again
 - **The backup runs** are there because GitHub may skip a scheduled run (see [Automation](#automation)).
   If the report of the week is already there, a run stops at once and green: it does not call the model, and it
   needs neither the key nor a fresh index. Only `force` writes a report again.
-- **It stops, and writes nothing**, when there is no key, when the API does not answer, or when no daily
+- **If Gemini itself fails** (no connection, a timeout, HTTP 429 or 500, a refused key, a reply that is cut or is
+  not two paragraphs), the reason is in the log, the run is red and nothing is written, so the next run of that
+  Monday tries again. The 17:37 run is the last: if Gemini fails there too, it writes the report with the table
+  only, and the week is closed. If GitHub skips that run, the week has no report until someone starts one by hand.
+  Only a text that the check read and rejected twice closes the week on an earlier run.
+- **It stops, and writes nothing**, when there is no key or when no daily
   update ran since the week ended (Sunday's last posts could be missing).
 
 **What the check cannot see:** numbers written as words ("seven", "خمسة"); a true number used for the

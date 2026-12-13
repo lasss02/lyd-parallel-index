@@ -5,7 +5,7 @@
 **Last Updated:** 2026-12-12
 **Active Feature:** none. `feat-012` (README and CV line) is done; every feature in `feature_list.json` is done.
 
-- Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax). 629 tests pass.
+- Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax). 648 tests pass.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-10, rate 11.56, status ok.
