@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.parse import unquote
 
+import openpyxl
 import pytest
 
 import build_daily as bd
@@ -194,3 +195,12 @@ def test_the_cv_line():
     with_tax = {r["year"]: r["premium_with_tax_avg"] for r in query("03_premium.sql")}
     assert (with_tax["2025"], with_tax["2026"]) == (20.94, 42.37)
     assert same(numbers(line)) <= same(numbers(read(ROOT / "analysis" / "findings.md")))
+
+
+def test_the_excel_files_name_nobody():
+    # Excel writes the name of the Windows user into the file at every save: take it out again before a commit.
+    books = sorted(ROOT.glob("labeling/*.xlsx"))
+    assert len(books) == 2
+    for book in books:
+        properties = openpyxl.load_workbook(book, read_only=True).properties
+        assert (properties.creator, properties.lastModifiedBy) == ("openpyxl", None), book.name
