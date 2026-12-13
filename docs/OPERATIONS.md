@@ -105,10 +105,7 @@ Each run:
    store are not lost;
 4. runs `src/build_daily.py --update-report` (daily index, official rates, failure log,
    `data/clean/status.json`, the public page's `docs/data/*.json`, and the report in this file);
-5. commits `data/`, `docs/data/` and `docs/OPERATIONS.md` as `github-actions[bot]` with the message
-   `Scheduled update <date and time UTC>`, **only if something changed** (a new `status.json` or
-   `meta.json` alone is not committed), then `git pull --rebase` and `git push`;
-6. health check, `src/check_health.py` (limits in `config.yaml`), with a message naming each
+5. health check, `src/check_health.py` (limits in `config.yaml`), with a message naming each
    channel's newest post and the last day with a price:
    - fails if **no** channel has a post newer than 26 hours (`health_max_silence_hours`);
    - fails if the last day with a price is more than 4 days back, Tripoli time
@@ -121,7 +118,17 @@ Each run:
    - fails if the newest official rate was refused because it jumped (see *The official rate* under *Daily index*);
    - warns, without failing, if one channel has no post newer than 72 hours
      (`health_channel_warn_hours`); the warning shows on the run's page;
-7. fails (red) if `fetch.py` failed in step 3.
+6. hands the files to the second job, `push`, which commits `data/`, `docs/data/` and `docs/OPERATIONS.md` as
+   `github-actions[bot]` with the message `Scheduled update <date and time UTC>`, **only if something changed** (a new
+   `status.json` or `meta.json` alone is not committed), then `git pull --rebase` and `git push`;
+7. fails (red), after the push, if `fetch.py` or the health check failed.
+
+**Two jobs, so that the packages never meet the write token.** A package that somebody has taken over could leave a git
+hook or a changed program behind, and wait for the push. So the first job (`build`; `report` in `weekly.yml`) installs the
+packages with read access only, and `push` runs on a machine of its own where nothing is installed and no cache is read.
+`push` takes from the first job only the files in the places named in step 6, and stops if one is a link or hidden.
+`tests/test_push_job.py` runs its scripts with hooks planted in the first job. What this does not stop: a package
+taken over could still put false numbers in the data files themselves.
 
 **Run it by hand:** on GitHub, Actions → *Daily update* → *Run workflow*, or
 
@@ -626,7 +633,7 @@ not said at all; the wording the prompt asks for ("highest daily rate", rates wi
 about 0 flagged days). The prompt asks for digits and explains every fact, and the table above the text is always right.
 
 **The key** is the GitHub secret `GEMINI_API_KEY` (Settings > Secrets and variables > Actions), given to
-the one step that calls the API. It is never in a file.
+the one step that calls the API. It is never in a file, and the job that pushes the report never gets it.
 
 ## Power BI
 

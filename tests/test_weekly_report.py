@@ -541,13 +541,9 @@ def test_the_prompt_asks_for_the_agreed_wording(asked, gone):
 def test_the_workflow_gives_the_key_to_one_step_only():
     text = (ROOT / ".github" / "workflows" / "weekly.yml").read_text(encoding="utf-8")
     flow = yaml.safe_load(text)
-    assert flow["permissions"] == {"contents": "write"} and "permissions" not in flow["jobs"]["report"]
     steps = flow["jobs"]["report"]["steps"]
     assert [s["name"] for s in steps if "secrets." in json.dumps(s)] == ["Write the report"]
-    assert [s["name"] for s in steps if "github.token" in json.dumps(s)] == ["Commit and push if there is a new report"]
-    assert "env" not in flow and "env" not in flow["jobs"]["report"]
-    assert steps[0]["with"]["persist-credentials"] is False
-    assert all("${{" not in s.get("run", "") for s in steps)               # no input goes into a script's text
+    assert "env" not in flow["jobs"]["report"]                              # the push job: tests/test_push_job.py
     schedule = flow[True]["schedule"]                                        # YAML reads the key "on" as true
     # Monday 11:37 in Libya (UTC+2), then two backups at 13:37 and 17:37: GitHub skips scheduled runs.
     crons = [s["cron"] for s in schedule]

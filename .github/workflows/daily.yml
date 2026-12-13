@@ -9,8 +9,10 @@ on:
     - cron: "17 */2 * * *"
   workflow_dispatch: {}
 
+# Two jobs, so that the code from outside (the packages) and the right to write never meet: "build" installs, tests,
+# fetches and builds with read access; "push", on a machine of its own, copies the files, commits and pushes.
 permissions:
-  contents: write
+  contents: read
 
 # One run at a time; a run that starts while another is going waits for it.
 concurrency:
@@ -18,16 +20,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  update:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      fetch: ${{ steps.fetch.outputs.exit_code }}
+      health: ${{ steps.health.outputs.exit_code }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0  # full history, so "git pull --rebase" always finds the common commit
-          # Do not leave the write token in .git/config: the tests, fetch.py and every installed
-          # package would be able to read it. Only the push below gets it.
           persist-credentials: false
 
       - name: Set up Python 3.12
@@ -44,23 +46,73 @@ jobs:
 
       - name: Fetch new posts
         id: fetch
-        # A failed fetch still keeps what it stored: note the exit code, go on, fail at the end.
+        # A failed fetch still keeps what it stored: note the exit code, go on; the push job fails at its end.
         run: |
           set +e
           python src/fetch.py
           code=$?
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
           if [ "$code" -ne 0 ]; then
-            echo "::error::fetch.py exited with $code. Going on so that what it fetched is kept; the job fails at the end."
+            echo "::error::fetch.py exited with $code. Going on so that what it fetched is kept; the run fails at the end."
           fi
 
       - name: Build the daily index
         run: python src/build_daily.py --update-report
 
-      - name: Commit and push if anything changed
-        env:
-          PUSH_TOKEN: ${{ github.token }}
+      # Fails if no channel posted in 26 hours or no price was read for 4 days; warns if one channel
+      # is silent for 72 hours (limits in config.yaml). The new data is pushed all the same, then the run fails.
+      - name: Health check (new posts, new prices)
+        id: health
         run: |
+          set +e
+          python src/check_health.py
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the files to the push job
+        uses: actions/upload-artifact@v7
+        with:
+          name: data
+          path: |
+            data
+            docs/data
+            docs/OPERATIONS.md
+          if-no-files-found: error
+          retention-days: 1
+
+  push:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # Nothing is installed here, and no cache is read: git and the shell of the machine only.
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # full history, so "git pull --rebase" always finds the common commit
+          persist-credentials: false  # only the push below gets the token
+
+      - name: Get the files of the build job
+        uses: actions/download-artifact@v8
+        with:
+          name: data
+          path: ${{ runner.temp }}/new
+
+      - name: Commit if anything changed
+        id: commit
+        env:
+          NEW: ${{ runner.temp }}/new
+        run: |
+          # The other job ran code from outside, so its files are not trusted: plain files only (a hidden one could be
+          # a git setting), and only to the places named here.
+          if [ -n "$(find "$NEW" -mindepth 1 \( -type l -o -name '.*' \) -print -quit)" ]; then
+            echo "::error::The files of the other job hold a link or a hidden file. Nothing is pushed."
+            exit 1
+          fi
+          cp -r "$NEW/data/." data/
+          cp -r "$NEW/docs/data/." docs/data/
+          cp "$NEW/docs/OPERATIONS.md" docs/OPERATIONS.md
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A data docs/data docs/OPERATIONS.md
@@ -68,23 +120,35 @@ jobs:
           # are not worth a commit.
           if git diff --cached --quiet -- . ':(exclude)data/clean/status.json' ':(exclude)docs/data/meta.json'; then
             echo "Nothing new to commit."
-            git reset -q
             exit 0
           fi
           git commit -q -m "Scheduled update $(date -u '+%Y-%m-%d %H:%M UTC')"
+          echo "new=true" >> "$GITHUB_OUTPUT"
+
+      - name: Push
+        if: steps.commit.outputs.new == 'true'
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+        run: |
           # The token goes to these two git commands only (GitHub masks it in the log).
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)"
           git -c "http.https://github.com/.extraheader=$auth" pull --rebase
           git -c "http.https://github.com/.extraheader=$auth" push
           git log -1 --stat
 
-      # Fails if no channel posted in 26 hours or no price was read for 4 days; warns if one channel
-      # is silent for 72 hours (limits in config.yaml).
-      - name: Health check (new posts, new prices)
-        run: python src/check_health.py
-
-      - name: Fail if fetch failed
-        if: ${{ !cancelled() && steps.fetch.outcome == 'success' && steps.fetch.outputs.exit_code != '0' }}
+      - name: Fail if the fetch or the health check failed
+        if: ${{ !cancelled() }}
+        env:
+          FETCH: ${{ needs.build.outputs.fetch }}
+          HEALTH: ${{ needs.build.outputs.health }}
         run: |
-          echo "::error::fetch.py failed (exit code ${{ steps.fetch.outputs.exit_code }}). See the 'Fetch new posts' step."
-          exit 1
+          failed=0
+          if [ "$FETCH" != "0" ]; then
+            echo "::error::fetch.py failed. See the step 'Fetch new posts' of the build job."
+            failed=1
+          fi
+          if [ "$HEALTH" != "0" ]; then
+            echo "::error::The health check failed. See the step 'Health check' of the build job."
+            failed=1
+          fi
+          exit "$failed"

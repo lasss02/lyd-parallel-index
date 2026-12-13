@@ -1,5 +1,6 @@
 """The daily workflow: its schedule, and that a run with no new data makes no commit."""
 
+import os
 import re
 import shlex
 import subprocess
@@ -8,9 +9,12 @@ from pathlib import Path
 import pytest
 import yaml
 
+from test_push_job import bash
+
 ROOT = Path(__file__).resolve().parents[1]
 FLOW = yaml.safe_load((ROOT / ".github" / "workflows" / "daily.yml").read_text(encoding="utf-8"))
-COMMIT, = [s["run"] for s in FLOW["jobs"]["update"]["steps"] if s["name"] == "Commit and push if anything changed"]
+BUILD, PUSH = (FLOW["jobs"][job]["steps"] for job in ("build", "push"))
+COMMIT, = [s["run"] for s in PUSH if s["name"] == "Commit if anything changed"]
 
 
 def test_it_is_asked_for_every_two_hours_one_run_at_a_time():
@@ -50,3 +54,15 @@ def test_a_commit_only_when_data_changed(repo, changed, commits):
     subprocess.run(shlex.split(add), cwd=repo, check=True)
     assert (subprocess.run(shlex.split(nothing_new), cwd=repo).returncode == 1) is commits
     assert COMMIT.index(nothing_new) < COMMIT.index("exit 0") < COMMIT.index("git commit")
+
+
+@pytest.mark.parametrize("fetch, health, code", [("0", "0", 0), ("1", "0", 1), ("0", "1", 1), ("", "0", 1), ("0", "", 1)])
+def test_the_run_fails_after_the_push_if_the_fetch_or_the_health_check_failed(fetch, health, code):
+    assert [s["name"] for s in PUSH[-2:]] == ["Push", "Fail if the fetch or the health check failed"]
+    last = PUSH[-1]
+    assert last["if"] == "${{ !cancelled() }}"
+    assert last["env"] == {"FETCH": "${{ needs.build.outputs.fetch }}", "HEALTH": "${{ needs.build.outputs.health }}"}
+    assert FLOW["jobs"]["build"]["outputs"] == {name: f"${{{{ steps.{name}.outputs.exit_code }}}}" for name in ("fetch", "health")}
+    assert all('exit_code=$' in s["run"] for s in BUILD if s.get("id") in ("fetch", "health"))
+    done = subprocess.run([bash(), "-e", "-c", last["run"]], env={**os.environ, "FETCH": fetch, "HEALTH": health}, capture_output=True, text=True)
+    assert done.returncode == code and ("::error::" in done.stdout) is bool(code)
