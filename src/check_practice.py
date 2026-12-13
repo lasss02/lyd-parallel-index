@@ -136,7 +136,7 @@ def compare(mine: tuple[list[str], list[tuple]], theirs: tuple[list[str], list[t
     """What differs, in plain words; empty if the same."""
     my_cols, my_rows = mine
     cols, rows = theirs
-    rows = [dict(zip(cols, r)) for r in rows]
+    rows = [dict(zip(cols, r, strict=True)) for r in rows]
     rows = [r for r in rows if all(r.get(c) == v for c, v in original.keep.items())]
 
     unknown = [c for c in my_cols if c not in cols]
@@ -147,7 +147,7 @@ def compare(mine: tuple[list[str], list[tuple]], theirs: tuple[list[str], list[t
         return [f"لازم يكون فيه عمود «{original.key}» باش نقارنوا كل سطر بسطره في الأصلية."]
 
     diffs = []
-    mine_by_key = {dict(zip(my_cols, r))[original.key]: dict(zip(my_cols, r)) for r in my_rows}
+    mine_by_key = {dict(zip(my_cols, r, strict=True))[original.key]: dict(zip(my_cols, r, strict=True)) for r in my_rows}
     theirs_by_key = {r[original.key]: r for r in rows}
     if len(mine_by_key) != len(my_rows):
         diffs.append(f"نفس قيمة «{original.key}» طالعة في أكثر من سطر: عندك {len(my_rows)} سطور، "
@@ -165,7 +165,7 @@ def compare(mine: tuple[list[str], list[tuple]], theirs: tuple[list[str], list[t
                     diffs.append(f"{run_sql._cell(key)} / {c}: عندك {run_sql._cell(mine_by_key[key][c]) or 'NULL'}، "
                                  f"والأصلية {run_sql._cell(r[c]) or 'NULL'}")
     if not diffs:
-        my_order = [dict(zip(my_cols, r))[original.key] for r in my_rows]
+        my_order = [dict(zip(my_cols, r, strict=True))[original.key] for r in my_rows]
         their_order = [r[original.key] for r in rows]
         if my_order != their_order:
             diffs.append("الأرقام صح، لكن ترتيب السطور مش زي الأصلية: عندك "

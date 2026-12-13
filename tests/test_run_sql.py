@@ -130,7 +130,7 @@ def test_today_is_left_out_of_every_query(small_daily, sql_file):
     assert rows and date(2026, 1, 16) not in cells and "2026-01-16" not in cells
     # Today's rate (99), premium (999) and the jump to it (+942%) are all >= 99; no other value
     # is (the year column aside, and a share of 100%: every made-up day goes up).
-    numbers = [v for row in rows for c, v in zip(columns, row)
+    numbers = [v for row in rows for c, v in zip(columns, row, strict=True)
                if c not in ("year", "up_share_pct") and isinstance(v, (int, float))]
     assert numbers and all(v < 99 for v in numbers)
     # As if run a day later, the 16th is complete and shows up.
@@ -218,7 +218,7 @@ def test_premium_by_tax_period_matches_pandas():
     df["tax"] = ((df["official_with_tax"] / df["official_base"] - 1) * 100).round(1)
     tax_end = pd.Timestamp("2026-02-27")             # the regime event with tax_pct 0
     df["period"] = [f"tax {t:g}%" if t > 0 else "before the tax" if d < tax_end else "after the tax ended"
-                    for t, d in zip(df["tax"], df["date"])]
+                    for t, d in zip(df["tax"], df["date"], strict=True)]
     got = run("05_premium_by_tax_period.sql").set_index("period")
     assert got.index.tolist() == ["before the tax", "tax 27%", "tax 20%", "tax 15%", "after the tax ended"]
     # (the DataFrame turns the SQL NULL of "before the tax" into NaN)
@@ -239,8 +239,8 @@ def test_a_tax_no_event_lists_shows_with_no_event_date(small_daily, tmp_path):
     events.write_text("date,event,tax_pct,devaluation_pct,keyword,source\n"
                       "2026-01-18,tax ended,0,,x,news\n", encoding="utf-8")
     columns, rows = rs.run(ROOT / "sql" / "05_premium_by_tax_period.sql", small_daily, date(2026, 1, 16), events)
-    assert [dict(zip(columns, r))["period"] for r in rows] == ["tax 15%"]
-    assert dict(zip(columns, rows[0]))["event_date"] is None
+    assert [dict(zip(columns, r, strict=True))["period"] for r in rows] == ["tax 15%"]
+    assert dict(zip(columns, rows[0], strict=True))["event_date"] is None
 
 
 def test_weekday_matches_pandas():
@@ -270,7 +270,7 @@ def test_event_windows_match_pandas():
     df = df[df["date"] < pd.Timestamp(TODAY)]
     rel = (df["date"] - pd.Timestamp("2026-01-18")).dt.days
     got = run("06_event_jan2026.sql")
-    assert list(zip(got["window_days"], got["period"])) == [(14, "before"), (14, "after"), (30, "before"), (30, "after")]
+    assert list(zip(got["window_days"], got["period"], strict=True)) == [(14, "before"), (14, "after"), (30, "before"), (30, "after")]
     for n in (14, 30):
         periods = {"before": df[rel.between(-n, -1)], "after": df[rel.between(1, n)]}  # day 0 in neither
         for period, g in periods.items():
@@ -410,7 +410,7 @@ def test_08_leaves_out_today(tmp_path):
         columns, got = rs.run(sql_file, path, date(2026, 4, 5))
         cells = [v for row in got for v in row]
         assert got and date(2026, 4, 5) not in cells and 0.5 not in cells, sql_file.name
-        assert all(v > 7 for c, v in zip(columns * len(got), cells)
+        assert all(v > 7 for c, v in zip(columns * len(got), cells, strict=True)
                    if c in ("from_rate", "to_rate", "trough", "min_rate", "trend_to", "rate_on") and v is not None), sql_file.name
         assert rs.run(sql_file, path, date(2026, 4, 6))[1] != got, sql_file.name    # a day later it counts
 
@@ -502,7 +502,7 @@ def test_weekly_matches_pandas():
     expected = df.groupby(week)["rate"].agg(["mean", "min", "max", "count"])
     got = run("08_injection_weekly.sql")
     assert [pd.Timestamp(w) for w in got["week"]] == list(expected.index)
-    for (_, row), (_, e) in zip(got.iterrows(), expected.iterrows()):
+    for (_, row), (_, e) in zip(got.iterrows(), expected.iterrows(), strict=True):
         assert row["avg_rate"] == rounded(e["mean"], 4)
         assert (row["min_rate"], row["max_rate"], row["days_with_price"]) == (e["min"], e["max"], e["count"])
 
@@ -539,7 +539,7 @@ def test_cheque_monthly_matches_pandas():
     g = df.groupby(df["date"].dt.to_period("M"))
     got = run_09("09_cheque_monthly.sql")
     assert [pd.Timestamp(m).to_period("M") for m in got["month"]] == list(g.size().index)
-    for (_, row), (_, e) in zip(got.iterrows(), g):
+    for (_, row), (_, e) in zip(got.iterrows(), g, strict=True):
         cash, cheque = e["rate"].mean(), e["cheque_rate"].mean()
         assert row["days"] == len(e)
         assert (row["cash_avg"], row["cheque_avg"]) == (rounded(cash, 4), rounded(cheque, 4))
@@ -567,7 +567,7 @@ def test_cheque_periods_match_pandas():
 def test_cheque_numbers_are_the_ones_reported():
     # analysis/findings.md, section 8
     monthly = run_09("09_cheque_monthly.sql")
-    gap = {pd.Timestamp(m).strftime("%Y-%m"): (d, g) for m, d, g in zip(monthly["month"], monthly["days"], monthly["gap_pct"])}
+    gap = {pd.Timestamp(m).strftime("%Y-%m"): (d, g) for m, d, g in zip(monthly["month"], monthly["days"], monthly["gap_pct"], strict=True)}
     assert gap["2025-10"] == (6, 17.99) and gap["2026-01"] == (6, 15.92) and gap["2026-03"] == (5, 7.97)
     assert gap["2026-04"] == (22, 3.93) and gap["2026-06"] == (22, 1.98)
     assert "2025-11" not in gap and "2025-12" not in gap and min(gap) == "2025-10"
@@ -675,7 +675,7 @@ def test_the_power_bi_numbers_are_the_ones_reported():
     assert tuple(premium.loc["2026", ["premium_avg", "premium_with_tax_avg"]]) == (45.94, 42.57)
     assert tuple(premium.loc["all", ["premium_avg", "premium_with_tax_avg"]]) == (34.64, 23.68)
     monthly = run("09_cheque_monthly.sql", DAILY, TODAY_10)
-    gap = {pd.Timestamp(m).strftime("%Y-%m"): g for m, g in zip(monthly["month"], monthly["gap_pct"])}
+    gap = {pd.Timestamp(m).strftime("%Y-%m"): g for m, g in zip(monthly["month"], monthly["gap_pct"], strict=True)}
     assert (gap["2025-10"], gap["2026-04"]) == (17.99, 3.93)
     total = run("10_cheque_all_days.sql", DAILY, TODAY_10).iloc[0]
     assert (total["days"], total["gap_pct"]) == (227, 3.21)
@@ -689,7 +689,7 @@ def test_the_power_bi_numbers_are_the_ones_reported():
 def facts_11(today: date, daily: Path = DAILY, events: Path = rs.DEFAULT_EVENTS) -> dict:
     columns, rows = rs.run(ROOT / "sql" / "11_weekly_facts.sql", daily, today, events)
     assert len(rows) == 1
-    return dict(zip(columns, rows[0]))
+    return dict(zip(columns, rows[0], strict=True))
 
 
 def test_weekly_facts_match_pandas():
@@ -707,7 +707,7 @@ def test_weekly_facts_match_pandas():
         rate, premium, both = week["rate"].dropna(), week["premium_with_tax_pct"].dropna(), week.dropna(subset=["rate", "cheque_rate"])
         con.execute(f"SET VARIABLE today = DATE '{(monday + pd.Timedelta(days=7)).date()}'")
         cur = con.execute(sql)
-        got = dict(zip([d[0] for d in cur.description], cur.fetchone()))
+        got = dict(zip([d[0] for d in cur.description], cur.fetchone(), strict=True))
         iso = monday.isocalendar()
         assert got["week"] == f"{iso.year}-W{iso.week:02d}"
         assert (got["week_start"], got["week_end"]) == (days[0].date(), days[-1].date())

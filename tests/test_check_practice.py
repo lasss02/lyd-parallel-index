@@ -122,7 +122,7 @@ def test_the_08_practice_has_five_blanks_each_with_its_hint():
     left = cp.blanks(sql)
     assert len(left) == 5
     # In the file the blanks come as 2 (avg), 3 (min/max), 1 (date), 4 (group), 5 (order).
-    for k, n in zip([2, 3, 1, 4, 5], left):
+    for k, n in zip([2, 3, 1, 4, 5], left, strict=True):
         above = "\n".join(lines[max(0, n - 4):n - 1])
         assert f"فراغ {k}" in above
     assert "BETWEEN" in "\n".join(lines[left[2] - 4:left[2]])
@@ -176,7 +176,7 @@ def test_the_09_practice_has_six_blanks_each_with_its_hint():
     left = cp.blanks(sql)
     assert len(left) == 6
     # In the file the blanks come as 1 (month), 3 (averages), 4 (gap), 2 (where), 5 (group), 6 (order).
-    for k, n in zip([1, 3, 4, 2, 5, 6], left):
+    for k, n in zip([1, 3, 4, 2, 5, 6], left, strict=True):
         above = "\n".join(lines[max(0, n - 4):n - 1])
         assert f"فراغ {k}" in above
     for name in ("month", "days", "cash_avg", "cheque_avg", "gap_pct"):

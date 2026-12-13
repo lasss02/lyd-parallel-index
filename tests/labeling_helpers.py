@@ -54,7 +54,7 @@ def synthetic_records(filler_per_stratum: int = 6, skip_strata=()) -> list[dict]
             recs.append(record(ch, mid, mid_year_utc(year, n), f"الدولار=7.{n:02d}"))
             mid += 1
     usable = [st for st in STRATA if st not in skip_strata]
-    for i, (name, text) in enumerate(HARD_TEXTS.items()):
+    for i, text in enumerate(HARD_TEXTS.values()):
         ch, year = usable[i % len(usable)]
         recs.append(record(ch, 1000 + i, mid_year_utc(year, 20), text))
     return recs

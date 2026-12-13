@@ -1,0 +1,7 @@
+# The linter of .github/workflows/ci.yml.
+target-version = "py312"
+line-length = 130
+
+[lint]
+# E9: the file cannot be read as Python. F: unused or undefined names. B: likely bugs.
+select = ["E9", "F", "B"]

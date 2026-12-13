@@ -90,7 +90,7 @@ def test_workbook_holds_the_program_value_and_leaves_the_answers_empty(tmp_path)
     assert tuple(header) == A.COLUMNS
     for i, audit in enumerate(rows):
         r = A.FIRST_DATA_ROW + i
-        get = lambda name: ws[f"{A.column_letter(name)}{r}"]
+        get = lambda name, r=r: ws[f"{A.column_letter(name)}{r}"]
         assert get("row").value == i + 1
         assert (get("channel").value, get("message_id").value) == (audit.price.channel, audit.price.message_id)
         assert get("field").value == audit.price.instrument and get("value").value == audit.price.value

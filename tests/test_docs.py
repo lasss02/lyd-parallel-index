@@ -152,7 +152,7 @@ def test_percentages_have_two_decimals():
 
 def query(name: str) -> list[dict]:
     columns, rows = rs.run(ROOT / "sql" / name, ROOT / "data" / "clean" / "daily.csv", date(2026, 12, 9))
-    return [dict(zip(columns, row)) for row in rows]
+    return [dict(zip(columns, row, strict=True)) for row in rows]
 
 
 def test_the_three_results_are_what_their_queries_give():

@@ -142,6 +142,18 @@ gh run watch
 `git pull` before any work.** Two machines writing `data/raw` would give two copies of new posts in
 different commits and merge conflicts.
 
+### Checks on every push
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request: [ruff](https://docs.astral.sh/ruff/) with
+the rules in `ruff.toml` (E9 syntax, F unused or undefined names, B likely bugs), then `pytest`. It has read-only access
+and no secret. The daily job's own commits do not start it (GitHub does not start a workflow for a push made with the
+job's token); that job runs the tests itself. By hand, with the version named in `ci.yml`:
+
+```powershell
+.venv\Scripts\python.exe -m pip install ruff==0.17.7
+.venv\Scripts\python.exe -m ruff check .
+```
+
 ## Public page
 
 https://lasss02.github.io/lyd-parallel-index/ is served by GitHub Pages from `docs/` on `main`.
@@ -681,10 +693,13 @@ sql/                        the analysis queries (see Analysis); sql/practice/ t
 src/check_practice.py       check a filled-in practice query against the original
 analysis/findings.md        the answers, with the query each number comes from
 .github/workflows/daily.yml the scheduled run on GitHub Actions (see Automation)
+.github/workflows/ci.yml    ruff and the tests on every push (see Checks on every push)
+ruff.toml                   the linter's rules
 src/weekly_report.py        last week's numbers + two AI paragraphs -> reports/weekly/ (see Weekly report)
 src/report_check.py         refuse a paragraph with a number that is not a fact, or a causal claim
 .github/workflows/weekly.yml the Monday run that writes the weekly report
 reports/weekly/             one report per ISO week, YYYY-Www.md (written by the workflow)
+LICENSE                     MIT, for the code (see Licence)
 config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages,
                             the health check limits (health_*), every limit of the daily index (daily:),
                             and the weekly report's model (weekly:)

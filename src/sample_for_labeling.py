@@ -50,7 +50,6 @@ from labeling import (
     FILL_COLUMNS,
     FIRST_DATA_ROW,
     HEADER_ROW,
-    INFO_COLUMNS,
     KINDS,
     PRICE_MAX,
     PRICE_MIN,

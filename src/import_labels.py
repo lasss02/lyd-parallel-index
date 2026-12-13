@@ -101,7 +101,7 @@ def read_labels(xlsx: Path) -> tuple[list[dict], list[str]]:
     seen_posts: set[tuple[str, int]] = set()
     for offset, values in enumerate(sheet_rows[1:]):
         excel_row = FIRST_DATA_ROW + offset
-        cell = dict(zip(COLUMNS, values))
+        cell = dict(zip(COLUMNS, values, strict=True))
         if all(_blank(v) for v in values):
             continue  # trailing empty rows
         where = f"row {cell['row']} (sheet line {excel_row})"

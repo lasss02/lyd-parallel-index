@@ -612,10 +612,10 @@ def build(posts, settings: Settings, events: list[RegimeEvent]) -> BuildResult:
             ("level_shift", f"{band}; the second day in a row mostly outside the band on this side: "
                             f"taken as the new level")
             if band and shifted and (q.value > mid) == (side > 0) else ("band", band)
-            for q, band in zip(day_quotes, band_reasons)
+            for q, band in zip(day_quotes, band_reasons, strict=True)
         ]
-        kept = [q for q, (check, reason) in zip(day_quotes, band_checks) if check == "level_shift" or reason is None]
-        for q, band_check in zip(day_quotes, band_checks):
+        kept = [q for q, (check, reason) in zip(day_quotes, band_checks, strict=True) if check == "level_shift" or reason is None]
+        for q, band_check in zip(day_quotes, band_checks, strict=True):
             confirmed = any(o.source != q.source and _pct(o.value, q.value) <= settings.agree_pct
                             for o in kept)
             for check, reason in (

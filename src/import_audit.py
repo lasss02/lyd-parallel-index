@@ -105,7 +105,7 @@ def read_audit(xlsx: Path) -> tuple[list[dict], list[str]]:
     seen_rows: set[int] = set()
     seen_prices: set[tuple] = set()
     for offset, values in enumerate(sheet_rows[1:]):
-        cell = dict(zip(COLUMNS, values))
+        cell = dict(zip(COLUMNS, values, strict=True))
         if all(_blank(v) for v in values):
             continue  # trailing empty rows
         where = f"row {cell['row']} (sheet line {FIRST_DATA_ROW + offset})"

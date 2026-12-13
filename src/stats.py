@@ -42,7 +42,7 @@ def load_post_dates(raw_dir: Path, tz: ZoneInfo) -> dict[str, dict[int, date]]:
 def channel_stats(days_by_post: dict[int, date]) -> dict:
     days = sorted(set(days_by_post.values()))
     gap, gap_from, gap_to = 0, None, None
-    for prev, cur in zip(days, days[1:]):
+    for prev, cur in zip(days, days[1:], strict=False):
         empty_days = (cur - prev).days - 1  # whole days with no post in between
         if empty_days > gap:
             gap, gap_from, gap_to = empty_days, prev, cur

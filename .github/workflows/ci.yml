@@ -1,0 +1,37 @@
+# Every push to main and every pull request: the linter and the tests. It can read the repository, nothing else.
+# See "Checks on every push" in docs/OPERATIONS.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install requirements
+        # ruff is only for this check, so it is not in requirements.txt, which the daily job installs.
+        run: pip install -r requirements.txt ruff==0.17.7
+
+      - name: Lint
+        run: ruff check --output-format=github .
+
+      - name: Run tests
+        run: python -m pytest -q
