@@ -114,6 +114,7 @@
   .card .value { margin: 6px 0 2px; font-size: 1.75rem; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
   .card .value small { font-size: 0.9rem; font-weight: 500; color: var(--ink-2); }
   .card .sub { margin: 0; font-size: 0.875rem; color: var(--ink-2); }
+  .card .single { margin: 8px 0 0; font-size: 0.875rem; font-weight: 600; color: var(--warning-ink); }
 
   .status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
   .status svg { flex: none; }
@@ -224,6 +225,7 @@
         <h3>Close, last complete day</h3>
         <p class="value" id="c-rate">—</p>
         <p class="sub" id="c-date">Loading…</p>
+        <p class="single" id="c-single" hidden>Single source, not confirmed<br><span lang="ar" dir="rtl">مصدر واحد، غير مؤكد</span></p>
       </div>
       <div class="card">
         <h3>Premium over official</h3>
@@ -343,7 +345,7 @@
   const RANGES = { "3M": 92, "1Y": 366, "All": null };
   const STATUS = {
     confirmed: { label: "Confirmed", meaning: "Two independent sources agree within 2%." },
-    ok:        { label: "OK", meaning: "One source, every check passed." },
+    ok:        { label: "OK", meaning: "One source, not confirmed; every check passed." },
     flagged:   { label: "Flagged", meaning: "A check flagged a price, or the sources disagree." },
     no_data:   { label: "No data", meaning: "No price that day; no number is made up." },
   };
@@ -422,6 +424,7 @@
     }
     $("c-rate").replaceChildren(fmtRate(last.rate), " ", el("small", { text: "LYD" }));
     $("c-date").textContent = dayFmt.format(dayMs(last.date)) + ". Today's rate appears once the day is over.";
+    $("c-single").hidden = last.sources_independent !== 1;
     $("c-premium").textContent = fmtPct(last.premium_pct);
     $("c-premium-sub").textContent = last.premium_pct == null
       ? "No current official rate for that day."

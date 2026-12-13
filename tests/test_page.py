@@ -126,3 +126,13 @@ def test_the_chart_library_connection_opens_early():
 
 def test_numbers_are_formatted_with_intl():
     assert "toFixed" not in HTML and "shareFmt.format(audit.wilson_low)" in HTML
+
+
+def test_a_close_from_one_source_says_so_in_both_languages():
+    note = re.search(r'<p class="single" id="c-single" hidden>(.+?)</p>', HTML, re.DOTALL).group(1)   # hidden until the data says 1
+    assert "Single source, not confirmed" in note
+    assert '<span lang="ar" dir="rtl">مصدر واحد، غير مؤكد</span>' in note
+    assert '$("c-single").hidden = last.sources_independent !== 1;' in HTML
+    assert HTML.index('id="c-rate"') < HTML.index('id="c-single"') < HTML.index('id="c-premium"')       # in the card of the rate
+    assert 'ok:        { label: "OK", meaning: "One source, not confirmed; every check passed." }' in HTML
+    assert "--warning-ink" in rule(".card .single")
