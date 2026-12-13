@@ -2,10 +2,10 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-12
+**Last Updated:** 2026-12-13
 **Active Feature:** none. `feat-012` (README and CV line) is done; every feature in `feature_list.json` is done.
 
-- Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax). 648 tests pass.
+- Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax), and batch 1 of the security review. 689 tests pass.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-10, rate 11.56, status ok.
@@ -29,6 +29,7 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 
 | 11 | Weekly report: `sql/11_weekly_facts.sql`, `src/weekly_report.py` (Gemini), `src/report_check.py` (numbers and causal words), `weekly.yml` every Monday | 2026-W49: close 11.53, +1.86%, premium 74.75%; 206 weeks match pandas; first real text accepted on the first attempt |
 | 12 | Short README (three results), details moved to `docs/OPERATIONS.md`, no channel links, link preview image, page fixes, direction of the week in the weekly report, CV line | 206 weeks: 121 up, 83 down, 1 flat, 1 with no week before |
+| Security review, batch 1 (2026-12-13) | Official jump limit and tax 0-100, "single source" on the page, masking version 2, key as `***` in API errors, made-up phone examples, names out of the Excel files, licences, `ci.yml` with ruff | 8 commits (7400b8e to e76888b); `daily.csv` unchanged by them; 0 of 21,267 stored lines would change under masking version 2; CI 49109943706 and daily 49109958420 green; the bot pushed bf1d355 under the new ruleset |
 
 ## CV line
 
@@ -74,6 +75,13 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 ## Known Open Limits (Blockers / Risks)
 
+- **Security review, not done yet** (the user has not chosen them): split the jobs of the workflows so that installed packages
+  never share a job with the write token; requirements locked with hashes; actions pinned to a commit; a Content Security
+  Policy for the page.
+- **A phone number from a post is still in the git history** (code examples until 896c052, 2026-12-13). The history is not
+  rewritten: the ruleset forbids it, and the channel published the number itself.
+- **An official rate that moves over 5% is refused** until the event is added to `data/ref/regime_events.csv`; the health check
+  fails meanwhile and says so ([docs/OPERATIONS.md](docs/OPERATIONS.md)).
 - **The scheduled Monday run of the weekly report has not happened yet**: both real reports (2026-W49,
   2026-12-12) were started by hand. The first scheduled one is due 2026-12-14 (week 2026-W50). A
   rejected text and a week with an event were seen only in tests, not from the real model. Nor was the
@@ -122,6 +130,9 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 ## Decisions
 
+- 2026-12-13 (the user's): code under MIT, holder "lasss02"; computed data under CC BY 4.0; post texts not covered. Masking
+  version 2 is for new posts only, `data/raw/` is not edited. `labeling/*.xlsx`: take the name out after every save in Excel
+  (`tests/test_docs.py` fails if it is there).
 - 2026-12-12 (session 12), **the rule for numbers in README.md** (the user's): the numbers of the results come from SQL
   and are in `analysis/findings.md`; the numbers about the quality of the data come from a file in `data/`, with a link
   to that file next to the number. `tests/test_docs.py` (`unsourced`, `QUALITY`) refuses any other number. For this the
