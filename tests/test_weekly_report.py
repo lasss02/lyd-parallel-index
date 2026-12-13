@@ -420,6 +420,13 @@ def test_a_lasting_failure_stops(answers, calls_made, message, capsys):
     assert KEY not in str(exc.value) and KEY not in capsys.readouterr().out
 
 
+def test_no_part_of_the_key_is_left_where_a_long_message_is_cut():
+    post, _ = post_with(Answer(403, {"error": {"message": "x" * 290 + KEY}}))
+    with pytest.raises(wr.ApiError) as exc:
+        wr.ask_gemini("facts", KEY, "gemini-x", post, never)
+    assert KEY[:5] not in str(exc.value) and "x***" in str(exc.value)
+
+
 @pytest.mark.parametrize("answer", [completed("half", "incomplete"), Answer(200, None), Answer(200, {}), Answer(200, [1])])
 def test_an_unusable_answer_is_a_rejected_text(answer):
     post, _ = post_with(answer)
@@ -449,6 +456,10 @@ ERRORS = {
     "unfinished reply": (lambda: gemini(*[completed("half", "incomplete")] * 2), "the model did not finish its reply"),
     "unreadable reply": (lambda: gemini(*[Answer(200, None)] * 2), "the reply could not be read"),
     "not two paragraphs": (lambda: gemini(*[completed("not json")] * 2), "the reply was not the two paragraphs asked for"),
+    # Google quotes the key in some errors. 429: the message is printed at every wait, and once more at the end.
+    "key in the error": (lambda: gemini(*[Answer(429, {"error": {"message": f"Consumer 'api_key:{KEY}' has been suspended."}})] * 3),
+                         "HTTP 429: Consumer 'api_key:***' has been suspended."),
+    "key in the status": (lambda: gemini(*[completed("half", KEY)] * 2), "the model did not finish its reply (status ***)"),
     "rejected, then 500": (lambda: rejected_then(*[Answer(500)] * 3), "HTTP 500"),
     "rejected, then unfinished": (lambda: rejected_then(completed("half", "incomplete")), "the model did not finish its reply"),
 }

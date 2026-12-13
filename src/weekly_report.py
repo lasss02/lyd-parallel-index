@@ -181,12 +181,17 @@ def load_model(config: Path) -> str:
     return model
 
 
-def _api_message(response: requests.Response) -> str:
-    """The API's own words for the error, without assuming its shape."""
+def _without_key(text: str, key: str) -> str:
+    """For every text of the API that may be printed. Before any cut, or a part of the key could stay."""
+    return text.replace(key, "***")
+
+
+def _api_message(response: requests.Response, key: str) -> str:
+    """The API's own words for the error, without assuming its shape. Google quotes the key in some of them."""
     try:
         body = response.json()
         body = body[0] if isinstance(body, list) else body
-        return str(body["error"]["message"])[:300]
+        return _without_key(str(body["error"]["message"]), key)[:300]
     except (ValueError, KeyError, IndexError, TypeError):
         return "no message"
 
@@ -209,8 +214,8 @@ def ask_gemini(prompt: str, key: str, model: str, post: Callable = requests.post
             problem = type(exc).__name__
         else:
             if response.status_code == 200:
-                return _reply_text(response)
-            problem = f"HTTP {response.status_code}: {_api_message(response)}"
+                return _reply_text(response, key)
+            problem = f"HTTP {response.status_code}: {_api_message(response, key)}"
             if response.status_code != 429 and response.status_code < 500:
                 break  # a bad key or request stays bad
         if wait is not None:
@@ -219,7 +224,7 @@ def ask_gemini(prompt: str, key: str, model: str, post: Callable = requests.post
     raise ApiError(f"Gemini did not answer ({problem})")
 
 
-def _reply_text(response: requests.Response) -> str:
+def _reply_text(response: requests.Response, key: str) -> str:
     try:
         reply = response.json()
         status = reply["status"]
@@ -228,7 +233,7 @@ def _reply_text(response: requests.Response) -> str:
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise BadReply(f"the reply could not be read ({type(exc).__name__})") from exc
     if status != "completed":
-        raise BadReply(f"the model did not finish its reply (status {str(status)[:40]})")
+        raise BadReply(f"the model did not finish its reply (status {_without_key(str(status), key)[:40]})")
     return text
 
 
