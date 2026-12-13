@@ -1,0 +1,16 @@
+# The packages this project uses itself. requirements.txt is made from this file, with every package they need and
+# the hash of every file: see "The packages" in docs/OPERATIONS.md. Change the versions here, never there.
+requests==2.34.2
+beautifulsoup4==4.15.0
+pyyaml==6.0.4
+pytest==9.2.0
+# Windows ships no IANA timezone database; zoneinfo needs this for Africa/Tripoli.
+tzdata==2026.6
+# Writes and reads the manual labeling workbook (labeling/labels.xlsx).
+openpyxl==3.1.5
+# SQL analysis of data/clean/daily.csv (src/run_sql.py, sql/).
+duckdb==2.0.1
+# Only for tests/test_run_sql.py: checks the SQL results against a second computation.
+pandas==3.1.2
+# pytest needs it on Windows only. Named here so that the lock is the same when it is made on Linux.
+colorama==0.4.6

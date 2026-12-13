@@ -22,7 +22,7 @@ Sources (see `config.yaml`): the public Telegram channels `suqalmushir` and `lyd
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.txt
 .\.venv\Scripts\python.exe -m pytest -q          # offline tests
 .\.venv\Scripts\python.exe src\fetch.py          # fetch and append to data\raw\
 ```
@@ -99,7 +99,7 @@ up), but the page is older meanwhile.
 
 Each run:
 
-1. checks out the repository, sets up Python 3.12 (pip cache) and installs `requirements.txt`;
+1. checks out the repository, sets up Python 3.12 (pip cache) and installs `requirements.txt` (see [The packages](#the-packages));
 2. runs the tests (a failure stops the run before anything is fetched);
 3. runs `src/fetch.py`. If it fails, the exit code is kept and the run goes on, so the posts it did
    store are not lost;
@@ -154,12 +154,36 @@ different commits and merge conflicts.
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request: [ruff](https://docs.astral.sh/ruff/) with
 the rules in `ruff.toml` (E9 syntax, F unused or undefined names, B likely bugs), then `pytest`. It has read-only access
 and no secret. The daily job's own commits do not start it (GitHub does not start a workflow for a push made with the
-job's token); that job runs the tests itself. By hand, with the version named in `ci.yml`:
+job's token); that job runs the tests itself. By hand:
 
 ```powershell
-.venv\Scripts\python.exe -m pip install ruff==0.17.7
+.venv\Scripts\python.exe -m pip install --require-hashes -r requirements-ci.txt
 .venv\Scripts\python.exe -m ruff check .
 ```
+
+### The packages
+
+| file | what it is |
+|---|---|
+| `requirements.in`, `requirements-ci.in` | the packages this project uses itself (the second: only for `ci.yml`). Written by hand |
+| `requirements.txt`, `requirements-ci.txt` | the lock: those and every package they need, each with its version and the hashes of its files. Made by `pip-compile`, never edited |
+
+The workflows install with `--require-hashes`: if a file on PyPI is not the one that was locked, or a package is missing
+from the lock, the installation stops.
+
+**To change a version:** change it in the `.in` file, then make the lock again with Python 3.12 and test it:
+
+```powershell
+.venv\Scripts\python.exe -m pip install pip-tools
+.venv\Scripts\python.exe -m piptools compile --generate-hashes --strip-extras --output-file requirements.txt requirements.in
+.venv\Scripts\python.exe -m piptools compile --generate-hashes --strip-extras --output-file requirements-ci.txt requirements-ci.in
+.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.txt -r requirements-ci.txt
+.venv\Scripts\python.exe -m pytest -q
+```
+
+Versions already in the lock stay as they are. To also raise the packages that the `.in` file does not name, add
+`--upgrade` to the `compile` line. Commit the `.in` and the `.txt` file together (`tests/test_requirements.py`
+fails if they do not agree).
 
 ## Public page
 
@@ -706,6 +730,7 @@ src/weekly_report.py        last week's numbers + two AI paragraphs -> reports/w
 src/report_check.py         refuse a paragraph with a number that is not a fact, or a causal claim
 .github/workflows/weekly.yml the Monday run that writes the weekly report
 reports/weekly/             one report per ISO week, YYYY-Www.md (written by the workflow)
+requirements*.in            the packages, by hand; requirements*.txt is their lock (see The packages)
 LICENSE                     MIT, for the code (see Licence)
 config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages,
                             the health check limits (health_*), every limit of the daily index (daily:),

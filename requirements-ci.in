@@ -1,0 +1,2 @@
+# Only for .github/workflows/ci.yml: the daily job does not need it.
+ruff==0.17.7
