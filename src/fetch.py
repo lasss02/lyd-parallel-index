@@ -2,7 +2,7 @@
 
 Reads only the first page of https://t.me/s/<channel> (the ~20 most recent posts).
 Every post is stored, with or without a price in it. The only change made to the text
-is masking phone numbers and @usernames. Existing lines are never modified or deleted.
+is masking phone numbers and @usernames (also in the name a post was forwarded from). Existing lines are never modified or deleted.
 
 Usage:
     python src/fetch.py [--config config.yaml] [--raw-dir data/raw]
@@ -42,17 +42,24 @@ MASK = "[masked]"
 # Bump this whenever MASK, _PHONE_ALTERNATIVES, PHONE_RE or USERNAME_RE change in a way
 # that can change masked output. It is stored on every line so a re-masked post is not
 # mistaken for an edit (see RawStore.classify).
-MASK_VERSION = 1
+MASK_VERSION = 2
+
+# \d is any digit, Arabic-Indic (٠-٩) and Persian (۰-۹) too; a digit that must be a certain one is listed in the three.
+_0, _1, _2, _8, _9 = "[0٠۰]", "[1١۱]", "[2٢۲]", "[8٨۸]", "[9٩۹]"
+_SEP = r"[ \-./]?"
+_INTERNATIONAL = rf"(?:\+|{_0}{_0})"
 
 _PHONE_ALTERNATIVES = [
     # Libyan number, international form: +218 / 00218 / 218 + 9 digits
-    # e.g. +218 91 299 9229, 00218912999229, wa.me/218943651157
-    r"(?:\+|00)?218[ \-]?\d{2}[ \-]?\d{3}[ \-]?\d{4}",
+    # e.g. +218 91 299 9229, 00218912999229, wa.me/218943651157, +218 (91) 299.9229
+    rf"{_INTERNATIONAL}?{_2}{_1}{_8}{_SEP}(?:\(\d{{2}}\)|\d{{2}}){_SEP}\d{{3}}{_SEP}\d{{4}}",
     # Libyan number, local form: 0 + 9 digits (mobile 09x, landline 021, 061, ...)
-    # e.g. 0943651157, 091-2999229, 021 3334444
-    r"0\d{2}[ \-]?\d{3}[ \-]?\d{4}",
+    # e.g. 0943651157, 091-2999229, 021 3334444, 091.299.9229, (091)2999229, ٠٩١٢٩٩٩٢٢٩
+    rf"(?:\({_0}\d{{2}}\)|{_0}\d{{2}}){_SEP}\d{{3}}{_SEP}\d{{4}}",
+    # Libyan mobile with its digits in other groups, e.g. 091 29 99 229
+    rf"(?:\({_0}{_9}\d\)|{_0}{_9}\d)(?:{_SEP}\d){{7}}",
     # Any other international number written with + or 00, e.g. +44 20 7946 0958
-    r"(?:\+|00)[1-9]\d{0,2}[ \-]?\d{2,4}[ \-]?\d{3,4}[ \-]?\d{3,4}",
+    rf"{_INTERNATIONAL}[1-9١-٩۱-۹]\d{{0,2}}{_SEP}\d{{2,4}}{_SEP}\d{{3,4}}{_SEP}\d{{3,4}}",
 ]
 # Not preceded by a digit or decimal mark (so prices like 10.13 or 3,794.51 never match),
 # not followed by a digit (so we never cut a longer number in half).
@@ -96,7 +103,7 @@ def _extract_forwarded_from(bubble) -> str | None:
     value = (name or fwd).get_text(" ", strip=True)
     if name is None:
         value = re.sub(r"^Forwarded from\s*", "", value)
-    return value or None
+    return mask_text(value) or None
 
 
 def _is_tg_edited(node) -> bool:

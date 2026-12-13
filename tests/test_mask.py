@@ -16,6 +16,17 @@ LIBYAN_PHONES = [
     "00218912345678",
     "218943651157",
     "021-3334444",  # Tripoli landline
+    # Since version 2:
+    "٠٩١٢٣٤٥٦٧٨",
+    "٠٩١-٢٣٤٥٦٧٨",
+    "۰۹۱۲۳۴۵۶۷۸",  # Persian digits
+    "+٢١٨٩١٢٣٤٥٦٧٨",
+    "091.234.5678",
+    "091/2345678",
+    "091 23 45 678",
+    "(091)2345678",
+    "(091) 234-5678",
+    "+218 (91) 234.5678",
 ]
 
 UNTOUCHED = [
@@ -28,6 +39,12 @@ UNTOUCHED = [
     "https://almashhadlibya.com/economic-news/currency-prices/141449",
     "name@example.com",
     "@ab",  # too short to be a Telegram username
+    "2185-2190-2200",  # three numbers, not 218 and a phone
+    "05/12/2026 10:13",
+    "091.5",
+    "الدولار=٧٫١٠ واليورو=٨٫٢٥",
+    "5.1325/5.1275",
+    "0.912345678",
 ]
 
 
@@ -38,6 +55,10 @@ def test_libyan_phone_is_masked(phone):
 
 def test_whatsapp_link_number_is_masked():
     assert mask_text("wa.me/218943651157") == "wa.me/[masked]"
+
+
+def test_brackets_around_a_whole_number_stay():
+    assert mask_text("(0912345678)") == "([masked])"
 
 
 def test_username_is_masked():
@@ -58,6 +79,7 @@ def test_prices_dates_urls_emails_are_untouched(text):
 # Without the bump, re-masked posts would be stored as fake edits (is_edited=true).
 MASK_FINGERPRINTS = {
     1: "887c3cb78d66e08779d54fd891bcc63978fb000d10f342c97f0a93013170c15d",
+    2: "62e2e821e7a2d149c6c9fc06a9ce67fd94eb2cefe0ccb03a91145edac3ac87b8",
 }
 
 EXTRA_SAMPLES = [
