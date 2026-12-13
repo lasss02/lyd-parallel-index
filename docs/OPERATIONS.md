@@ -706,3 +706,11 @@ tests/                      offline pytest suite; tests/fixtures/ holds real sav
                             the links of every text and that each number in README.md has its source,
                             tests/test_page.py the page
 ```
+
+## Licence
+
+- **Code:** [MIT](../LICENSE).
+- **Computed data**, `data/clean/`, `data/ref/` and `docs/data/`:
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use it freely, and name "lasss02" and this repository.
+- **Texts of the Telegram posts** are not covered by either licence: they belong to their authors. They are in
+  `data/raw/`, `tests/fixtures/`, `labeling/` and the `text` column of `data/ref/audit.csv`.

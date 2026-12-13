@@ -35,7 +35,7 @@ on Telegram. How far apart are they really, and what happens to the gap when the
 
 ## Three results
 
-Days up to 2026-12-08. Every answer with its limits: [`analysis/findings.md`](analysis/findings.md).
+Days up to 2026-12-08. Every question, answer and limit: [`analysis/findings.md`](analysis/findings.md).
 
 ### The real premium doubled in 2026
 
@@ -72,7 +72,7 @@ Query: [`sql/09_cheque_monthly.sql`](sql/09_cheque_monthly.sql)
 
 ## Power BI report
 
-The same data in Power BI, saved as text in [`powerbi/`](powerbi/). Every number on a page matches a SQL query.
+The same data, saved as text in [`powerbi/`](powerbi/). Every number matches a SQL query.
 
 | Overview | Premium |
 |---|---|
@@ -98,6 +98,10 @@ the text if it has a number that is not one of them, claims a cause, or says the
 ## More
 
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): how to run it, and every rule, check and limit.
-- [analysis/findings.md](analysis/findings.md): every question, answer and query.
+
+## Licence
+
+Code: [MIT](LICENSE). Computed data: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Post texts are
+not covered ([details](docs/OPERATIONS.md#licence)).
 
 Author: lasss02. A research record of prices published openly; not advice to buy or sell.

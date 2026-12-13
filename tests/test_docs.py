@@ -204,3 +204,17 @@ def test_the_excel_files_name_nobody():
     for book in books:
         properties = openpyxl.load_workbook(book, read_only=True).properties
         assert (properties.creator, properties.lastModifiedBy) == ("openpyxl", None), book.name
+
+
+def test_the_readme_says_what_each_licence_covers_and_what_none_does():
+    assert read(ROOT / "LICENSE").startswith("MIT License\n\nCopyright (c) 2026 lasss02\n")
+    short = re.search(r"^## Licence\n(.+?)^Author:", read(README), re.MULTILINE | re.DOTALL).group(1)
+    assert "Code: [MIT](LICENSE)" in short and "Computed data: [CC BY 4.0](" in short and "Post texts are not covered" in " ".join(short.split())
+    section = re.search(r"^## Licence\n(.+?)(?=^## |\Z)", read(OPERATIONS), re.MULTILINE | re.DOTALL).group(1)
+    code, data, posts = re.findall(r"^- .+(?:\n  .+)*", section, re.MULTILINE)
+    assert "](../LICENSE)" in code and "MIT" in code
+    assert "https://creativecommons.org/licenses/by/4.0/" in data and "data/clean/" in data and "docs/data/" in data
+    # Every place that holds the text of a post is named as not covered.
+    for place in ("data/raw/", "tests/fixtures/", "labeling/", "data/ref/audit.csv"):
+        assert place in posts and (ROOT / place).exists()
+    assert "not covered" in posts and not any(place in data for place in ("data/raw/", "labeling/"))
