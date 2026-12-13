@@ -185,6 +185,13 @@ Versions already in the lock stay as they are. To also raise the packages that t
 `--upgrade` to the `compile` line. Commit the `.in` and the `.txt` file together (`tests/test_requirements.py`
 fails if they do not agree).
 
+**The actions** in the workflows (`actions/checkout` and three others, all GitHub's own) are pinned to the full hash of a
+commit, with the version in a comment: a tag like `v7` can be moved to other code, a hash cannot.
+
+**Dependabot** (`.github/dependabot.yml`) looks once a week and opens one pull request for the actions and one for the
+packages, hash and comment or lock included. `ci.yml` tests it. Read what changed, and merge it if it is green; nothing
+merges by itself.
+
 ## Public page
 
 https://lasss02.github.io/lyd-parallel-index/ is served by GitHub Pages from `docs/` on `main`.
@@ -724,6 +731,7 @@ sql/                        the analysis queries (see Analysis); sql/practice/ t
 src/check_practice.py       check a filled-in practice query against the original
 analysis/findings.md        the answers, with the query each number comes from
 .github/workflows/daily.yml the scheduled run on GitHub Actions (see Automation)
+.github/dependabot.yml      weekly pull requests with newer packages and actions (see The packages)
 .github/workflows/ci.yml    ruff and the tests on every push (see Checks on every push)
 ruff.toml                   the linter's rules
 src/weekly_report.py        last week's numbers + two AI paragraphs -> reports/weekly/ (see Weekly report)
