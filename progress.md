@@ -79,10 +79,11 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
   rejected text and a week with an event were seen only in tests, not from the real model. Nor was the
   prompt of session 12 (it asks for "rose" / "fell"): W49 was not written again, on the user's decision.
 - **`docs/og-image.png` is drawn by hand** (`src/og_image.py`, days up to 2026-12-08): its line does not grow by itself.
-- **GitHub runs the daily schedule late and skips runs**: of the 3 runs a day asked for, the only
-  scheduled ones up to 2026-12-12 started 2026-12-10 06:16, 12-11 01:33 and 12-12 01:30 UTC (the others were
-  started by hand). Nothing is lost (catch-up), but the page can be a day behind. The weekly report
-  stops if no daily update ran since Sunday ended.
+- **GitHub runs the schedule late and skips runs**: from 2026-12-09 to 12-12, 4 of 11 scheduled daily runs started,
+  7.8 to 14 hours after a scheduled time ([docs/OPERATIONS.md](docs/OPERATIONS.md#automation)). Not caused by our files:
+  the cron line had not changed, and no run was cancelled or skipped. Since 2026-12-13 the schedule asks for 12 daily
+  runs a day and 3 weekly ones on Monday; whether that gives more runs is not known yet. Nothing is lost (catch-up), but
+  the page can be behind. The weekly report stops if no daily update ran since Sunday ended.
 - **The check of the weekly text** does not see numbers written as words, a true number used for the
   wrong thing, a direction said with a word that is not in its lists, or wording the prompt asks for and the model ignores
   ([docs/OPERATIONS.md](docs/OPERATIONS.md#weekly-report)).
@@ -114,7 +115,9 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 2. suqalmushir: checked on 2026-12-13 (result in the open limits above); nothing to do while the daily runs show "fetched: 20".
 3. After Monday 2026-12-14: see that the scheduled weekly run is green and read `reports/weekly/2026-W50.md`: does
    it say "rose" or "fell", and was it accepted at once?
-4. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
+4. **On 2026-12-16: count the scheduled daily runs** since the new schedule was pushed (2026-12-13), against 12 a day
+   (`gh run list --workflow daily.yml --event schedule`), and tell the user; also how many commits the bot made.
+5. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
    (it stays local), then each page becomes a PNG again. Power BI is opened by the user only.
 
 ## Decisions

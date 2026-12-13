@@ -9,7 +9,7 @@ An open daily record of the Libyan dinar's parallel-market (black-market) dollar
 built from public Telegram channels that post prices.
 
 **Done so far:** collect and archive raw posts, extract prices with rules (no LLM), check them, and
-build one rate per day (`data/clean/daily.csv`), three times a day on GitHub Actions (see
+build one rate per day (`data/clean/daily.csv`), several times a day on GitHub Actions (see
 [Automation](#automation)), with a [public page](#public-page), a [weekly report](#weekly-report) and a
 [Power BI report](#power-bi) on top.
 
@@ -78,9 +78,26 @@ longest run of days with no post.
 
 ## Automation
 
-`.github/workflows/daily.yml` runs on GitHub Actions **three times a day: 10:17, 14:17 and 18:17
-Libya time** (08:17, 12:17, 16:17 UTC; GitHub may start a scheduled run some minutes late).
-One run at a time. Each run:
+`.github/workflows/daily.yml` is scheduled on GitHub Actions **every two hours, 17 minutes past every even
+hour** (the same in UTC and in Libya time, UTC+2). One run at a time.
+
+**GitHub does not promise the times.** Its documentation says that a scheduled run can be delayed, and
+that some are dropped, when Actions is busy. Measured here, on the first schedule (08:17, 12:17 and 16:17 UTC),
+from 2026-12-09 to 2026-12-12:
+
+| | |
+|---|---|
+| scheduled times | 11 |
+| scheduled runs that started | 4 |
+| their start (UTC) | 12-10 06:16, 12-11 01:33, 12-12 01:30, 12-13 00:07 |
+| hours after the nearest scheduled time before it | 14.0, 9.3, 9.2, 7.8 |
+
+GitHub does not say which scheduled time a run belongs to, so the real delays may be longer. The job itself
+began seconds after each run was created. Since 2026-12-13 the schedule asks for 12 runs a day instead of 3: if
+most are dropped, some may still run. It is not a guarantee. A skipped run loses no post (the next one catches
+up), but the page is older meanwhile.
+
+Each run:
 
 1. checks out the repository, sets up Python 3.12 (pip cache) and installs `requirements.txt`;
 2. runs the tests (a failure stops the run before anything is fetched);
@@ -96,8 +113,9 @@ One run at a time. Each run:
    - fails if **no** channel has a post newer than 26 hours (`health_max_silence_hours`);
    - fails if the last day with a price is more than 4 days back, Tripoli time
      (`health_max_price_gap_days`). This catches a channel that keeps posting in a shape the parser
-     no longer reads. 4 is the smallest limit with no false alarm on the archive: replayed at the
-     three run times over 2023–2026, the longest gap with no price was 4 days, five times (Eid
+     no longer reads. Replayed over 2023–2026 at all 12 times of a day, a limit of 4 gives one false
+     alarm (2025-04-03 22:17 UTC, just after midnight in Libya). At the three times of the first
+     schedule it gave none: the longest gap with no price was 4 days, five times (Eid
      al-Fitr 2023 and 2025, Eid al-Adha 2025 and 2026, and Storm Daniel in September 2023, when the
      channels posted only official rates and news). A limit of 3 would have raised those five alarms;
    - warns, without failing, if one channel has no post newer than 72 hours
@@ -534,7 +552,7 @@ message under it. With no number it checks 06.
 
 ## Weekly report
 
-Every Monday at 11:37 Libya time, `.github/workflows/weekly.yml` writes
+Every Monday, `.github/workflows/weekly.yml` (scheduled at 11:37 Libya time, with backups at 13:37 and 17:37) writes
 `reports/weekly/YYYY-Www.md` for the ISO week (Monday to Sunday) that just ended: a table of its
 numbers, and one paragraph in English and one in Arabic written by an AI model.
 
@@ -563,6 +581,9 @@ gh workflow run weekly.yml -f week=2026-W49 -f force=true   # write it again
     premium or the official rate compares two prices and is left alone.
 - **If the text is rejected**, the model is asked once more with the reasons. Rejected again, the
   report has the table only, and says that the text was rejected and why.
+- **The backup runs** are there because GitHub may skip a scheduled run (see [Automation](#automation)).
+  If the report of the week is already there, a run stops at once and green: it does not call the model, and it
+  needs neither the key nor a fresh index. Only `force` writes a report again.
 - **It stops, and writes nothing**, when there is no key, when the API does not answer, or when no daily
   update ran since the week ended (Sunday's last posts could be missing).
 
