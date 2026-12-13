@@ -5,7 +5,7 @@
 **Last Updated:** 2026-12-13
 **Active Feature:** none. `feat-012` (README and CV line) is done; every feature in `feature_list.json` is done.
 
-- Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax), and batch 1 of the security review. 689 tests pass.
+- Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax), and batches 1 and 2 of the security review. 731 tests pass.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-10, rate 11.56, status ok.
@@ -30,6 +30,7 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 | 11 | Weekly report: `sql/11_weekly_facts.sql`, `src/weekly_report.py` (Gemini), `src/report_check.py` (numbers and causal words), `weekly.yml` every Monday | 2026-W49: close 11.53, +1.86%, premium 74.75%; 206 weeks match pandas; first real text accepted on the first attempt |
 | 12 | Short README (three results), details moved to `docs/OPERATIONS.md`, no channel links, link preview image, page fixes, direction of the week in the weekly report, CV line | 206 weeks: 121 up, 83 down, 1 flat, 1 with no week before |
 | Security review, batch 1 (2026-12-13) | Official jump limit and tax 0-100, "single source" on the page, masking version 2, key as `***` in API errors, made-up phone examples, names out of the Excel files, licences, `ci.yml` with ruff | 8 commits (7400b8e to e76888b); `daily.csv` unchanged by them; 0 of 21,267 stored lines would change under masking version 2; CI 49109943706 and daily 49109958420 green; the bot pushed bf1d355 under the new ruleset |
+| Security review, batch 2 (2026-12-13) | Two jobs in `daily.yml` and `weekly.yml` (packages with read access; the push on a clean machine), packages locked with hashes, actions pinned to commits, Dependabot, a Content Security Policy, masking version 3 (names in Telegram links) | hooks planted by a package: 5 of 10 got the write token before, none now (`tests/test_push_job.py`); no file in `data/` changed by these commits; CI 49113416545, daily 49113426632 and weekly 49113430046 (W49: "already there") green |
 
 ## CV line
 
@@ -75,9 +76,9 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 ## Known Open Limits (Blockers / Risks)
 
-- **Security review, not done yet** (the user has not chosen them): split the jobs of the workflows so that installed packages
-  never share a job with the write token; requirements locked with hashes; actions pinned to a commit; a Content Security
-  Policy for the page.
+- **Security review, what stays open**: a package taken over could still put false numbers in the data files (the hashes make
+  that hard, the two jobs do not stop it); CodeQL reads the Python and the workflows, not the script of the page.
+- **4 old lines of `data/raw/` keep a link to a channel** (2023-02-08, 2023-12-06 twice, 2023-12-07): masking version 3 is for new posts.
 - **A phone number from a post is still in the git history** (code examples until 896c052, 2026-12-13). The history is not
   rewritten: the ruleset forbids it, and the channel published the number itself.
 - **An official rate that moves over 5% is refused** until the event is added to `data/ref/regime_events.csv`; the health check
@@ -125,13 +126,14 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
    it say "rose" or "fell", and was it accepted at once?
 4. **On 2026-12-16: count the scheduled daily runs** since the new schedule was pushed (2026-12-13), against 12 a day
    (`gh run list --workflow daily.yml --event schedule`), and tell the user; also how many commits the bot made.
-5. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
+5. Dependabot opens its pull requests once a week: read them, merge the green ones (`docs/OPERATIONS.md`, The packages).
+6. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
    (it stays local), then each page becomes a PNG again. Power BI is opened by the user only.
 
 ## Decisions
 
 - 2026-12-13 (the user's): code under MIT, holder "lasss02"; computed data under CC BY 4.0; post texts not covered. Masking
-  version 2 is for new posts only, `data/raw/` is not edited. `labeling/*.xlsx`: take the name out after every save in Excel
+  versions 2 and 3 are for new posts only, `data/raw/` is not edited. `labeling/*.xlsx`: take the name out after every save in Excel
   (`tests/test_docs.py` fails if it is there).
 - 2026-12-12 (session 12), **the rule for numbers in README.md** (the user's): the numbers of the results come from SQL
   and are in `analysis/findings.md`; the numbers about the quality of the data come from a file in `data/`, with a link
