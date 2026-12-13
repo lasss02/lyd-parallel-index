@@ -91,9 +91,13 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 - **End of the citizen's 15% tax**: proved until 2026-02-26 (lydollar:17622), so the index ends it on
   2026-02-27; headlines of 14-16 March 2026 suggest it lasted to about 2026-03-15. `sql/07` shows
   how much the January event study depends on it ([docs/OPERATIONS.md](docs/OPERATIONS.md#known-limitations)).
-- **suqalmushir is silent**: no post since 2026-12-06 17:26 UTC. The health check warns (over 72 h)
-  and the index runs on lydollar alone. The check fails only with no post at all for 26 h or no
-  price for 4 days.
+- **suqalmushir is silent** (checked 2026-12-13 09:54 UTC, from the data and the logs of the bot): last post 1569,
+  2026-12-06 17:26 UTC, 160.5 hours before. Its page still opens under the same username, with nothing newer ("fetched: 20,
+  new: 0, skipped: 20" in every daily run, 2026-12-09 to 12-13). It has been silent longer 17 times since 2023, the last time from
+  2026-11-21 to 12-05, and came back. Effect: the 6 days 12-07 to 12-12 are `ok` on lydollar alone, not `confirmed`; no day
+  is missing or flagged, but nothing checks lydollar meanwhile. Not known: the channel's display name and the date of
+  the newest post on the page, because `fetch.py` prints neither. The health check warns over 72 h and fails only with no
+  post at all for 26 h or no price for 4 days.
 - **Cheque price thin before 2026-04**: 5 or 6 days a month, almost all lydollar; none before 2025-10.
 
 ## Files
@@ -107,10 +111,7 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 ## Next Session
 
 1. `git pull`, read this file, `feature_list.json`, `git log --oneline -10`; run `init.sh`.
-2. **suqalmushir check, from 2026-12-13 on, if it is still silent** (user's decision, 2026-12-11):
-   read the preview page of suqalmushir from the bot (a GitHub Actions run), never from this machine, and
-   report: does the channel still exist, and did its name or username change. Change nothing in the
-   index. As of 2026-12-11 the bot still gets the page (each run: "fetched: 20, new: 0").
+2. suqalmushir: checked on 2026-12-13 (result in the open limits above); nothing to do while the daily runs show "fetched: 20".
 3. After Monday 2026-12-14: see that the scheduled weekly run is green and read `reports/weekly/2026-W50.md`: does
    it say "rose" or "fell", and was it accepted at once?
 4. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
