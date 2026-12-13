@@ -18,7 +18,7 @@ def test_ci_runs_ruff_and_the_tests_and_can_only_read():
     assert checkout["with"]["persist-credentials"] is False
     assert all(s["uses"].startswith("actions/") for s in job["steps"] if "uses" in s)    # the only ones this repo allows
     commands = "\n".join(s["run"] for s in job["steps"] if "run" in s)
-    assert "ruff check" in commands and "python -m pytest -q" in commands and "ruff==" in commands
+    assert "ruff check" in commands and "python -m pytest -q" in commands    # its version: tests/test_requirements.py
     assert "continue-on-error" not in text and "fetch.py" not in commands
 
 
