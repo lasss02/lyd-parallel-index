@@ -414,7 +414,7 @@ The report below is written by `build_daily.py --update-report`:
 
 ### Official rate days (data/ref/official_rates.csv)
 
-posted 915, carried 481, stale 39.
+posted 916, carried 480, stale 39.
 
 ### Compared with rates quoted in the news (external, may differ a little)
 
