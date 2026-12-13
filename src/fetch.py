@@ -51,12 +51,12 @@ _INTERNATIONAL = rf"(?:\+|{_0}{_0})"
 
 _PHONE_ALTERNATIVES = [
     # Libyan number, international form: +218 / 00218 / 218 + 9 digits
-    # e.g. +218 91 299 9229, 00218912999229, wa.me/218943651157, +218 (91) 299.9229
+    # e.g. +218 91 000 0000, 00218910000000, wa.me/218910000000, +218 (91) 000.0000
     rf"{_INTERNATIONAL}?{_2}{_1}{_8}{_SEP}(?:\(\d{{2}}\)|\d{{2}}){_SEP}\d{{3}}{_SEP}\d{{4}}",
     # Libyan number, local form: 0 + 9 digits (mobile 09x, landline 021, 061, ...)
-    # e.g. 0943651157, 091-2999229, 021 3334444, 091.299.9229, (091)2999229, ٠٩١٢٩٩٩٢٢٩
+    # e.g. 0910000000, 091-0000000, 021 3334444, 091.000.0000, (091)0000000, ٠٩١٠٠٠٠٠٠٠
     rf"(?:\({_0}\d{{2}}\)|{_0}\d{{2}}){_SEP}\d{{3}}{_SEP}\d{{4}}",
-    # Libyan mobile with its digits in other groups, e.g. 091 29 99 229
+    # Libyan mobile with its digits in other groups, e.g. 091 00 00 000
     rf"(?:\({_0}{_9}\d\)|{_0}{_9}\d)(?:{_SEP}\d){{7}}",
     # Any other international number written with + or 00, e.g. +44 20 7946 0958
     rf"{_INTERNATIONAL}[1-9١-٩۱-۹]\d{{0,2}}{_SEP}\d{{2,4}}{_SEP}\d{{3,4}}{_SEP}\d{{3,4}}",

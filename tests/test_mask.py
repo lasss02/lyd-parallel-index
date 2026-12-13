@@ -1,20 +1,21 @@
 import hashlib
 import json
+import re
 
 import pytest
 from bs4 import BeautifulSoup
 
 from conftest import FIXTURES
-from fetch import MASK_VERSION, _extract_text, mask_text
+from fetch import MASK_VERSION, PHONE_RE, ROOT, _extract_text, mask_text
 
 LIBYAN_PHONES = [
     "0912345678",
     "091-2345678",
-    "094 365 1157",
+    "091 000 0000",
     "+218912345678",
     "+218 91 234 5678",
     "00218912345678",
-    "218943651157",
+    "218910000000",
     "021-3334444",  # Tripoli landline
     # Since version 2:
     "٠٩١٢٣٤٥٦٧٨",
@@ -54,7 +55,7 @@ def test_libyan_phone_is_masked(phone):
 
 
 def test_whatsapp_link_number_is_masked():
-    assert mask_text("wa.me/218943651157") == "wa.me/[masked]"
+    assert mask_text("wa.me/218910000000") == "wa.me/[masked]"
 
 
 def test_brackets_around_a_whole_number_stay():
@@ -70,6 +71,19 @@ def test_prices_dates_urls_emails_are_untouched(text):
     assert mask_text(text) == text
 
 
+MADE_UP = re.compile(r"0{7}$|912345678$|927654321$|213334444$|2079460958$|^0123456789$")   # 2079460958: reserved for films in the UK
+
+
+def test_every_phone_number_in_the_project_is_made_up():
+    # Until 2026-12-13 two examples here and in fetch.py were real numbers from a post.
+    files = [*ROOT.glob("*.md"), *ROOT.glob("docs/*.md"), *ROOT.glob("docs/*.html"), *ROOT.glob("src/*.py"), *ROOT.glob("tests/*.py"),
+             *ROOT.glob("tests/fixtures/*.*")]
+    assert len(files) > 40
+    real = [(path.name, text) for path in files for text in PHONE_RE.findall(path.read_text(encoding="utf-8"))
+            if not MADE_UP.search("".join(str(int(ch)) for ch in text if ch.isdigit()))]
+    assert real == []
+
+
 # --------------------------------------------------------------------------- MASK_VERSION guard
 
 # Fingerprint of mask_text() output over MASK_CORPUS, one entry per MASK_VERSION.
@@ -83,7 +97,7 @@ MASK_FINGERPRINTS = {
 }
 
 EXTRA_SAMPLES = [
-    "wa.me/218943651157",
+    "wa.me/218910000000",
     "تابعونا @lydollar و@Some_User1",
     "+44 20 7946 0958",
     "0044 20 7946 0958",
