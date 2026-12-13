@@ -266,7 +266,7 @@ A post sent at 23:30 UTC on 5 Dec goes to `2026-12-06.jsonl`.
 
 ### The one change made to the text: masking
 
-Before saving, phone numbers and Telegram `@usernames` are replaced with `[masked]`.
+Before saving, phone numbers, Telegram `@usernames` and the names in Telegram links are replaced with `[masked]`.
 
 `content_hash` is taken **after** masking, so the hash cannot be brute-forced back to a masked
 phone number or username. Because of that, changing the masking rules changes some hashes, and
@@ -274,17 +274,20 @@ phone number or username. Because of that, changing the masking rules changes so
 A test (`tests/test_mask.py::test_mask_output_matches_mask_version`) fails if the masking output
 changes while `MASK_VERSION` stays the same.
 
-What is masked (rules version 2, since 2026-12-13), in `text_raw` and in `forwarded_from`:
+What is masked (rules version 3, since 2026-12-13), in `text_raw` and in `forwarded_from`:
 
 - Libyan numbers in local or international form: `0912345678`, `091-2345678`, `+218 91 234 5678`,
   `00218…`, `wa.me/218…`, landlines like `021-3334444`; and other `+`/`00` international numbers.
   New in version 2: Arabic-Indic and Persian digits (`٠٩١٢٣٤٥٦٧٨`), dots and slashes (`091.234.5678`,
   `091/2345678`), brackets (`(091)2345678`) and mobile numbers in other groups (`091 23 45 678`).
 - `@username` handles (4–32 latin letters/digits/underscore), including the channel's own handle.
-- Prices, dates, percentages, URLs and e-mail addresses are not touched (see `tests/test_mask.py`).
+- New in version 3: in a link to Telegram (either of its two addresses), the name of the channel or the person after the
+  address, the channel's own included, and the code of an invitation. Only in the text of posts: the addresses in
+  `config.yaml` that `fetch.py` reads are not text and stay.
+- Prices, dates, percentages, other URLs and e-mail addresses are not touched (see `tests/test_mask.py`).
 
-Version 2 is for new posts. Lines stored before it keep `mask_version: 1` and are not touched; they were checked on
-2026-12-13 and version 2 would change none of them.
+New rules are for new posts: the lines stored before keep their `mask_version` and are not touched. Checked on 2026-12-13:
+version 2 would change none of them, and version 3 only 4, all from 2023, with a link to a channel (3 to lydollar itself).
 
 Nothing else is normalized: no trimming, no digit conversion, no emoji removal.
 

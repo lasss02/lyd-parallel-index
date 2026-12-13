@@ -46,7 +46,24 @@ UNTOUCHED = [
     "الدولار=٧٫١٠ واليورو=٨٫٢٥",
     "5.1325/5.1275",
     "0.912345678",
+    "https://t.me/",  # no name in it
+    "not.me/some_user",  # another site
+    "https://example.com/t.me",
 ]
+
+# Since version 3: the name in a Telegram link, and the code of an invitation.
+TELEGRAM_LINKS = {
+    "https://t.me/some_user": "https://t.me/[masked]",
+    "t.me/some_user": "t.me/[masked]",
+    "https://telegram.me/some_user": "https://telegram.me/[masked]",
+    "T.ME/Some_User": "T.ME/[masked]",
+    "www.t.me/some_user": "www.t.me/[masked]",
+    "https://t.me/s/some_user": "https://t.me/[masked]",
+    "https://t.me/some_user/123": "https://t.me/[masked]/123",
+    "https://t.me/+AbCd-Ef_123": "https://t.me/[masked]",
+    "https://t.me/joinchat/AbCd-Ef_123": "https://t.me/[masked]",
+    "وt.me/some_user": "وt.me/[masked]",
+}
 
 
 @pytest.mark.parametrize("phone", LIBYAN_PHONES)
@@ -60,6 +77,12 @@ def test_whatsapp_link_number_is_masked():
 
 def test_brackets_around_a_whole_number_stay():
     assert mask_text("(0912345678)") == "([masked])"
+
+
+@pytest.mark.parametrize("link, masked", TELEGRAM_LINKS.items())
+def test_the_name_in_a_telegram_link_is_masked(link, masked):
+    assert mask_text(f"تابعونا {link} شكرا") == f"تابعونا {masked} شكرا"
+    assert mask_text(masked) == masked    # masking twice changes nothing
 
 
 def test_username_is_masked():
@@ -94,6 +117,7 @@ def test_every_phone_number_in_the_project_is_made_up():
 MASK_FINGERPRINTS = {
     1: "887c3cb78d66e08779d54fd891bcc63978fb000d10f342c97f0a93013170c15d",
     2: "62e2e821e7a2d149c6c9fc06a9ce67fd94eb2cefe0ccb03a91145edac3ac87b8",
+    3: "24f8aecde4f6e94f49e92e5160fafde6bef7b31a66a866de4937ddaee2afd39e",
 }
 
 EXTRA_SAMPLES = [
@@ -102,6 +126,7 @@ EXTRA_SAMPLES = [
     "+44 20 7946 0958",
     "0044 20 7946 0958",
     "@abcd @abc user@mail.com",
+    *TELEGRAM_LINKS,
 ]
 
 

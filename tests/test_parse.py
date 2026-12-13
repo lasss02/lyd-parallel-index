@@ -11,7 +11,7 @@ def test_content_hash_is_of_the_masked_text_and_carries_mask_version(load_fixtur
     for name, channel in [("lydollar.html", "lydollar"), ("suqalmushir.html", "suqalmushir")]:
         for m in parse_channel_page(load_fixture(name), channel):
             assert m["content_hash"] == sha256_text(m["text_raw"])
-            assert m["mask_version"] == MASK_VERSION == 2
+            assert m["mask_version"] == MASK_VERSION == 3
 
 
 def test_hash_does_not_reveal_the_masked_number(load_fixture):
@@ -131,3 +131,12 @@ def test_phone_numbers_and_usernames_in_the_forwarded_name_are_masked():
             '<a class="tgme_widget_message_date"><time datetime="2026-12-13T09:00:00+00:00"></time></a></div>')
     [message] = parse_channel_page(page, "lydollar")
     assert message["forwarded_from"] == "علي [masked] [masked]"
+
+
+def test_a_telegram_link_is_masked_in_the_text_and_the_post_keeps_its_channel():
+    page = ('<div class="tgme_widget_message" data-post="lydollar/7"><div class="tgme_widget_message_bubble">'
+            '<div class="tgme_widget_message_text">تابعونا <a href="https://t.me/some_user">https://t.me/some_user</a></div></div>'
+            '<a class="tgme_widget_message_date" href="https://t.me/lydollar/7"><time datetime="2026-12-13T09:00:00+00:00"></time></a></div>')
+    [message] = parse_channel_page(page, "lydollar")
+    assert message["text_raw"] == "تابعونا https://t.me/[masked]"
+    assert (message["channel"], message["message_id"]) == ("lydollar", 7)

@@ -39,10 +39,10 @@ MASK = "[masked]"
 
 # --------------------------------------------------------------------------- masking
 
-# Bump this whenever MASK, _PHONE_ALTERNATIVES, PHONE_RE or USERNAME_RE change in a way
+# Bump this whenever MASK, _PHONE_ALTERNATIVES, PHONE_RE, USERNAME_RE or TELEGRAM_LINK_RE change in a way
 # that can change masked output. It is stored on every line so a re-masked post is not
 # mistaken for an edit (see RawStore.classify).
-MASK_VERSION = 2
+MASK_VERSION = 3
 
 # \d is any digit, Arabic-Indic (٠-٩) and Persian (۰-۹) too; a digit that must be a certain one is listed in the three.
 _0, _1, _2, _8, _9 = "[0٠۰]", "[1١۱]", "[2٢۲]", "[8٨۸]", "[9٩۹]"
@@ -70,11 +70,16 @@ PHONE_RE = re.compile(r"(?<![\d.,])(?:" + "|".join(_PHONE_ALTERNATIVES) + r")(?!
 # "و@user", where the Arabic "و" (and) is glued to the handle.
 USERNAME_RE = re.compile(r"(?<![A-Za-z0-9_@.])@[A-Za-z][A-Za-z0-9_]{3,31}(?![A-Za-z0-9_])")
 
+# The name in a Telegram link (t.me/name, t.me/s/name, telegram.me/name) or the code of an invitation (t.me/+code,
+# t.me/joinchat/code). Only in the text of posts: the addresses this script fetches never pass through here.
+TELEGRAM_LINK_RE = re.compile(r"(?<![A-Za-z0-9_-])((?:t|telegram)\.me/)(?:s/|joinchat/)?\+?[A-Za-z0-9_-]+", re.IGNORECASE)
+
 
 def mask_text(text: str) -> str:
-    """Replace phone numbers and @usernames with [masked]. Nothing else is touched."""
+    """Replace phone numbers, @usernames and the names in Telegram links with [masked]. Nothing else is touched."""
     text = PHONE_RE.sub(MASK, text)
-    return USERNAME_RE.sub(MASK, text)
+    text = USERNAME_RE.sub(MASK, text)
+    return TELEGRAM_LINK_RE.sub(rf"\g<1>{MASK}", text)
 
 
 def sha256_text(text: str) -> str:
