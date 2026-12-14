@@ -625,8 +625,8 @@ message under it. With no number it checks 06.
 
 ## Weekly report
 
-Every Monday, `.github/workflows/weekly.yml` (scheduled at 11:37 Libya time, with backups at 13:37 and 17:37) writes
-`reports/weekly/YYYY-Www.md` for the ISO week (Monday to Sunday) that just ended: a table of its
+Once a week is over, `.github/workflows/weekly.yml` (scheduled every three hours, every day, at :37) writes
+`reports/weekly/YYYY-Www.md` for that ISO week (Monday to Sunday): a table of its
 numbers, and one paragraph in English and one in Arabic written by an AI model.
 
 ```powershell
@@ -654,16 +654,21 @@ gh workflow run weekly.yml -f week=2026-W49 -f force=true   # write it again
     premium or the official rate compares two prices and is left alone.
 - **If the text is rejected**, the model is asked once more with the reasons. Rejected again, the
   report has the table only, and says that the text was rejected and why.
-- **The backup runs** are there because GitHub may skip a scheduled run (see [Automation](#automation)).
-  If the report of the week is already there, a run stops at once and green: it does not call the model, and it
-  needs neither the key nor a fresh index. Only `force` writes a report again.
+- **Every run looks for the report of the last complete week.** If it is there, the run stops at once and green: it
+  does not call the model, and it needs neither the key nor a fresh index. If it is missing, the run writes it,
+  whatever day it is. Only `force` writes a report again. One run a week is enough; there are 56 because GitHub may
+  start a scheduled run late or never (see [Automation](#automation)). Until 2026-12-14 there were three, all on
+  Monday, and that day none had started by the evening.
 - **If Gemini itself fails** (no connection, a timeout, HTTP 429 or 500, a refused key, a reply that is cut or is
-  not two paragraphs), the reason is in the log, the run is red and nothing is written, so the next run of that
-  Monday tries again. The 17:37 run is the last: if Gemini fails there too, it writes the report with the table
-  only, and the week is closed. If GitHub skips that run, the week has no report until someone starts one by hand.
+  not two paragraphs), the reason is in the log, the run is red and nothing is written, so the next run tries
+  again. **The last try is on Wednesday**: if Gemini fails in a run that starts at 17:00 Libya time or later
+  (`LAST_TRY` in `src/weekly_report.py`), that run writes the report with the table only, and the week is closed. The
+  script reads the clock, not the line of the schedule, so if GitHub skips that run the next one does it. A run by
+  hand with `week` or `force` never settles for the table: it fails and keeps the report that was there.
   Only a text that the check read and rejected twice closes the week on an earlier run.
-- **It stops, and writes nothing**, when there is no key or when no daily
-  update ran since the week ended (Sunday's last posts could be missing).
+- **It stops, red, and writes nothing**, when there is no key or when no daily
+  update ran since the week ended (Sunday's last posts could be missing). So the first runs of a Monday (02:37,
+  05:37 ...) can be red until the first daily update of that day; the next run after it writes the report.
 
 **What the check cannot see:** numbers written as words ("seven", "خمسة"); a true number used for the
 wrong thing (the week's high called its close); a direction said with a word that is not in its lists, or
@@ -743,7 +748,7 @@ analysis/findings.md        the answers, with the query each number comes from
 ruff.toml                   the linter's rules
 src/weekly_report.py        last week's numbers + two AI paragraphs -> reports/weekly/ (see Weekly report)
 src/report_check.py         refuse a paragraph with a number that is not a fact, or a causal claim
-.github/workflows/weekly.yml the Monday run that writes the weekly report
+.github/workflows/weekly.yml the scheduled run that writes the weekly report
 reports/weekly/             one report per ISO week, YYYY-Www.md (written by the workflow)
 requirements*.in            the packages, by hand; requirements*.txt is their lock (see The packages)
 LICENSE                     MIT, for the code (see Licence)

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import csv
 import json
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -179,9 +179,9 @@ class Model:
         return answer if isinstance(answer, str) else json.dumps(answer, ensure_ascii=False)
 
 
-def run(project: Path, model, *args: str) -> int:
+def run(project: Path, model, *args: str, now: str = "2026-12-07T09:37Z") -> int:
     return wr.main(["--daily", str(project / "daily.csv"), "--status", str(project / "status.json"),
-                    "--out", str(project / "weekly"), "--today", "2026-12-07", *args], ask=model)
+                    "--out", str(project / "weekly"), "--now", now, *args], ask=model)
 
 
 def report(project: Path, week: str = "2026-W49") -> str:
@@ -310,6 +310,14 @@ def test_an_index_built_before_the_week_ended_is_refused(project, capsys):
     assert run(project, Model(GOOD)) == 0
 
 
+def test_a_week_is_over_at_midnight_in_tripoli(project):
+    """The clock of the machine is UTC; the week ends at 22:00 there."""
+    assert run(project, Model(GOOD, GOOD), now="2026-12-06T21:59Z") == 0         # rejected: the numbers of W49
+    assert [p.name for p in (project / "weekly").iterdir()] == ["2026-W48.md"]   # W49 still has a minute to go
+    (project / "status.json").write_text('{"last_run_utc": "2026-12-06T22:00:30Z"}', encoding="utf-8")
+    assert run(project, Model(GOOD), now="2026-12-06T22:01Z") == 0 and GOOD["english"] in report(project)
+
+
 def test_a_report_is_not_written_twice_unless_forced(project):
     assert run(project, Model(GOOD)) == 0
     before = report(project)
@@ -320,7 +328,7 @@ def test_a_report_is_not_written_twice_unless_forced(project):
 
 @pytest.mark.parametrize("broken", ["nothing", "no key", "index not rebuilt", "no index"])
 def test_a_backup_run_stops_quietly_when_the_report_is_there(project, monkeypatch, capsys, broken):
-    """The later Monday runs are green and never call the model, whatever else is wrong that day."""
+    """The later runs of the week are green and never call the model, whatever else is wrong that day."""
     assert run(project, Model(GOOD)) == 0
     before = report(project)
     capsys.readouterr()
@@ -465,44 +473,93 @@ ERRORS = {
 }
 
 
+# The times of the runs. The report of W49 may be written from Monday 2026-12-07; its last try is Wednesday 17:00 in Libya.
+MONDAY_EVENING, BEFORE, DEADLINE = "2026-12-07T15:37Z", "2026-12-09T14:59Z", "2026-12-09T15:00Z"
+
+
+def down():
+    return gemini(*[Answer(500)] * 3)
+
+
+@pytest.mark.parametrize("now", [MONDAY_EVENING, BEFORE])
 @pytest.mark.parametrize("name", ERRORS)
-def test_after_an_error_of_gemini_the_backup_run_tries_again(project, name, capsys):
+def test_after_an_error_of_gemini_the_next_run_tries_again(project, name, now, capsys):
     ask, reason = ERRORS[name]
-    assert run(project, ask()) == 1
+    assert run(project, ask(), now=now) == 1
     out, err = capsys.readouterr()
     assert reason in out + err and KEY not in out + err
     assert ("attempt 1 rejected: English: the number 12.47" in out) is name.startswith("rejected")
     assert not (project / "weekly").exists()
-    assert run(project, Model(GOOD)) == 0 and GOOD["english"] in report(project)
+    assert run(project, Model(GOOD), now=now) == 0 and GOOD["english"] in report(project)
 
 
 @pytest.mark.parametrize("name", ERRORS)
-def test_the_last_run_of_monday_writes_the_table(project, name, monkeypatch, capsys):
+def test_from_wednesday_evening_an_error_of_gemini_leaves_the_table(project, name, monkeypatch, capsys):
     ask, reason = ERRORS[name]
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    assert run(project, ask(), "--last-try") == 0                           # 0: the next step commits the file
+    assert run(project, ask(), now=DEADLINE) == 0                           # 0: the next step commits the file
     out, _ = capsys.readouterr()
     assert "::warning::" in out and "::error::" not in out and reason in out and KEY not in out
     text = report(project)
     assert TABLE in text and "## No summary this week" in text and "gave no usable answer" in text
     assert "rejected" not in text and "12345" not in text and "12.47" not in text   # the words of the API stay in the log
-    assert run(project, never) == 0                                          # final
+    assert run(project, never, now=DEADLINE) == 0                            # final
 
 
-def test_the_last_run_is_like_any_other_when_gemini_answers(project):
-    assert run(project, Model(GOOD), "--last-try") == 0
+@pytest.mark.parametrize("now", ["2026-12-09T18:37Z", "2026-12-10T00:37Z", "2026-12-13T21:37Z"])
+def test_a_skipped_last_try_is_made_by_the_next_run(project, now):
+    """GitHub skips runs: the rule is the hour it is, not one line of the schedule."""
+    assert run(project, down(), now=now) == 0
+    assert TABLE in report(project) and "gave no usable answer" in report(project)
+
+
+@pytest.mark.parametrize("now", [DEADLINE, "2026-12-13T21:37Z"])
+def test_a_report_still_missing_late_in_the_week_is_written_in_full(project, now):
+    assert run(project, Model(GOOD), now=now) == 0
     assert GOOD["english"] in report(project) and GOOD["arabic"] in report(project)
+
+
+def week_of_runs():
+    """Every third hour at :37 UTC, from Monday 02:37 to Sunday 23:37 in Libya."""
+    return [f"{datetime(2026, 12, 7, 0, 37) + timedelta(hours=3 * n)}Z" for n in range(56)]
+
+
+def test_a_week_of_runs_when_gemini_comes_back(project):
+    runs = week_of_runs()
+    assert [run(project, down(), "--week", "", now=now) for now in runs[:9]] == [1] * 9 and not (project / "weekly").exists()
+    assert run(project, Model(GOOD), now=runs[9]) == 0 and GOOD["english"] in report(project)
+    before = report(project)
+    assert [run(project, never, now=now) for now in runs[10:]] == [0] * 46 and report(project) == before
+
+
+def test_a_week_of_runs_when_gemini_never_answers(project):
+    codes, last = [], None
+    for now in week_of_runs():
+        codes.append(run(project, down() if last is None else never, "--week", "", now=now))
+        if last is None and (project / "weekly").exists():
+            last = now
+    assert last == "2026-12-09 15:37:00Z" and codes == [1] * 21 + [0] * 35    # Wednesday 17:37 in Libya
+    assert TABLE in report(project)
+
+
+@pytest.mark.parametrize("args", [["--force"], ["--week", "2026-W49", "--force"], ["--week", "2026-W48"]])
+def test_a_run_by_hand_never_settles_for_the_table(project, args):
+    """Somebody is there to start it again, and an old report may be better than a table."""
+    assert run(project, Model(GOOD)) == 0
+    before = report(project)
+    assert run(project, down(), *args, now="2026-12-10T09:37Z") == 1
+    assert report(project) == before and [p.name for p in (project / "weekly").iterdir()] == ["2026-W49.md"]
 
 
 def test_twice_rejected_is_final_on_the_first_run(project):
     assert run(project, Model(INVENTED, INVENTED)) == 0
     assert "rejected 2 times" in report(project)
-    assert run(project, never) == 0 and run(project, never, "--last-try") == 0
+    assert run(project, never) == 0 and run(project, never, now=DEADLINE) == 0
 
 
-def test_the_last_run_does_not_hide_a_fault_of_ours(project, monkeypatch):
+def test_the_last_try_does_not_hide_a_fault_of_ours(project, monkeypatch):
     monkeypatch.delenv(wr.KEY_NAME)
-    assert run(project, never, "--last-try") == 2 and not (project / "weekly").exists()
+    assert run(project, never, now=DEADLINE) == 2 and not (project / "weekly").exists()
 
 
 # --------------------------------------------------------------------------- config and workflow
@@ -544,14 +601,14 @@ def test_the_workflow_gives_the_key_to_one_step_only():
     steps = flow["jobs"]["report"]["steps"]
     assert [s["name"] for s in steps if "secrets." in json.dumps(s)] == ["Write the report"]
     assert "env" not in flow["jobs"]["report"]                              # the push job: tests/test_push_job.py
-    schedule = flow[True]["schedule"]                                        # YAML reads the key "on" as true
-    # Monday 11:37 in Libya (UTC+2), then two backups at 13:37 and 17:37: GitHub skips scheduled runs.
-    crons = [s["cron"] for s in schedule]
-    assert crons == ["37 9 * * 1", "37 11 * * 1", "37 15 * * 1"] and "workflow_dispatch" in flow[True]
-    # Only the last of them writes the table when Gemini fails. github.event.schedule is the cron line that
-    # started the run, so this holds also when GitHub starts it hours late; a run by hand has none.
-    write, = [s for s in steps if s["name"] == "Write the report"]
-    assert write["env"]["SCHEDULE"] == "${{ github.event.schedule }}"
-    assert f'if [ "$SCHEDULE" = "{crons[-1]}" ]; then args+=(--last-try); fi' in write["run"]
     key_files = [p for p in (ROOT / "src").glob("*.py") if wr.KEY_NAME in p.read_text(encoding="utf-8")]
     assert [p.name for p in key_files] == ["weekly_report.py"]
+
+
+def test_the_workflow_tries_every_three_hours_every_day():
+    """On Monday 2026-12-14 none of the three runs of that day, the only ones of the week, had started by the evening."""
+    flow = yaml.safe_load((ROOT / ".github" / "workflows" / "weekly.yml").read_text(encoding="utf-8"))
+    assert flow[True]["schedule"] == [{"cron": "37 */3 * * *"}] and "workflow_dispatch" in flow[True]
+    # Which try is the last one is for the script to say, from the clock: a run may start hours late, or not at all.
+    write, = [s for s in flow["jobs"]["report"]["steps"] if s["name"] == "Write the report"]
+    assert set(write["env"]) == {wr.KEY_NAME, "WEEK", "FORCE"} and "last-try" not in write["run"]

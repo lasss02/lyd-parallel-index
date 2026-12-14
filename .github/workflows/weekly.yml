@@ -1,16 +1,14 @@
-# Write last week's report (reports/weekly/YYYY-Www.md) and commit it, every Monday morning.
+# Write last week's report (reports/weekly/YYYY-Www.md) and commit it, once the week is over.
 # See "Weekly report" in docs/OPERATIONS.md.
 name: Weekly report
 
 on:
   schedule:
-    # Monday 09:37, 11:37 and 15:37 UTC = 11:37, 13:37 and 17:37 in Libya. The last two are backups, because
-    # GitHub may skip a scheduled run: once the report is there they stop, green, without calling the model.
+    # Every three hours, every day, at :37. One run a week is enough, but GitHub starts scheduled runs late or never:
+    # three on a Monday were too few. Once the report is there a run stops, green, without calling the model.
     # If no daily update ran since Sunday ended, or Gemini fails, the script stops and says so; the next run
-    # tries again. The last one writes the table without a text if Gemini fails ("Write the report" below).
-    - cron: "37 9 * * 1"
-    - cron: "37 11 * * 1"
-    - cron: "37 15 * * 1"
+    # tries again. From Wednesday 17:00 in Libya it writes the table without a text if Gemini fails.
+    - cron: "37 */3 * * *"
   workflow_dispatch:
     inputs:
       week:
@@ -60,11 +58,9 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           WEEK: ${{ inputs.week }}
           FORCE: ${{ inputs.force }}
-          SCHEDULE: ${{ github.event.schedule }}  # the cron line that started this run; empty by hand
         run: |
           args=(--week "$WEEK")
           if [ "$FORCE" = "true" ]; then args+=(--force); fi
-          if [ "$SCHEDULE" = "37 15 * * 1" ]; then args+=(--last-try); fi
           python src/weekly_report.py "${args[@]}"
 
       - name: Hand the reports to the push job

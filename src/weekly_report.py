@@ -3,7 +3,6 @@
     python src/weekly_report.py                  # the last complete week (Monday to Sunday, Tripoli time)
     python src/weekly_report.py --week 2026-W49  # that week
     python src/weekly_report.py --force          # write it again if it is already there
-    python src/weekly_report.py --last-try       # if Gemini fails, write the table without a text
 
 1. The numbers come from sql/11_weekly_facts.sql. The table of the report is made from them here; the
    model never touches it.
@@ -14,7 +13,8 @@
    in a week that rose) rejects the pair: the model is asked once more, with the reasons. Rejected
    again, the report is written with the table only, and says that the text was rejected and why.
 4. If Gemini itself fails (no connection, a timeout, HTTP 429 or 500, a reply that cannot be used), nothing
-   is written, so the next run tries again. With --last-try (the last run of a Monday) the table is written.
+   is written, so the next run tries again. From Wednesday 17:00 in Tripoli (LAST_TRY) the table is written
+   instead, and the week is closed. Not with --week or --force: somebody is there to start it again.
 
 Needs the environment variable GEMINI_API_KEY (a GitHub secret in .github/workflows/weekly.yml).
 Exit codes: 0 written (or already there), 1 Gemini failed and nothing was written, 2 no key or nothing to report on.
@@ -41,7 +41,7 @@ import yaml
 
 from fetch import ROOT
 from report_check import COUNT, DINAR, PERCENT, Fact, check, check_direction, clean, find_numbers
-from run_sql import DEFAULT_EVENTS, run, tripoli_today
+from run_sql import DEFAULT_EVENTS, run
 
 KEY_NAME = "GEMINI_API_KEY"
 FACTS_SQL = ROOT / "sql" / "11_weekly_facts.sql"
@@ -53,6 +53,7 @@ TIMEOUT = (10, 120)        # (connect, read) seconds
 WAITS = (10, 30)           # seconds before the 2nd and 3rd try of a request that failed in passing
 MAX_OUTPUT_TOKENS = 8192   # the model's thinking counts in it
 ATTEMPTS = 2               # the first text, and one more with the reasons of the rejection
+LAST_TRY = timedelta(days=9, hours=17)  # after the Monday the week began: Wednesday 17:00, Tripoli time
 
 # The numbers of the query that the model gets, with the unit report_check.py holds each one to.
 UNITS = {
@@ -140,9 +141,9 @@ def week_facts(monday: date, daily_csv: Path, events_csv: Path) -> dict:
     return dict(zip(columns, rows[0], strict=True))
 
 
-def check_index_is_ready(status: dict, week_end: date, tz: str) -> None:
+def check_index_is_ready(status: dict, week_end: date, tz: ZoneInfo) -> None:
     """The index must have been built after the week ended, or Sunday's last prices are missing."""
-    built = datetime.fromisoformat(status["last_run_utc"]).astimezone(ZoneInfo(tz))
+    built = datetime.fromisoformat(status["last_run_utc"]).astimezone(tz)
     if built.date() <= week_end:
         raise ValueError(f"the index was last built on {built:%Y-%m-%d %H:%M} (Tripoli), before the week ending "
                          f"{week_end} was over: run the 'Daily update' workflow, then this again")
@@ -356,27 +357,28 @@ def main(argv: list[str] | None = None, ask: Callable[[str, str, str], str] = as
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--week", default="", help="ISO week like 2026-W49; default: the last complete one")
     parser.add_argument("--force", action="store_true", help="write the report again if it is already there")
-    parser.add_argument("--last-try", action="store_true", help="if Gemini fails, write the table without a text")
     parser.add_argument("--config", type=Path, default=ROOT / "config.yaml")
     parser.add_argument("--daily", type=Path, default=ROOT / "data" / "clean" / "daily.csv")
     parser.add_argument("--status", type=Path, default=ROOT / "data" / "clean" / "status.json")
     parser.add_argument("--events", type=Path, default=DEFAULT_EVENTS)
     parser.add_argument("--out", type=Path, default=ROOT / "reports" / "weekly")
-    parser.add_argument("--today", type=date.fromisoformat, default=None, help="default: today in Tripoli")
+    parser.add_argument("--now", type=datetime.fromisoformat, default=None,
+                        help="as if run at that time, with its offset, like 2026-12-07T09:37Z")
     args = parser.parse_args(argv)
     github = os.environ.get("GITHUB_ACTIONS") == "true"
     try:
-        latest = last_complete_week(args.today or tripoli_today(args.config))
+        tz = ZoneInfo((yaml.safe_load(args.config.read_text(encoding="utf-8")) or {}).get("timezone", "Africa/Tripoli"))
+        now = (args.now or datetime.now(tz)).astimezone(tz)
+        latest = last_complete_week(now.date())
         monday = week_monday(args.week) if args.week else latest
         if monday > latest:
             raise ValueError(f"the week {args.week} is not over yet")
-        # Before anything that can fail: the backup runs of a Monday end here, green, once the report is written.
+        # Before anything that can fail: the other runs of the week end here, green, once the report is written.
         path = args.out / f"{week_label(monday)}.md"
         if path.exists() and not args.force:
             print(f"{path.name} is already there: nothing to do (--force writes it again)")
             return 0
         key, model = read_key(), load_model(args.config)
-        tz = (yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))).get("timezone", "Africa/Tripoli")
         check_index_is_ready(json.loads(args.status.read_text(encoding="utf-8")), monday + timedelta(days=6), tz)
         week = week_facts(monday, args.daily, args.events)
         if week["close"] is None:
@@ -384,7 +386,9 @@ def main(argv: list[str] | None = None, ask: Callable[[str, str, str], str] = as
         text = write_paragraphs(week, lambda prompt: ask(prompt, key, model))
         for n, reasons in enumerate(text.rejections, 1):
             print(f"attempt {n} rejected: {'; '.join(reasons)}")
-        if text.error and not args.last_try:
+        # By the clock, not by the run: GitHub starts a scheduled run hours late, or never.
+        last_try = now.replace(tzinfo=None) >= datetime.combine(latest, datetime.min.time()) + LAST_TRY
+        if text.error and (args.week or args.force or not last_try):
             problem = f"{text.error}. Nothing was written: the next run tries again."
             print(f"::error::{problem}" if github else f"ERROR: {problem}", file=sys.stdout if github else sys.stderr)
             return 1

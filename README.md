@@ -82,7 +82,7 @@ The same data, saved as text in [`powerbi/`](powerbi/). Every number matches a S
 
 ## Weekly report
 
-A job scheduled for every Monday reports on the week that ended ([all reports](reports/weekly/)). SQL gives the
+A scheduled job reports on each week once it has ended ([all reports](reports/weekly/)). SQL gives the
 numbers, and an AI model (Google Gemini) writes a paragraph in English and one in Arabic from them. A program refuses
 the text if it has a number that is not one of them, claims a cause, or says the rate went the wrong way.
 
