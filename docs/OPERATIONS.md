@@ -472,8 +472,8 @@ The report below is written by `build_daily.py --update-report`:
 | 2023 | 365 | 110 | 213 | 2 | 40 |
 | 2024 | 366 | 39 | 321 | 3 | 3 |
 | 2025 | 365 | 130 | 228 | 0 | 7 |
-| 2026 | 347 | 151 | 185 | 6 | 5 |
-| all | 1443 | 430 | 947 | 11 | 55 |
+| 2026 | 348 | 151 | 186 | 6 | 5 |
+| all | 1444 | 430 | 948 | 11 | 55 |
 
 ### Rejected and flagged values (data/logs/failure_log.csv)
 
@@ -487,7 +487,7 @@ The report below is written by `build_daily.py --update-report`:
 
 ### Official rate days (data/ref/official_rates.csv)
 
-posted 916, carried 480, stale 39.
+posted 917, carried 480, stale 39.
 
 ### Compared with rates quoted in the news (external, may differ a little)
 
