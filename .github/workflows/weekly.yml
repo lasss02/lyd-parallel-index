@@ -6,8 +6,8 @@ on:
   schedule:
     # Every three hours, every day, at :37. One run a week is enough, but GitHub starts scheduled runs late or never:
     # three on a Monday were too few. Once the report is there a run stops, green, without calling the model.
-    # If no daily update ran since Sunday ended, or Gemini fails, the script stops and says so; the next run
-    # tries again. From Wednesday 17:00 in Libya it writes the table without a text if Gemini fails.
+    # If no daily update ran since Sunday ended (green, a notice) or Gemini fails (red), nothing is written and the
+    # next run tries again. From Wednesday 17:00 in Libya the first is red, and the second writes the table alone.
     - cron: "37 */3 * * *"
   workflow_dispatch:
     inputs:

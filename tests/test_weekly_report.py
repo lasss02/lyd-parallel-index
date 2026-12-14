@@ -300,14 +300,47 @@ def test_a_week_it_cannot_report_on(project, capsys, args, message):
     assert message in capsys.readouterr().err and not (project / "weekly").exists()
 
 
-def test_an_index_built_before_the_week_ended_is_refused(project, capsys):
-    # Sunday 23:30 in Tripoli: the last posts of the week may be missing.
-    (project / "status.json").write_text('{"last_run_utc": "2026-12-06T21:30:00Z"}', encoding="utf-8")
-    assert run(project, never) == 2
-    assert "Daily update" in capsys.readouterr().err
-    # Monday 00:30 in Tripoli, still Sunday in UTC: fine.
+SUNDAY_NIGHT = '{"last_run_utc": "2026-12-06T21:30:00Z"}'                    # 23:30 in Tripoli: the last posts may be missing
+
+
+@pytest.mark.parametrize("now", ["2026-12-07T00:37Z", "2026-12-09T14:59Z"])
+def test_an_index_not_rebuilt_yet_is_waited_for(project, monkeypatch, capsys, now):
+    """Green until Wednesday 17:00 in Libya: GitHub is late with the daily update, and nobody has to do anything."""
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    (project / "status.json").write_text(SUNDAY_NIGHT, encoding="utf-8")
+    assert run(project, never, "--week", "", now=now) == 0
+    out, err = capsys.readouterr()
+    assert out.startswith("::notice::") and "before the week ending 2026-12-06 was over" in out and "next run" in out
+    assert "::error::" not in out and err == "" and not (project / "weekly").exists()
+    # Monday 00:30 in Tripoli, still Sunday in UTC: rebuilt, so the next run writes the report.
     (project / "status.json").write_text('{"last_run_utc": "2026-12-06T22:30:00Z"}', encoding="utf-8")
-    assert run(project, Model(GOOD)) == 0
+    assert run(project, Model(GOOD), now=now) == 0 and GOOD["english"] in report(project)
+
+
+@pytest.mark.parametrize("now", ["2026-12-09T15:00Z", "2026-12-13T21:37Z"])
+def test_an_index_not_rebuilt_by_wednesday_evening_is_an_error(project, monkeypatch, capsys, now):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    (project / "status.json").write_text(SUNDAY_NIGHT, encoding="utf-8")
+    assert run(project, never, "--week", "", now=now) == 2
+    out = capsys.readouterr().out
+    assert out.startswith("::error::") and "Daily update" in out and "::notice::" not in out
+    assert not (project / "weekly").exists()
+
+
+@pytest.mark.parametrize("args", [["--week", "2026-W49"], ["--force"]])
+def test_a_run_by_hand_on_an_old_index_is_an_error(project, capsys, args):
+    (project / "status.json").write_text(SUNDAY_NIGHT, encoding="utf-8")
+    assert run(project, never, *args) == 2
+    assert "Daily update" in capsys.readouterr().err and not (project / "weekly").exists()
+
+
+@pytest.mark.parametrize("status", ["{}", "not json", None])
+def test_a_broken_status_file_is_never_waited_for(project, status):
+    if status is None:
+        (project / "status.json").unlink()
+    else:
+        (project / "status.json").write_text(status, encoding="utf-8")
+    assert run(project, never) == 2 and not (project / "weekly").exists()
 
 
 def test_a_week_is_over_at_midnight_in_tripoli(project):

@@ -6,7 +6,7 @@
 **Active Feature:** none. `feat-012` (README and CV line) is done; every feature in `feature_list.json` is done.
 
 - Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax), batches 1 and 2 of the security review, and the
-  new schedule of the weekly report. 754 tests pass.
+  new schedule of the weekly report. 762 tests pass.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-10, rate 11.56, status ok.
@@ -89,8 +89,6 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
   hand, and on Monday 2026-12-14 none of the three scheduled runs had started by 17:46 UTC. With the new schedule 2026-W50
   should come by itself; nobody starts it by hand (the user's decision). A rejected text and a week with an event were seen
   only in tests, not from the real model. Nor was the prompt of session 12 (it asks for "rose" / "fell").
-- **The first weekly runs of a Monday can be red** (from 02:37 in Libya) until a daily update has run after Sunday ended: the
-  script refuses an old index, as before, but now it is asked earlier in the day. The next run after the update writes it.
 - **`docs/og-image.png` is drawn by hand** (`src/og_image.py`, days up to 2026-12-08): its line does not grow by itself.
 - **GitHub runs the schedule late and skips runs**: from 2026-12-09 to 12-12, 4 of 11 scheduled daily runs started,
   7.8 to 14 hours after a scheduled time ([docs/OPERATIONS.md](docs/OPERATIONS.md#automation)). Not caused by our files:
@@ -138,7 +136,8 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 - 2026-12-14 (the user's): the weekly report is tried every three hours, every day, on GitHub only (no service outside it, no
   token kept elsewhere). An error of Gemini is tried again by the next run; from late Wednesday the table is written. "Late
-  Wednesday" is 17:00 in Libya (`LAST_TRY`), so that three runs of that day can still write it.
+  Wednesday" is 17:00 in Libya (`LAST_TRY`), so that three runs of that day can still write it. An index not rebuilt since
+  the week ended is waited for until then: green with a notice, and red after it (8 of 8 deliberate breakages caught).
 - 2026-12-13 (the user's): code under MIT, holder "lasss02"; computed data under CC BY 4.0; post texts not covered. Masking
   versions 2 and 3 are for new posts only, `data/raw/` is not edited. `labeling/*.xlsx`: take the name out after every save in Excel
   (`tests/test_docs.py` fails if it is there).

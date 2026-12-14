@@ -15,9 +15,12 @@
 4. If Gemini itself fails (no connection, a timeout, HTTP 429 or 500, a reply that cannot be used), nothing
    is written, so the next run tries again. From Wednesday 17:00 in Tripoli (LAST_TRY) the table is written
    instead, and the week is closed. Not with --week or --force: somebody is there to start it again.
+5. If the index was not rebuilt since the week ended, nothing is written and the exit code is 0: the next run looks
+   again. From that same Wednesday 17:00, or with --week or --force, it is an error.
 
 Needs the environment variable GEMINI_API_KEY (a GitHub secret in .github/workflows/weekly.yml).
-Exit codes: 0 written (or already there), 1 Gemini failed and nothing was written, 2 no key or nothing to report on.
+Exit codes: 0 written (or already there, or the index is not ready yet), 1 Gemini failed and nothing was written,
+2 no key or nothing to report on.
 """
 
 from __future__ import annotations
@@ -112,6 +115,10 @@ class ApiError(Exception):
     """The API gave no answer, also after the waits of ask_gemini."""
 
 
+class IndexNotReady(ValueError):
+    """No daily update ran since the week ended. Early in the week GitHub may only be late."""
+
+
 class BadReply(Exception):
     """The API answered, but not with two paragraphs. Asked again at once; a fault of the API, not a rejected text."""
 
@@ -145,8 +152,8 @@ def check_index_is_ready(status: dict, week_end: date, tz: ZoneInfo) -> None:
     """The index must have been built after the week ended, or Sunday's last prices are missing."""
     built = datetime.fromisoformat(status["last_run_utc"]).astimezone(tz)
     if built.date() <= week_end:
-        raise ValueError(f"the index was last built on {built:%Y-%m-%d %H:%M} (Tripoli), before the week ending "
-                         f"{week_end} was over: run the 'Daily update' workflow, then this again")
+        raise IndexNotReady(f"the index was last built on {built:%Y-%m-%d %H:%M} (Tripoli), before the week ending "
+                            f"{week_end} was over")
 
 
 def model_facts(week: dict) -> dict:
@@ -378,17 +385,24 @@ def main(argv: list[str] | None = None, ask: Callable[[str, str, str], str] = as
         if path.exists() and not args.force:
             print(f"{path.name} is already there: nothing to do (--force writes it again)")
             return 0
+        by_hand = bool(args.week or args.force)
+        # By the clock, not by the run: GitHub starts a scheduled run hours late, or never.
+        last_try = now.replace(tzinfo=None) >= datetime.combine(latest, datetime.min.time()) + LAST_TRY
         key, model = read_key(), load_model(args.config)
-        check_index_is_ready(json.loads(args.status.read_text(encoding="utf-8")), monday + timedelta(days=6), tz)
+        try:
+            check_index_is_ready(json.loads(args.status.read_text(encoding="utf-8")), monday + timedelta(days=6), tz)
+        except IndexNotReady as exc:
+            if by_hand or last_try:
+                raise ValueError(f"{exc}: run the 'Daily update' workflow, then this again") from exc
+            print(f"{'::notice::' if github else ''}{path.name} is not written yet: {exc}. The next run looks again.")
+            return 0
         week = week_facts(monday, args.daily, args.events)
         if week["close"] is None:
             raise ValueError(f"no price in the week {week['week']}: nothing to report")
         text = write_paragraphs(week, lambda prompt: ask(prompt, key, model))
         for n, reasons in enumerate(text.rejections, 1):
             print(f"attempt {n} rejected: {'; '.join(reasons)}")
-        # By the clock, not by the run: GitHub starts a scheduled run hours late, or never.
-        last_try = now.replace(tzinfo=None) >= datetime.combine(latest, datetime.min.time()) + LAST_TRY
-        if text.error and (args.week or args.force or not last_try):
+        if text.error and (by_hand or not last_try):
             problem = f"{text.error}. Nothing was written: the next run tries again."
             print(f"::error::{problem}" if github else f"ERROR: {problem}", file=sys.stdout if github else sys.stderr)
             return 1

@@ -666,9 +666,11 @@ gh workflow run weekly.yml -f week=2026-W49 -f force=true   # write it again
   script reads the clock, not the line of the schedule, so if GitHub skips that run the next one does it. A run by
   hand with `week` or `force` never settles for the table: it fails and keeps the report that was there.
   Only a text that the check read and rejected twice closes the week on an earlier run.
-- **It stops, red, and writes nothing**, when there is no key or when no daily
-  update ran since the week ended (Sunday's last posts could be missing). So the first runs of a Monday (02:37,
-  05:37 ...) can be red until the first daily update of that day; the next run after it writes the report.
+- **If no daily update ran since the week ended** (Sunday's last posts could be missing), nothing is written. Until
+  Wednesday 17:00 Libya time the run stops green with a notice ("not written yet"), and the next one looks again: the
+  first runs of a Monday (02:37, 05:37 ...) often come before the first daily update of that day. From Wednesday
+  17:00, or in a run by hand with `week` or `force`, it is red: start `daily.yml`.
+- **With no key** it stops, red, on any day, and writes nothing.
 
 **What the check cannot see:** numbers written as words ("seven", "خمسة"); a true number used for the
 wrong thing (the week's high called its close); a direction said with a word that is not in its lists, or
