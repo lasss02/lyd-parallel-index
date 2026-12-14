@@ -2,10 +2,11 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-13
+**Last Updated:** 2026-12-14
 **Active Feature:** none. `feat-012` (README and CV line) is done; every feature in `feature_list.json` is done.
 
-- Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax), and batches 1 and 2 of the security review. 731 tests pass.
+- Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax), batches 1 and 2 of the security review, and the
+  new schedule of the weekly report. 754 tests pass.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-10, rate 11.56, status ok.
@@ -27,10 +28,11 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 | 9 | Cheque vs cash and weekdays (`09`), practice 09 | cheque gap 18% (2025-10) -> about 2% (from 2026-06); Sunday up 67% |
 | 10 | Power BI report in `powerbi/` (PBIP, 4 pages), `DataFolder` parameter, page PNGs in `docs/powerbi/`, `sql/10_latest_day.sql` and `sql/10_cheque_all_days.sql` | every number on the pages = its query (table below); Premium 2026 45.94 / 42.57 |
 
-| 11 | Weekly report: `sql/11_weekly_facts.sql`, `src/weekly_report.py` (Gemini), `src/report_check.py` (numbers and causal words), `weekly.yml` every Monday | 2026-W49: close 11.53, +1.86%, premium 74.75%; 206 weeks match pandas; first real text accepted on the first attempt |
+| 11 | Weekly report: `sql/11_weekly_facts.sql`, `src/weekly_report.py` (Gemini), `src/report_check.py` (numbers and causal words), `weekly.yml` once a week is over | 2026-W49: close 11.53, +1.86%, premium 74.75%; 206 weeks match pandas; first real text accepted on the first attempt |
 | 12 | Short README (three results), details moved to `docs/OPERATIONS.md`, no channel links, link preview image, page fixes, direction of the week in the weekly report, CV line | 206 weeks: 121 up, 83 down, 1 flat, 1 with no week before |
 | Security review, batch 1 (2026-12-13) | Official jump limit and tax 0-100, "single source" on the page, masking version 2, key as `***` in API errors, made-up phone examples, names out of the Excel files, licences, `ci.yml` with ruff | 8 commits (7400b8e to e76888b); `daily.csv` unchanged by them; 0 of 21,267 stored lines would change under masking version 2; CI 49109943706 and daily 49109958420 green; the bot pushed bf1d355 under the new ruleset |
 | Security review, batch 2 (2026-12-13) | Two jobs in `daily.yml` and `weekly.yml` (packages with read access; the push on a clean machine), packages locked with hashes, actions pinned to commits, Dependabot, a Content Security Policy, masking version 3 (names in Telegram links) | hooks planted by a package: 5 of 10 got the write token before, none now (`tests/test_push_job.py`); no file in `data/` changed by these commits; CI 49113416545, daily 49113426632 and weekly 49113430046 (W49: "already there") green |
+| Weekly report, schedule (2026-12-14) | `weekly.yml` runs every three hours, every day (`37 */3 * * *`), and writes the report of the last complete week if it is missing; the last try is read from the clock (Wednesday 17:00 in Libya), not from a cron line | 56 tries a week instead of 3; a simulated week with Gemini down: 21 red runs, then the table on Wednesday 17:37, then 34 runs that stop green; 14 of 14 deliberate breakages caught by `tests/test_weekly_report.py`; commit 69a1be6, CI 49353882878 and daily 49353883842 green |
 
 ## CV line
 
@@ -83,15 +85,17 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
   rewritten: the ruleset forbids it, and the channel published the number itself.
 - **An official rate that moves over 5% is refused** until the event is added to `data/ref/regime_events.csv`; the health check
   fails meanwhile and says so ([docs/OPERATIONS.md](docs/OPERATIONS.md)).
-- **The scheduled Monday run of the weekly report has not happened yet**: both real reports (2026-W49,
-  2026-12-12) were started by hand. The first scheduled one is due 2026-12-14 (week 2026-W50). A
-  rejected text and a week with an event were seen only in tests, not from the real model. Nor was the
-  prompt of session 12 (it asks for "rose" / "fell"): W49 was not written again, on the user's decision.
+- **No scheduled run of the weekly report has been seen yet**: both real reports (2026-W49, 2026-12-12) were started by
+  hand, and on Monday 2026-12-14 none of the three scheduled runs had started by 17:46 UTC. With the new schedule 2026-W50
+  should come by itself; nobody starts it by hand (the user's decision). A rejected text and a week with an event were seen
+  only in tests, not from the real model. Nor was the prompt of session 12 (it asks for "rose" / "fell").
+- **The first weekly runs of a Monday can be red** (from 02:37 in Libya) until a daily update has run after Sunday ended: the
+  script refuses an old index, as before, but now it is asked earlier in the day. The next run after the update writes it.
 - **`docs/og-image.png` is drawn by hand** (`src/og_image.py`, days up to 2026-12-08): its line does not grow by itself.
 - **GitHub runs the schedule late and skips runs**: from 2026-12-09 to 12-12, 4 of 11 scheduled daily runs started,
   7.8 to 14 hours after a scheduled time ([docs/OPERATIONS.md](docs/OPERATIONS.md#automation)). Not caused by our files:
   the cron line had not changed, and no run was cancelled or skipped. Since 2026-12-13 the schedule asks for 12 daily
-  runs a day and 3 weekly ones on Monday; whether that gives more runs is not known yet. Nothing is lost (catch-up), but
+  runs a day, and since 2026-12-14 for 8 weekly ones; whether that gives more runs is not known yet. Nothing is lost (catch-up), but
   the page can be behind. The weekly report stops if no daily update ran since Sunday ended.
 - **The check of the weekly text** does not see numbers written as words, a true number used for the
   wrong thing, a direction said with a word that is not in its lists, or wording the prompt asks for and the model ignores
@@ -122,8 +126,8 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 1. `git pull`, read this file, `feature_list.json`, `git log --oneline -10`; run `init.sh`.
 2. suqalmushir: checked on 2026-12-13 (result in the open limits above); nothing to do while the daily runs show "fetched: 20".
-3. After Monday 2026-12-14: see that the scheduled weekly run is green and read `reports/weekly/2026-W50.md`: does
-   it say "rose" or "fell", and was it accepted at once?
+3. Do not start `weekly.yml` by hand: see that a scheduled run (`gh run list --workflow weekly.yml --event schedule`) wrote
+   `reports/weekly/2026-W50.md`, and read it: does it say "rose" (11.53 to 11.77, +2.08%), and was it accepted at once?
 4. **On 2026-12-16: count the scheduled daily runs** since the new schedule was pushed (2026-12-13), against 12 a day
    (`gh run list --workflow daily.yml --event schedule`), and tell the user; also how many commits the bot made.
 5. Dependabot opens its pull requests once a week: read them, merge the green ones (`docs/OPERATIONS.md`, The packages).
@@ -132,6 +136,9 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 ## Decisions
 
+- 2026-12-14 (the user's): the weekly report is tried every three hours, every day, on GitHub only (no service outside it, no
+  token kept elsewhere). An error of Gemini is tried again by the next run; from late Wednesday the table is written. "Late
+  Wednesday" is 17:00 in Libya (`LAST_TRY`), so that three runs of that day can still write it.
 - 2026-12-13 (the user's): code under MIT, holder "lasss02"; computed data under CC BY 4.0; post texts not covered. Masking
   versions 2 and 3 are for new posts only, `data/raw/` is not edited. `labeling/*.xlsx`: take the name out after every save in Excel
   (`tests/test_docs.py` fails if it is there).
