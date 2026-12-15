@@ -3,9 +3,14 @@
 name: Weekly report
 
 on:
+  # After every daily update that went well: the index is new then. Which of them count is in the "if" of the first job.
+  workflow_run:
+    workflows: ["Daily update"]
+    types: [completed]
+    branches: [main]
   schedule:
-    # Every three hours, every day, at :37. One run a week is enough, but GitHub starts scheduled runs late or never:
-    # three on a Monday were too few. Once the report is there a run stops, green, without calling the model.
+    # The backup: every three hours, every day, at :37. One run a week is enough, but GitHub starts scheduled runs late
+    # or never. Once the report is there a run stops, green, without calling the model.
     # If no daily update ran since Sunday ended (green, a notice) or Gemini fails (red), nothing is written and the
     # next run tries again. From Wednesday 17:00 in Libya the first is red, and the second writes the table alone.
     - cron: "37 */3 * * *"
@@ -31,6 +36,14 @@ concurrency:
 
 jobs:
   report:
+    # workflow_run gives the secrets and the write token whoever started the other run. A pull request from a fork can
+    # bring a workflow named "Daily update" on a branch named main, so the repository is checked too. If this job is
+    # skipped, so is "push". Nothing of the other run is used: both jobs check out our main.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

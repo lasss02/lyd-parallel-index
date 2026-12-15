@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -489,19 +490,19 @@ def rejected_then(*answers):
 
 
 ERRORS = {
-    "no connection": (lambda: gemini(*[requests.ConnectionError("x")] * 3), "ConnectionError"),
-    "timeout": (lambda: gemini(*[requests.ReadTimeout("x")] * 3), "ReadTimeout"),
-    "429": (lambda: gemini(*[Answer(429, {"error": {"message": "quota of project 12345"}})] * 3), "HTTP 429: quota of project 12345"),
-    "500": (lambda: gemini(*[Answer(500)] * 3), "HTTP 500"),
+    "no connection": (lambda: gemini(*[requests.ConnectionError("x")] * 6), "ConnectionError"),
+    "timeout": (lambda: gemini(*[requests.ReadTimeout("x")] * 6), "ReadTimeout"),
+    "429": (lambda: gemini(*[Answer(429, {"error": {"message": "quota of project 12345"}})] * 6), "HTTP 429: quota of project 12345"),
+    "500": (lambda: gemini(*[Answer(500)] * 6), "HTTP 500"),
     "bad key": (lambda: gemini(Answer(400, {"error": {"message": "API key not valid."}})), "HTTP 400: API key not valid."),
     "unfinished reply": (lambda: gemini(*[completed("half", "incomplete")] * 2), "the model did not finish its reply"),
     "unreadable reply": (lambda: gemini(*[Answer(200, None)] * 2), "the reply could not be read"),
     "not two paragraphs": (lambda: gemini(*[completed("not json")] * 2), "the reply was not the two paragraphs asked for"),
     # Google quotes the key in some errors. 429: the message is printed at every wait, and once more at the end.
-    "key in the error": (lambda: gemini(*[Answer(429, {"error": {"message": f"Consumer 'api_key:{KEY}' has been suspended."}})] * 3),
+    "key in the error": (lambda: gemini(*[Answer(429, {"error": {"message": f"Consumer 'api_key:{KEY}' has been suspended."}})] * 6),
                          "HTTP 429: Consumer 'api_key:***' has been suspended."),
     "key in the status": (lambda: gemini(*[completed("half", KEY)] * 2), "the model did not finish its reply (status ***)"),
-    "rejected, then 500": (lambda: rejected_then(*[Answer(500)] * 3), "HTTP 500"),
+    "rejected, then 500": (lambda: rejected_then(*[Answer(500)] * 6), "HTTP 500"),
     "rejected, then unfinished": (lambda: rejected_then(completed("half", "incomplete")), "the model did not finish its reply"),
 }
 
@@ -511,7 +512,7 @@ MONDAY_EVENING, BEFORE, DEADLINE = "2026-12-07T15:37Z", "2026-12-09T14:59Z", "20
 
 
 def down():
-    return gemini(*[Answer(500)] * 3)
+    return gemini(*[Answer(500)] * 6)
 
 
 @pytest.mark.parametrize("now", [MONDAY_EVENING, BEFORE])
@@ -595,16 +596,107 @@ def test_the_last_try_does_not_hide_a_fault_of_ours(project, monkeypatch):
     assert run(project, never, now=DEADLINE) == 2 and not (project / "weekly").exists()
 
 
+# --------------------------------------------------------------------------- the second model
+
+
+FIRST, SECOND = "gemini-3.8-flash", "gemini-3.6-flash"
+BUSY = {
+    "503": Answer(503, {"error": {"message": f"{FIRST} is currently experiencing high demand."}}),   # 2026-12-15, the real one
+    "429": Answer(429), "500": Answer(500), "timeout": requests.ReadTimeout("x"),
+}
+
+
+def good(text=GOOD):
+    return completed(json.dumps(text, ensure_ascii=False))
+
+
+def asked(*answers):
+    """The real request code, and the requests it made, as (model, prompt)."""
+    post, calls = post_with(*answers)
+    return (lambda prompt, key, model: wr.ask_gemini(prompt, key, model, post, lambda s: None),
+            lambda: [(sent["json"]["model"], sent["json"]["input"]) for _, sent in calls])
+
+
+@pytest.mark.parametrize("name", BUSY)
+def test_when_the_first_model_is_busy_the_second_writes_the_report(project, name, capsys):
+    ask, calls = asked(*[BUSY[name]] * 3, good())
+    assert run(project, ask) == 0
+    assert [model for model, _ in calls()] == [FIRST] * 3 + [SECOND]         # in the same run, after the waits
+    assert len({prompt for _, prompt in calls()}) == 1                        # and it is asked the same thing
+    text = report(project)
+    assert GOOD["english"] in text and f"written by an AI model ({SECOND})" in text and FIRST not in text
+    assert f"{FIRST} did not answer" in capsys.readouterr().out
+
+
+def test_the_second_model_is_not_asked_when_the_first_answers(project):
+    ask, calls = asked(good())
+    assert run(project, ask) == 0
+    assert [model for model, _ in calls()] == [FIRST]
+    assert f"written by an AI model ({FIRST})" in report(project) and SECOND not in report(project)
+
+
+@pytest.mark.parametrize("code", [400, 401, 403, 404])
+def test_a_fault_that_stays_does_not_go_to_the_second_model(project, code, capsys):
+    """A bad key is bad for both, and a wrong name in config.yaml must be seen."""
+    ask, calls = asked(Answer(code, {"error": {"message": "no"}}))
+    assert run(project, ask) == 1
+    assert [model for model, _ in calls()] == [FIRST] and f"HTTP {code}: no" in capsys.readouterr().err
+    assert not (project / "weekly").exists()
+
+
+def test_both_models_busy(project, capsys):
+    ask, calls = asked(*[BUSY["503"]] * 3, *[BUSY["429"]] * 3)
+    assert run(project, ask) == 1
+    assert [model for model, _ in calls()] == [FIRST] * 3 + [SECOND] * 3 and not (project / "weekly").exists()
+    err = capsys.readouterr().err
+    assert f"{FIRST} did not answer (HTTP 503" in err and f"{SECOND} did not answer (HTTP 429" in err
+    # the last try of the week: the table, and both names
+    ask, _ = asked(*[BUSY["503"]] * 3, *[BUSY["429"]] * 3)
+    assert run(project, ask, now=DEADLINE) == 0
+    assert TABLE in report(project) and f"The AI model ({FIRST}, {SECOND}) gave no usable answer" in report(project)
+
+
+def test_rejected_then_busy_the_second_model_gets_the_reasons(project):
+    ask, calls = asked(good(INVENTED), *[BUSY["503"]] * 3, good())
+    assert run(project, ask) == 0
+    assert [model for model, _ in calls()] == [FIRST] * 4 + [SECOND]
+    assert "the number 12.47 dinar is not in the facts" in calls()[-1][1]
+    assert f"({SECOND})" in report(project) and FIRST not in report(project)
+
+
+def test_a_busy_model_is_left_alone_for_the_rest_of_the_run(project):
+    ask, calls = asked(*[BUSY["503"]] * 3, good(INVENTED), good(INVENTED))
+    assert run(project, ask) == 0
+    assert [model for model, _ in calls()] == [FIRST] * 3 + [SECOND] * 2      # two texts in all, as with one model
+    text = report(project)
+    assert f"The text written by the AI model ({SECOND}) was rejected 2 times" in text and FIRST not in text
+
+
+def test_a_text_of_each_model_rejected_names_both(project):
+    ask, _ = asked(good(INVENTED), *[BUSY["503"]] * 3, good(CAUSAL))
+    assert run(project, ask) == 0
+    assert f"The text written by the AI model ({FIRST}, {SECOND}) was rejected 2 times" in report(project)
+
+
+def test_the_log_says_what_the_check_found(project, capsys):
+    assert run(project, Model(INVENTED, GOOD)) == 0
+    out = capsys.readouterr().out
+    assert "attempt 1 rejected: English: the number 12.47" in out
+    assert f"written: 2026-W49.md, the text of {FIRST} passed the check on attempt 2" in out
+
+
 # --------------------------------------------------------------------------- config and workflow
 
 
-def test_the_model_is_in_the_config(tmp_path):
-    assert wr.load_model(ROOT / "config.yaml").startswith("gemini-")
-    for bad in ("channels: [lydollar]\n", "weekly:\n  model:\n", "weekly:\n  model: ../x\n"):
-        path = tmp_path / "c.yaml"
+def test_the_models_are_in_the_config_in_order(tmp_path):
+    assert wr.load_models(ROOT / "config.yaml") == [FIRST, SECOND]
+    path = tmp_path / "c.yaml"
+    for bad in ("channels: [lydollar]\n", "weekly:\n  models:\n", "weekly:\n  models: []\n", "weekly:\n  models: gemini-3.8-flash\n",
+                "weekly:\n  models: [gemini-3.8-flash, ../x]\n", "weekly:\n  models: [gemini-3.8-flash, 3]\n",
+                "weekly:\n  models: [gemini-3.8-flash, gemini-3.8-flash]\n"):
         path.write_text(bad, encoding="utf-8")
-        with pytest.raises(ValueError, match="weekly.model"):
-            wr.load_model(path)
+        with pytest.raises(ValueError, match="weekly.models"):
+            wr.load_models(path)
 
 
 def test_the_prompt_asks_for_what_the_check_wants():
@@ -645,3 +737,58 @@ def test_the_workflow_tries_every_three_hours_every_day():
     # Which try is the last one is for the script to say, from the clock: a run may start hours late, or not at all.
     write, = [s for s in flow["jobs"]["report"]["steps"] if s["name"] == "Write the report"]
     assert set(write["env"]) == {wr.KEY_NAME, "WEEK", "FORCE"} and "last-try" not in write["run"]
+
+
+def workflow(name: str) -> dict:
+    flow = yaml.safe_load((ROOT / ".github" / "workflows" / f"{name}.yml").read_text(encoding="utf-8"))
+    return flow | {"on": flow[True]}                                         # YAML reads the key "on" as true
+
+
+def test_the_weekly_report_follows_the_daily_update():
+    weekly, daily = workflow("weekly"), workflow("daily")
+    assert set(weekly["on"]) == {"schedule", "workflow_dispatch", "workflow_run"}
+    assert weekly["on"]["workflow_run"] == {"workflows": [daily["name"]], "types": ["completed"], "branches": ["main"]}
+    assert set(daily["on"]) == {"schedule", "workflow_dispatch"}             # nothing a fork can start here
+
+
+def starts(condition: str, event: dict) -> bool:
+    """The value of an "if" made of ==, !=, && and ||, on this github context."""
+    def value(m):
+        node = event
+        for key in m.group(0).split(".")[1:]:
+            node = node.get(key, "") if isinstance(node, dict) else ""
+        return repr(node)
+    text = re.sub(r"github(\.\w+)+", value, condition).replace("&&", " and ").replace("||", " or ")
+    return eval(" ".join(text.split()), {"__builtins__": {}})
+
+
+OURS, FORK = "lasss02/lyd-parallel-index", "someone/lyd-parallel-index"
+
+
+@pytest.mark.parametrize("run_of, expected", [
+    ((OURS, "main", "success"), True),
+    ((OURS, "main", "failure"), False), ((OURS, "main", "cancelled"), False), ((OURS, "main", "skipped"), False),
+    ((OURS, "other", "success"), False),
+    ((FORK, "main", "success"), False),    # a pull request may bring a workflow with any name, from a branch with any name
+    ((None, "main", "success"), False),    # a fork that was deleted
+])
+def test_only_a_green_daily_update_of_our_main_starts_it(run_of, expected):
+    repository, branch, conclusion = run_of
+    event = {"event_name": "workflow_run", "repository": OURS, "event": {"workflow_run": {
+        "conclusion": conclusion, "head_branch": branch, "head_repository": repository and {"full_name": repository}}}}
+    jobs = workflow("weekly")["jobs"]
+    assert starts(jobs["report"]["if"], event) is expected
+    assert jobs["push"]["needs"] == "report" and "if" not in jobs["push"]    # a job is skipped with the one it needs
+
+
+@pytest.mark.parametrize("name", ["schedule", "workflow_dispatch"])
+def test_the_other_ways_to_start_it_stay(name):
+    assert starts(workflow("weekly")["jobs"]["report"]["if"], {"event_name": name, "repository": OURS, "event": {}}) is True
+
+
+def test_nothing_of_the_run_that_started_it_is_used():
+    """workflow_run has the secrets whoever started the other run: its code and its files stay out."""
+    for job in workflow("weekly")["jobs"].values():
+        assert "workflow_run" not in json.dumps(job["steps"]) and "run-id" not in json.dumps(job["steps"])
+        checkout, = [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+        assert checkout["with"]["ref"] == "main" and "repository" not in checkout["with"]

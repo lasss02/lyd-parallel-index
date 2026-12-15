@@ -6,14 +6,15 @@
 
 1. The numbers come from sql/11_weekly_facts.sql. The table of the report is made from them here; the
    model never touches it.
-2. Google Gemini (config.yaml, weekly.model) gets those numbers, the direction of the week (up, down or
+2. Google Gemini (config.yaml, weekly.models) gets those numbers, the direction of the week (up, down or
    flat) and the names of the week's events (data/ref/regime_events.csv), nothing else: no text of any
    channel. It writes a paragraph in English and one in Arabic.
 3. report_check.py reads both. A number that is not a fact, a causal claim, or a wrong direction ("fell"
    in a week that rose) rejects the pair: the model is asked once more, with the reasons. Rejected
    again, the report is written with the table only, and says that the text was rejected and why.
-4. If Gemini itself fails (no connection, a timeout, HTTP 429 or 500, a reply that cannot be used), nothing
-   is written, so the next run tries again. From Wednesday 17:00 in Tripoli (LAST_TRY) the table is written
+4. If a model is busy (no connection, a timeout, HTTP 429 or 5xx) after three tries, the next one of the config is
+   asked, and the report names the one that wrote. If none answers, or Gemini fails in another way (a refused key,
+   a reply that cannot be used), nothing is written, so the next run tries again. From Wednesday 17:00 in Tripoli (LAST_TRY) the table is written
    instead, and the week is closed. Not with --week or --force: somebody is there to start it again.
 5. If the index was not rebuilt since the week ended, nothing is written and the exit code is 0: the next run looks
    again. From that same Wednesday 17:00, or with --week or --force, it is an error.
@@ -115,6 +116,10 @@ class ApiError(Exception):
     """The API gave no answer, also after the waits of ask_gemini."""
 
 
+class Busy(ApiError):
+    """A fault that passes, of one model: another one may answer now."""
+
+
 class IndexNotReady(ValueError):
     """No daily update ran since the week ended. Early in the week GitHub may only be late."""
 
@@ -181,12 +186,13 @@ def read_key() -> str:
     return key
 
 
-def load_model(config: Path) -> str:
+def load_models(config: Path) -> list[str]:
     with Path(config).open(encoding="utf-8") as fh:
-        model = ((yaml.safe_load(fh) or {}).get("weekly") or {}).get("model")
-    if not isinstance(model, str) or not re.fullmatch(r"gemini-[a-z0-9.\-]+", model):
-        raise ValueError(f"config: 'weekly.model' must be a Gemini model id, not {model!r}")
-    return model
+        models = ((yaml.safe_load(fh) or {}).get("weekly") or {}).get("models")
+    if (not isinstance(models, list) or not models or len(set(map(str, models))) < len(models)
+            or not all(isinstance(m, str) and re.fullmatch(r"gemini-[a-z0-9.\-]+", m) for m in models)):
+        raise ValueError(f"config: 'weekly.models' must be a list of different Gemini model ids, not {models!r}")
+    return models
 
 
 def _without_key(text: str, key: str) -> str:
@@ -225,11 +231,43 @@ def ask_gemini(prompt: str, key: str, model: str, post: Callable = requests.post
                 return _reply_text(response, key)
             problem = f"HTTP {response.status_code}: {_api_message(response, key)}"
             if response.status_code != 429 and response.status_code < 500:
-                break  # a bad key or request stays bad
+                raise ApiError(f"{model} did not answer ({problem})")  # a bad key or request stays bad
         if wait is not None:
-            print(f"Gemini: {problem}; trying again in {wait} s")
+            print(f"{model}: {problem}; trying again in {wait} s")
             sleep(wait)
-    raise ApiError(f"Gemini did not answer ({problem})")
+    raise Busy(f"{model} did not answer ({problem})")
+
+
+class Writer:
+    """Asks the models in order: when one is busy the next takes over, for the rest of the run."""
+
+    def __init__(self, models: list[str], ask: Callable[[str, str], str]):
+        self.ask = ask
+        self.asked, self.waiting = models[:1], models[1:]  # the last one asked is the one at work
+        self.answered: list[str] = []
+        self.faults: list[str] = []
+
+    def __call__(self, prompt: str) -> str:
+        while True:
+            model = self.asked[-1]
+            try:
+                reply = self.ask(prompt, model)
+            except ApiError as exc:
+                self.faults.append(str(exc))
+                if not isinstance(exc, Busy) or not self.waiting:
+                    raise ApiError("; ".join(self.faults)) from exc
+                self.asked.append(self.waiting.pop(0))
+                print(f"{exc}; asking {self.asked[-1]}")
+                continue
+            if model not in self.answered:
+                self.answered.append(model)
+            return reply
+
+    def names(self, text: Paragraphs) -> str:
+        """Who to name in the report: the one that wrote it, all whose text was rejected, or all that failed."""
+        if text.accepted:
+            return self.asked[-1]
+        return ", ".join(self.asked if text.error else self.answered)
 
 
 def _reply_text(response: requests.Response, key: str) -> str:
@@ -388,7 +426,7 @@ def main(argv: list[str] | None = None, ask: Callable[[str, str, str], str] = as
         by_hand = bool(args.week or args.force)
         # By the clock, not by the run: GitHub starts a scheduled run hours late, or never.
         last_try = now.replace(tzinfo=None) >= datetime.combine(latest, datetime.min.time()) + LAST_TRY
-        key, model = read_key(), load_model(args.config)
+        key, models = read_key(), load_models(args.config)
         try:
             check_index_is_ready(json.loads(args.status.read_text(encoding="utf-8")), monday + timedelta(days=6), tz)
         except IndexNotReady as exc:
@@ -399,7 +437,8 @@ def main(argv: list[str] | None = None, ask: Callable[[str, str, str], str] = as
         week = week_facts(monday, args.daily, args.events)
         if week["close"] is None:
             raise ValueError(f"no price in the week {week['week']}: nothing to report")
-        text = write_paragraphs(week, lambda prompt: ask(prompt, key, model))
+        writer = Writer(models, lambda prompt, model: ask(prompt, key, model))
+        text = write_paragraphs(week, writer)
         for n, reasons in enumerate(text.rejections, 1):
             print(f"attempt {n} rejected: {'; '.join(reasons)}")
         if text.error and (by_hand or not last_try):
@@ -407,14 +446,16 @@ def main(argv: list[str] | None = None, ask: Callable[[str, str, str], str] = as
             print(f"::error::{problem}" if github else f"ERROR: {problem}", file=sys.stdout if github else sys.stderr)
             return 1
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(render(week, text, model), encoding="utf-8", newline="\n")
+        path.write_text(render(week, text, writer.names(text)), encoding="utf-8", newline="\n")
     except (OSError, ValueError, KeyError, yaml.YAMLError, duckdb.Error) as exc:
         print(f"::error::{exc}" if github else f"ERROR: {exc}", file=sys.stdout if github else sys.stderr)
         return 2
     if not text.accepted:
         why = f"{text.error}, and this was the last try" if text.error else f"the text was rejected {ATTEMPTS} times"
         print(f"{'::warning::' if github else 'WARNING: '}{path.name}: {why}; the report has the table only")
-    print(f"written: {path.name}")
+        print(f"written: {path.name}")
+    else:
+        print(f"written: {path.name}, the text of {writer.names(text)} passed the check on attempt {len(text.rejections) + 1}")
     return 0
 
 

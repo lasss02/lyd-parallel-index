@@ -625,7 +625,7 @@ message under it. With no number it checks 06.
 
 ## Weekly report
 
-Once a week is over, `.github/workflows/weekly.yml` (scheduled every three hours, every day, at :37) writes
+Once a week is over, `.github/workflows/weekly.yml` (after every green *Daily update*, and every three hours) writes
 `reports/weekly/YYYY-Www.md` for that ISO week (Monday to Sunday): a table of its
 numbers, and one paragraph in English and one in Arabic written by an AI model.
 
@@ -639,9 +639,13 @@ gh workflow run weekly.yml -f week=2026-W49 -f force=true   # write it again
   its direction (up, down or flat), highest and lowest daily rate, premium with the tax (average and last day), cheque gap, days with no
   data, flagged days, and the events of the week. The table is made from them by
   `src/weekly_report.py`; the model never touches it.
-- **The model** is Google Gemini, free tier (`weekly.model` in `config.yaml`). It gets those numbers,
+- **The model** is Google Gemini, free tier. It gets those numbers,
   the direction and the names of the week's events from `data/ref/regime_events.csv`, and nothing else: no text of
   any channel. (On the free tier Google may use what it is sent to improve its products.)
+- **A second model.** `weekly.models` in `config.yaml` is a list, in order. If the first model is busy (HTTP 429 or
+  5xx, a timeout, no connection) in three tries, the next one is asked in the same run, and writes whatever is left
+  to write in it. The report names the model that wrote the paragraphs. Other faults do not go to the second model: a
+  refused key is refused for both, and a wrong name in the list (HTTP 404) has to be seen.
 - **The check** (`src/report_check.py`) reads both paragraphs before anything is written:
   - every number in digits (٠-٩ too) must be one of the facts. Written with decimals, it may be the
     fact rounded to that many decimals (for 1.86: 1.86 or 1.9, not 1.8); a whole number passes only
@@ -654,12 +658,17 @@ gh workflow run weekly.yml -f week=2026-W49 -f force=true   # write it again
     premium or the official rate compares two prices and is left alone.
 - **If the text is rejected**, the model is asked once more with the reasons. Rejected again, the
   report has the table only, and says that the text was rejected and why.
+- **When it runs.** After every *Daily update* on `main` that ended green (`workflow_run`), because the index is new
+  then; and, as a backup, every three hours at :37 (`schedule`), because GitHub may start a scheduled run late or
+  never (see [Automation](#automation)). After a daily update that failed, the run shows as *skipped*.
+- **Forks cannot start it.** GitHub gives a `workflow_run` run the secrets and the write token whoever started the
+  other run, and a pull request could bring a workflow with the same name on a branch called `main`. So the first
+  job also checks that the other run was of this repository, and both jobs check out our `main` and take
+  nothing from the other run. The permissions and the one step with the key are the same for every way to start it.
 - **Every run looks for the report of the last complete week.** If it is there, the run stops at once and green: it
   does not call the model, and it needs neither the key nor a fresh index. If it is missing, the run writes it,
-  whatever day it is. Only `force` writes a report again. One run a week is enough; there are 56 because GitHub may
-  start a scheduled run late or never (see [Automation](#automation)). Until 2026-12-14 there were three, all on
-  Monday, and that day none had started by the evening.
-- **If Gemini itself fails** (no connection, a timeout, HTTP 429 or 500, a refused key, a reply that is cut or is
+  whatever day it is. Only `force` writes a report again.
+- **If Gemini itself fails** (both models busy, a refused key, a reply that is cut or is
   not two paragraphs), the reason is in the log, the run is red and nothing is written, so the next run tries
   again. **The last try is on Wednesday**: if Gemini fails in a run that starts at 17:00 Libya time or later
   (`LAST_TRY` in `src/weekly_report.py`), that run writes the report with the table only, and the week is closed. The
@@ -750,13 +759,13 @@ analysis/findings.md        the answers, with the query each number comes from
 ruff.toml                   the linter's rules
 src/weekly_report.py        last week's numbers + two AI paragraphs -> reports/weekly/ (see Weekly report)
 src/report_check.py         refuse a paragraph with a number that is not a fact, or a causal claim
-.github/workflows/weekly.yml the scheduled run that writes the weekly report
+.github/workflows/weekly.yml the run after the daily update that writes the weekly report
 reports/weekly/             one report per ISO week, YYYY-Www.md (written by the workflow)
 requirements*.in            the packages, by hand; requirements*.txt is their lock (see The packages)
 LICENSE                     MIT, for the code (see Licence)
 config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages,
                             the health check limits (health_*), every limit of the daily index (daily:),
-                            and the weekly report's model (weekly:)
+                            and the weekly report's models, in order (weekly:)
 data/raw/                   the archive (committed)
 data/ref/                   official_rates.csv (built), regime_events.csv and published_rates.csv (by hand),
                             audit.csv (the 50 prices checked by hand)

@@ -49,6 +49,7 @@ daily:
 
 # Weekly report (python src/weekly_report.py, .github/workflows/weekly.yml).
 weekly:
-  # The newest stable Flash model in Google's list, free tier (aistudio.google.com/docs/models and
-  # /docs/pricing, read 2026-12-12). The key is the GitHub secret GEMINI_API_KEY, never in a file.
-  model: gemini-3.8-flash
+  # In order: if the first is busy (HTTP 429 or 5xx, a timeout) after its tries, the next one is asked in the same run.
+  # The two newest stable Flash models in Google's list, free tier (ai.google.dev/gemini-api/docs/models and
+  # /docs/pricing, read 2026-12-15). The key is the GitHub secret GEMINI_API_KEY, never in a file.
+  models: [gemini-3.8-flash, gemini-3.6-flash]
