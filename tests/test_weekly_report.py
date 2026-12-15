@@ -713,7 +713,10 @@ def test_the_prompt_asks_for_what_the_check_wants():
     (["Short sentences", 'No filler words such as "Additionally" or "كما"'], []),
     (["Say which way the dollar went", 'direction is "up"', '"rose" / "ارتفع"', '"fell" / "انخفض"', '"unchanged" / "دون تغيير"',
       "Use these words for nothing else"], []),
-], ids=["daily high and low", "zero days left out", "two decimals", "short sentences", "direction"])
+    # 2026-W50 said "استقرت أخيراً عند 80.04%" of a premium whose average was 77.43%.
+    (['Write "استقر" or "استقرت" (in English "settled" or "stabilised") only about a number that did not change',
+      '"ended at" / "بلغت في آخر يوم"'], []),
+], ids=["daily high and low", "zero days left out", "two decimals", "short sentences", "direction", "settled"])
 def test_the_prompt_asks_for_the_agreed_wording(asked, gone):
     prompt = " ".join(wr.SYSTEM.split())  # a line break is not a difference
     assert [words for words in asked if words not in prompt] == []

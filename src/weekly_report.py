@@ -100,7 +100,9 @@ Rules. A program checks the text and rejects it if one is broken:
 9. Short sentences, one or two facts in each. No filler words such as "Additionally" or "كما".
 10. Say which way the dollar went with change_pct, in both paragraphs: if direction is "up", "rose" / "ارتفع"; if
    "down", "fell" / "انخفض"; if "flat", "unchanged" / "دون تغيير". Use these words for nothing else: the premium
-   "was" or "averaged" (بلغت، بلغ متوسطها) a number, and a dollar "cost more" by cheque (كان أغلى بالصك)."""
+   "was" or "averaged" (بلغت، بلغ متوسطها) a number, and a dollar "cost more" by cheque (كان أغلى بالصك).
+11. Write "استقر" or "استقرت" (in English "settled" or "stabilised") only about a number that did not change. For
+   premium_last write "ended at" / "بلغت في آخر يوم"."""
 
 REPLY_SCHEMA = {
     "type": "object",
