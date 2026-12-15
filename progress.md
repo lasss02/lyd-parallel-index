@@ -2,11 +2,11 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-14
+**Last Updated:** 2026-12-15
 **Active Feature:** none. `feat-012` (README and CV line) is done; every feature in `feature_list.json` is done.
 
 - Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax), batches 1 and 2 of the security review, and the
-  new schedule of the weekly report. 762 tests pass.
+  new schedule of the weekly report. 787 tests pass. **2026-W50 has no report yet** (open limits).
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-10, rate 11.56, status ok.
@@ -33,6 +33,7 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 | Security review, batch 1 (2026-12-13) | Official jump limit and tax 0-100, "single source" on the page, masking version 2, key as `***` in API errors, made-up phone examples, names out of the Excel files, licences, `ci.yml` with ruff | 8 commits (7400b8e to e76888b); `daily.csv` unchanged by them; 0 of 21,267 stored lines would change under masking version 2; CI 49109943706 and daily 49109958420 green; the bot pushed bf1d355 under the new ruleset |
 | Security review, batch 2 (2026-12-13) | Two jobs in `daily.yml` and `weekly.yml` (packages with read access; the push on a clean machine), packages locked with hashes, actions pinned to commits, Dependabot, a Content Security Policy, masking version 3 (names in Telegram links) | hooks planted by a package: 5 of 10 got the write token before, none now (`tests/test_push_job.py`); no file in `data/` changed by these commits; CI 49113416545, daily 49113426632 and weekly 49113430046 (W49: "already there") green |
 | Weekly report, schedule (2026-12-14) | `weekly.yml` runs every three hours, every day (`37 */3 * * *`), and writes the report of the last complete week if it is missing; the last try is read from the clock (Wednesday 17:00 in Libya), not from a cron line | 56 tries a week instead of 3; a simulated week with Gemini down: 21 red runs, then the table on Wednesday 17:37, then 34 runs that stop green; 14 of 14 deliberate breakages caught by `tests/test_weekly_report.py`; commit 69a1be6, CI 49353882878 and daily 49353883842 green |
+| Weekly report, second model (2026-12-15) | `weekly.models` is a list: a busy model (429, 5xx, a timeout) hands over to the next one in the same run; `weekly.yml` also starts after every green daily update of our `main` (`workflow_run`), the cron stays as a backup | 17 of 17 deliberate breakages caught, a fork with a branch named `main` among them; commit 5be24da, CI 49588887978 green (787 tests); weekly 49589192610, by hand: the second model was asked, and was busy too, so red and nothing written |
 
 ## CV line
 
@@ -85,10 +86,12 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
   rewritten: the ruleset forbids it, and the channel published the number itself.
 - **An official rate that moves over 5% is refused** until the event is added to `data/ref/regime_events.csv`; the health check
   fails meanwhile and says so ([docs/OPERATIONS.md](docs/OPERATIONS.md)).
-- **No scheduled run of the weekly report has been seen yet**: both real reports (2026-W49, 2026-12-12) were started by
-  hand, and on Monday 2026-12-14 none of the three scheduled runs had started by 17:46 UTC. With the new schedule 2026-W50
-  should come by itself; nobody starts it by hand (the user's decision). A rejected text and a week with an event were seen
-  only in tests, not from the real model. Nor was the prompt of session 12 (it asks for "rose" / "fell").
+- **2026-W50 has no report yet: Gemini is overloaded.** On 2026-12-15 the first scheduled run (49562297482) got HTTP 503 from
+  gemini-3.8-flash in both of its attempts; the run by hand (49589192610, 16:26 UTC) got 503 from gemini-3.8-flash, then 503 and a
+  timeout from gemini-3.6-flash. The next runs try again; from Wednesday 2026-12-16 17:00 in Libya the table is written without a text.
+- **Not seen on GitHub yet**: a weekly run started by a daily update (`workflow_run`), a text of the second model, and the real
+  push of the weekly job. A rejected text and a week with an event were seen only in tests, not from the real model. Nor was the
+  prompt of session 12 (it asks for "rose" / "fell").
 - **`docs/og-image.png` is drawn by hand** (`src/og_image.py`, days up to 2026-12-08): its line does not grow by itself.
 - **GitHub runs the schedule late and skips runs**: from 2026-12-09 to 12-12, 4 of 11 scheduled daily runs started,
   7.8 to 14 hours after a scheduled time ([docs/OPERATIONS.md](docs/OPERATIONS.md#automation)). Not caused by our files:
@@ -124,8 +127,8 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 1. `git pull`, read this file, `feature_list.json`, `git log --oneline -10`; run `init.sh`.
 2. suqalmushir: checked on 2026-12-13 (result in the open limits above); nothing to do while the daily runs show "fetched: 20".
-3. Do not start `weekly.yml` by hand: see that a scheduled run (`gh run list --workflow weekly.yml --event schedule`) wrote
-   `reports/weekly/2026-W50.md`, and read it: does it say "rose" (11.53 to 11.77, +2.08%), and was it accepted at once?
+3. `reports/weekly/2026-W50.md`: is it there, which model wrote it, does it say "rose" (11.53 to 11.77, +2.08%), and on which
+   attempt was it accepted? And did a weekly run start after a daily one (`gh run list --workflow weekly.yml --event workflow_run`)?
 4. **On 2026-12-16: count the scheduled daily runs** since the new schedule was pushed (2026-12-13), against 12 a day
    (`gh run list --workflow daily.yml --event schedule`), and tell the user; also how many commits the bot made.
 5. Dependabot opens its pull requests once a week: read them, merge the green ones (`docs/OPERATIONS.md`, The packages).
@@ -134,6 +137,8 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 ## Decisions
 
+- 2026-12-15 (the user's): a second Gemini model for when the first is busy, and the weekly report runs after the daily update.
+  A refused key (401, 403) or a wrong model name (404) does not go to the second model: it has to be seen.
 - 2026-12-14 (the user's): the weekly report is tried every three hours, every day, on GitHub only (no service outside it, no
   token kept elsewhere). An error of Gemini is tried again by the next run; from late Wednesday the table is written. "Late
   Wednesday" is 17:00 in Libya (`LAST_TRY`), so that three runs of that day can still write it. An index not rebuilt since
