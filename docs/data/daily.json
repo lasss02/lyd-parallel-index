@@ -1441,5 +1441,6 @@
 {"date": "2026-12-10", "rate": 11.56, "cheque_rate": 11.92, "official_base": 6.5124, "premium_pct": 77.51, "status": "ok"},
 {"date": "2026-12-11", "rate": 11.57, "cheque_rate": 11.94, "official_base": 6.5124, "premium_pct": 77.66, "status": "ok"},
 {"date": "2026-12-12", "rate": 11.56, "cheque_rate": 11.89, "official_base": 6.5124, "premium_pct": 77.51, "status": "ok"},
-{"date": "2026-12-13", "rate": 11.77, "cheque_rate": 12.05, "official_base": 6.5375, "premium_pct": 80.04, "status": "ok"}
+{"date": "2026-12-13", "rate": 11.77, "cheque_rate": 12.05, "official_base": 6.5375, "premium_pct": 80.04, "status": "ok"},
+{"date": "2026-12-14", "rate": 11.8, "cheque_rate": 12.06, "official_base": 6.5389, "premium_pct": 80.46, "status": "ok"}
 ]
