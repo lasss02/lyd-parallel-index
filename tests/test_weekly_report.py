@@ -27,16 +27,16 @@ KEY = "test-key-not-real"
 
 # 2026-W49, as sql/11_weekly_facts.sql gives it (test_run_sql.py checks it against pandas).
 GOOD = {
-    "english": "The dollar closed the week at 11.53 LYD, up 1.86% from 11.32 LYD. It moved between 11.29 and 11.6 LYD. "
-               "The premium averaged 74.75% and ended at 77.0%. There were 0 days with no data.",
-    "arabic": "أغلق الدولار الأسبوع عند 11.53 دينار، مرتفعًا بنسبة 1.86% عن 11.32 دينار. وبلغ متوسط العلاوة 74.75%، "
-              "وكان سعر الصك أعلى من النقد بنسبة 2.5%.",
+    "english": "The dollar closed the week at 11.53 LYD, up 2.17% from 11.285 LYD. It moved between 11.29 and 11.555 LYD. "
+               "The premium averaged 74.63% and ended at 77.0%. There were 0 days with no data.",
+    "arabic": "أغلق الدولار الأسبوع عند 11.53 دينار، مرتفعًا بنسبة 2.17% عن 11.285 دينار. وبلغ متوسط العلاوة 74.63%، "
+              "وكان سعر الصك أعلى من النقد بنسبة 2.6%.",
 }
-INVENTED = GOOD | {"english": "The dollar closed the week at 12.47 LYD, up 1.86%."}
-CAUSAL = GOOD | {"arabic": "ارتفع الدولار بنسبة 1.86% بسبب زيادة الطلب."}
-FELL_EN = GOOD | {"english": "The dollar fell 1.86% to 11.53 LYD."}           # true numbers, but W49 rose
-FELL_AR = GOOD | {"arabic": "انخفض الدولار بنسبة 1.86% إلى 11.53 دينار."}
-ARABIC_DIGITS = GOOD | {"arabic": "أغلق الدولار عند ١١٫٥٣ دينار، مرتفعًا بنسبة ١٫٨٦٪، والعلاوة ٧٤٫٧٥ بالمئة خلال ٧ أيام."}
+INVENTED = GOOD | {"english": "The dollar closed the week at 12.47 LYD, up 2.17%."}
+CAUSAL = GOOD | {"arabic": "ارتفع الدولار بنسبة 2.17% بسبب زيادة الطلب."}
+FELL_EN = GOOD | {"english": "The dollar fell 2.17% to 11.53 LYD."}           # true numbers, but W49 rose
+FELL_AR = GOOD | {"arabic": "انخفض الدولار بنسبة 2.17% إلى 11.53 دينار."}
+ARABIC_DIGITS = GOOD | {"arabic": "أغلق الدولار عند ١١٫٥٣ دينار، مرتفعًا بنسبة ٢٫١٧٪، والعلاوة ٧٤٫٦٣ بالمئة خلال ٧ أيام."}
 
 FACTS = [Fact(Decimal(v), u) for v, u in [("11.53", DINAR), ("11.315", DINAR), ("-1.86", PERCENT), ("74.75", PERCENT),
                                           ("7", COUNT), ("0", COUNT), ("2.5", "billion"), ("27", PERCENT)]]
@@ -191,13 +191,13 @@ def report(project: Path, week: str = "2026-W49") -> str:
 
 TABLE = """\
 | Close (2026-12-06) | 11.53 LYD |
-| Close of the week before (2026-11-29) | 11.32 LYD |
-| Change | +1.86% |
-| Highest daily rate (2026-12-05) | 11.60 LYD |
+| Close of the week before (2026-11-29) | 11.285 LYD |
+| Change | +2.17% |
+| Highest daily rate (2026-12-05) | 11.555 LYD |
 | Lowest daily rate (2026-11-30) | 11.29 LYD |
-| Premium over the official rate with the tax, average (7 of 7 days) | 74.75% |
+| Premium over the official rate with the tax, average (7 of 7 days) | 74.63% |
 | The same premium, last day (2026-12-06) | 76.98% |
-| Cheque price above cash, average (7 of 7 days) | 2.54% |
+| Cheque price above cash, average (7 of 7 days) | 2.61% |
 | Days with no data | 0 |
 | Flagged days | 0 |
 | Events of the week | none |
@@ -243,9 +243,9 @@ def test_twice_rejected_leaves_the_table_and_the_reasons(project, bad, reason, c
 
 
 def test_in_a_falling_week_rose_is_refused(project):
-    # 2026-W15, 2026-04-06 to 04-12: 8.795 to 7.74.
-    rose = {"english": "The dollar rose 12.0% to 7.74 LYD.", "arabic": "ارتفع الدولار بنسبة 12.0% إلى 7.74 دينار."}
-    fell = {"english": "The dollar fell 12.0% to 7.74 LYD.", "arabic": "انخفض الدولار بنسبة 12.0% إلى 7.74 دينار."}
+    # 2026-W15, 2026-04-06 to 04-12: 8.77 to 7.745.
+    rose = {"english": "The dollar rose 11.69% to 7.745 LYD.", "arabic": "ارتفع الدولار بنسبة 11.69% إلى 7.745 دينار."}
+    fell = {"english": "The dollar fell 11.69% to 7.745 LYD.", "arabic": "انخفض الدولار بنسبة 11.69% إلى 7.745 دينار."}
     model = Model(rose, fell)
     assert run(project, model, "--week", "2026-W15") == 0
     assert 'English: "rose" is the wrong direction (this week: down)' in model.prompts[1]

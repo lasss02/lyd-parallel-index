@@ -15,7 +15,7 @@ on Telegram. How far apart are they really, and what happens to the gap when the
 
 ## The data
 
-- **Source:** the public posts of two Telegram channels, `suqalmushir` and `lydollar`. Phone numbers and usernames
+- **Source:** the public posts of three Telegram channels, `suqalmushir`, `lydollar` and `dollar_ly`. Phone numbers and usernames
   are masked before anything is stored.
 - **Result:** [`data/clean/daily.csv`](data/clean/daily.csv), one row per day: parallel close, official rate with and
   without tax, premium, cheque price, and a status that says how far the day can be trusted.
@@ -26,7 +26,7 @@ on Telegram. How far apart are they really, and what happens to the gap when the
 
 1. **Collect:** a scheduled job adds new posts to an archive that is never edited.
 2. **Extract:** written rules, not a language model, read prices out of the Arabic text. They were scored against
-   posts labeled by hand.
+   hand- and AI-labeled posts.
 3. **Check:** a price that is not in its post, or is far from the days before it, is rejected or flagged, with the
    reason in a log. The author checked random prices by hand, most with AI help
    ([how](docs/OPERATIONS.md#price-audit-50-random-prices)): [50 of 50 were right](data/ref/audit.csv).
@@ -40,20 +40,20 @@ Days up to 2026-12-08. Every question, answer and limit: [`analysis/findings.md`
 ### The real premium doubled in 2026
 
 Until early 2026 a citizen also paid a tax on dollars at the official rate. Leave it out, and the premium looks
-much the same in every year since 2024. Count it, and the premium doubled, from 20.94% in 2025 to 42.37% in 2026.
+much the same in every year since 2024. Count it, and the premium doubled, from 20.92% in 2025 to 42.31% in 2026.
 
 | year | average premium, without tax | average premium, with tax |
 |---|---:|---:|
 | 2024 | 40.32% | 19.60% |
-| 2025 | 39.08% | 20.94% |
-| 2026 | 45.75% | 42.37% |
+| 2025 | 39.06% | 20.92% |
+| 2026 | 45.69% | 42.31% |
 
 Query: [`sql/03_premium.sql`](sql/03_premium.sql)
 
 ### The dollar was falling before the injection was announced
 
-The rate fell 28.33% in 47 days, from 10.785 dinars on 2026-03-14 to 7.73 on 2026-04-30. The fall coincided with the
-central bank's injection of foreign currency, but about a quarter of the fall (23.4%) came before the first news of the
+The rate fell 28.42% in 47 days, from 10.7925 dinars on 2026-03-14 to 7.725 on 2026-04-30. The fall coincided with the
+central bank's injection of foreign currency, but about a fifth of the fall (19.0%) came before the first news of the
 injection. A plain before-and-after comparison would hide that.
 
 Query: [`sql/08_injection_peak_trough.sql`](sql/08_injection_peak_trough.sql)
@@ -64,15 +64,15 @@ A dollar paid with money in a bank account used to cost far more than one paid i
 
 | month | days with both prices | cheque price above cash |
 |---|---:|---:|
-| 2025-10 | 6 | 17.99% |
-| 2026-04 | 22 | 3.95% |
-| 2026-11 | 30 | 1.69% |
+| 2025-10 | 6 | 18.01% |
+| 2026-04 | 22 | 3.99% |
+| 2026-11 | 30 | 1.77% |
 
 Query: [`sql/09_cheque_monthly.sql`](sql/09_cheque_monthly.sql)
 
 ## Power BI report
 
-The same data, saved as text in [`powerbi/`](powerbi/). Some last digits changed after this export.
+The same data, saved as text in [`powerbi/`](powerbi/). Some numbers changed after this export.
 
 | Overview | Premium |
 |---|---|

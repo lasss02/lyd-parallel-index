@@ -12,19 +12,22 @@ python src/run_sql.py sql/01_yearly.sql --today 2026-12-09
 move as new days come in. What each query keeps or leaves out (flagged and no_data days) is written
 at the top of its file.
 
+Since 2026-12-16 the index has a third channel, `dollar_ly` (posts from 2025-04-09 on), so the numbers from 2025-04 on are not
+the ones written here before that day; `progress.md` lists the old and the new ones.
+
 ## 1. The parallel rate from the first to the last day of each year
 
 **Query:** `sql/01_yearly.sql`
 
 **Answer:** the dollar got more expensive on the parallel market in every year. The rise was small
-in 2024 (+3.4%) and large in 2025 (+41.4%) and in 2026 so far (+32.4%).
+in 2024 (+3.4%) and large in 2025 (+41.7%) and in 2026 so far (+33.0%).
 
 | year | first day | rate | last day | rate | change | days with a price |
 |---|---|---:|---|---:|---:|---:|
 | 2023 | 2023-01-01 | 5.2062 | 2023-12-31 | 6.115 | +17.46% | 325 |
 | 2024 | 2024-01-01 | 5.965 | 2024-12-31 | 6.17 | +3.44% | 363 |
-| 2025 | 2025-01-01 | 6.175 | 2025-12-31 | 8.73 | +41.38% | 358 |
-| 2026 | 2026-01-01 | 8.7 | 2026-12-08 | 11.52 | +32.41% | 337 |
+| 2025 | 2025-01-01 | 6.175 | 2025-12-31 | 8.75 | +41.7% | 358 |
+| 2026 | 2026-01-01 | 8.65 | 2026-12-08 | 11.505 | +33.01% | 337 |
 
 2026 is not a whole year: it ends at the last complete day, 2026-12-08. None of the first or last
 days is flagged (all `ok` or `confirmed`).
@@ -39,16 +42,16 @@ from day to day, in percent, so months at 5 and at 11 dinars compare fairly, and
 climbs steadily does not count as volatile. Only months with at least 10 daily changes.
 
 **Answer:** the most volatile month was September 2024, with November 2023 close behind. The five
-months are close to each other (1.79 to 1.96), so a small change in the rules can reorder them
+months are close to each other (1.81 to 1.96), so a small change in the rules can reorder them
 (see the exercise in [docs/OPERATIONS.md, *Analysis*](../docs/OPERATIONS.md#analysis-sql)).
 
 | month | volatility (%) | biggest daily move (%) | lowest rate | highest rate | daily changes | flagged days |
 |---|---:|---:|---:|---:|---:|---:|
 | 2024-09 | 1.958 | 6.26 | 6.59 | 8.01 | 30 | 0 |
 | 2023-11 | 1.918 | 6.71 | 5.62 | 6.06 | 30 | 2 |
-| 2026-03 | 1.832 | 4.57 | 8.975 | 10.785 | 29 | 1 |
+| 2026-04 | 1.888 | 6.96 | 7.725 | 9.39 | 30 | 1 |
+| 2026-03 | 1.875 | 4.39 | 8.92 | 10.7925 | 29 | 3 |
 | 2024-02 | 1.808 | 4.13 | 6.035 | 7.9 | 29 | 1 |
-| 2026-04 | 1.789 | 5.4 | 7.73 | 9.405 | 30 | 1 |
 
 ## 3. The premium over the official rate
 
@@ -66,7 +69,7 @@ it. The index keeps it until 2026-02-26, the last day the archive proves it (sec
 is not certain: it probably lasted until about 2026-03-15.
 
 **Answer:** counted fairly (with the tax), the real gap was about 20% in 2024 and 2025 (19.6% and
-20.9% on average), and it doubled in 2026, after the tax was ended (42.4%). Without the
+20.9% on average), and it doubled in 2026, after the tax was ended (42.3%). Without the
 tax it looks like about 40% in every year from 2024, which hides that change.
 
 Average premium:
@@ -75,9 +78,9 @@ Average premium:
 |---|---:|---:|---:|---:|
 | 2023 | 306 | 19 | 10.66% | 10.66% |
 | 2024 | 347 | 16 | 40.32% | 19.6% |
-| 2025 | 352 | 6 | 39.08% | 20.94% |
-| 2026 | 335 | 2 | 45.75% | 42.37% |
-| all | 1340 | 43 | 34.58% | 23.6% |
+| 2025 | 352 | 6 | 39.06% | 20.92% |
+| 2026 | 335 | 2 | 45.69% | 42.31% |
+| all | 1340 | 43 | 34.56% | 23.58% |
 
 Highest and lowest:
 
@@ -86,8 +89,8 @@ Highest and lowest:
 | 2023 | 29.47% | 2023-12-11 | 29.47% | 2023-12-11 | 4.63% | 2023-03-11 | 4.63% | 2023-03-11 |
 | 2024 | 68.45% | 2024-09-22 | 63.02% | 2024-02-25 | 22.31% | 2024-01-31 | 2.1% | 2024-11-02 |
 | 2025 | 62.55% | 2025-12-30 | 41.35% | 2025-12-30 | 25.3% | 2025-01-01 | 8.96% | 2025-01-01 |
-| 2026 | 77.77% | 2026-12-05 | 77.77% | 2026-12-05 | 21.18% | 2026-05-01 | 20.32% | 2026-02-01 |
-| all | 77.77% | 2026-12-05 | 77.77% | 2026-12-05 | 4.63% | 2023-03-11 | 2.1% | 2024-11-02 |
+| 2026 | 77.08% | 2026-12-05 | 77.08% | 2026-12-05 | 21.18% | 2026-04-30 | 20.39% | 2026-02-01 |
+| all | 77.08% | 2026-12-05 | 77.08% | 2026-12-05 | 4.63% | 2023-03-11 | 2.1% | 2024-11-02 |
 
 43 days have a rate but no usable official rate (none posted yet, or too old); they are left out of
 the premium and counted in the third column.
@@ -97,17 +100,17 @@ the premium and counted in the third column.
 **Query:** `sql/04_weekday.sql`
 
 **Answer:** Friday is the quiet day: 24 Fridays have no price at all, and a Friday with a price has
-about 2 prices instead of about 5. The other days look alike: 4 to 8 days with no price each.
+about 2 prices instead of 6 or 7. The other days look alike: 4 to 8 days with no price each.
 
 | weekday | days | days with a price | average prices per day | no_data days | no_data % |
 |---|---:|---:|---:|---:|---:|
-| Sunday | 206 | 201 | 5.18 | 5 | 2.4 |
-| Monday | 206 | 202 | 5.28 | 4 | 1.9 |
-| Tuesday | 206 | 200 | 5.23 | 6 | 2.9 |
-| Wednesday | 205 | 201 | 5.2 | 4 | 2.0 |
-| Thursday | 205 | 201 | 5.04 | 4 | 2.0 |
-| Friday | 205 | 181 | 2.09 | 24 | 11.7 |
-| Saturday | 205 | 197 | 5.57 | 8 | 3.9 |
+| Sunday | 206 | 201 | 6.52 | 5 | 2.4 |
+| Monday | 206 | 202 | 6.6 | 4 | 1.9 |
+| Tuesday | 206 | 200 | 6.53 | 6 | 2.9 |
+| Wednesday | 205 | 201 | 6.42 | 4 | 2.0 |
+| Thursday | 205 | 201 | 6.18 | 4 | 2.0 |
+| Friday | 205 | 181 | 2.17 | 24 | 11.7 |
+| Saturday | 205 | 197 | 6.72 | 8 | 3.9 |
 
 ## 5. The premium in each tax period
 
@@ -116,17 +119,17 @@ about 2 prices instead of about 5. The other days look alike: 4 to 8 days with n
 The tax of each day is the one the index really applied (read back from daily.csv); the periods
 are named and dated from `data/ref/regime_events.csv`.
 
-**Answer:** while the tax was in force, the fair premium (with tax) averaged 15.6%, 6.1% and 21.5%
-in its three periods, around or below the 17% before the tax. Since the tax ended it is 44.4%, more
-than twice the 15% period (21.5%).
+**Answer:** while the tax was in force, the fair premium (with tax) averaged 15.6%, 6.1% and 21.4%
+in its three periods, around or below the 17% before the tax. Since the tax ended it is 44.3%, more
+than twice the 15% period (21.4%).
 
 | period | event date (regime_events) | first day | last day | days | without tax | with tax |
 |---|---|---|---|---:|---:|---:|
 | before the tax | — | 2023-01-09 | 2024-03-23 | 389 | 16.95% | 16.95% |
 | tax 27% | 2024-03-24 | 2024-03-24 | 2024-10-06 | 178 | 46.76% | 15.56% |
 | tax 20% | 2024-10-07 | 2024-10-07 | 2024-11-20 | 45 | 27.32% | 6.1% |
-| tax 15% | 2024-11-21 | 2024-11-21 | 2026-02-26 | 450 | 39.69% | 21.47% |
-| after the tax ended | 2026-02-27 | 2026-02-27 | 2026-12-08 | 278 | 44.35% | 44.35% |
+| tax 15% | 2024-11-21 | 2024-11-21 | 2026-02-26 | 450 | 39.66% | 21.45% |
+| after the tax ended | 2026-02-27 | 2026-02-27 | 2026-12-08 | 278 | 44.29% | 44.29% |
 
 The 27%, 20% and 15% periods start on the day of the first official post that stated the new tax
 (regime_events.csv says which post). The 15% period runs past the devaluation of 2026-01-18:
@@ -158,54 +161,54 @@ the cost with tax rose by the same 17.3% (6.2644, then 6.3896 x 1.15 = 7.3480). 
 tax ended that day it rose only 2.0% (6.2644, then 6.3896).
 
 **Answer:** in the 14 days after, the parallel rate averaged 2.4% more than in the 14 days before,
-but the citizen's official cost rose 16.6%, so the premium with tax fell 17.2 points (40.6% → 23.5%).
-With 30-day windows: parallel +5.8%, premium −12.9 points (39.4% → 26.5%). The direction is the
+but the citizen's official cost rose 16.6%, so the premium with tax fell 17.1 points (40.6% → 23.5%).
+With 30-day windows: parallel +5.8%, premium −12.9 points (39.4% → 26.4%). The direction is the
 same in both windows; the size depends on the window chosen. The answer also depends on when the
 15% ended (07, below).
 
 | window | period | days | parallel avg | official with tax avg | premium with tax avg | parallel change | official change | premium change |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|
-| 14 | before (01-04 to 01-17) | 14 | 8.7984 | 6.2563 | 40.63% | | | |
-| 14 | after (01-19 to 02-01) | 14 | 9.0079 | 7.295 | 23.48% | +2.38% | +16.6% | −17.16 pts (−42.22%) |
-| 30 | before (2025-12-19 to 01-17) | 30 | 8.7107 | 6.2493 | 39.39% | | | |
-| 30 | after (01-19 to 02-17) | 30 | 9.2178 | 7.2875 | 26.49% | +5.82% | +16.61% | −12.89 pts (−32.74%) |
+| 14 | before (01-04 to 01-17) | 14 | 8.7968 | 6.2563 | 40.61% | | | |
+| 14 | after (01-19 to 02-01) | 14 | 9.0089 | 7.295 | 23.49% | +2.41% | +16.6% | −17.11 pts (−42.14%) |
+| 30 | before (2025-12-19 to 01-17) | 30 | 8.7086 | 6.2493 | 39.35% | | | |
+| 30 | after (01-19 to 02-17) | 30 | 9.2121 | 7.2875 | 26.41% | +5.78% | +16.61% | −12.94 pts (−32.88%) |
 
-Every day in both windows has a price and an official rate. One day is flagged (2026-02-11,
-band;big_move, in the 30-day "after"); it is kept, as in the other questions.
+Every day in both windows has a price and an official rate. Two days are flagged (2026-01-13,
+sources_disagree, in both "before"; 2026-02-11, band;big_move, in the 30-day "after"); they are kept, as in the other questions.
 
 Day by day (`06_event_jan2026_days.sql`):
 
 | day | date | parallel | official with tax | tax | premium with tax |
 |---:|---|---:|---:|---:|---:|
-| −14 | 2026-01-04 | 8.7075 | 6.2476 | 15% | 39.37% |
-| −13 | 2026-01-05 | 8.79 | 6.2534 | 15% | 40.56% |
+| −14 | 2026-01-04 | 8.71 | 6.2476 | 15% | 39.41% |
+| −13 | 2026-01-05 | 8.77 | 6.2534 | 15% | 40.24% |
 | −12 | 2026-01-06 | 8.835 | 6.2392 | 15% | 41.6% |
-| −11 | 2026-01-07 | 8.83 | 6.2477 | 15% | 41.33% |
-| −10 | 2026-01-08 | 8.82 | 6.2529 | 15% | 41.05% |
+| −11 | 2026-01-07 | 8.84 | 6.2477 | 15% | 41.49% |
+| −10 | 2026-01-08 | 8.805 | 6.2529 | 15% | 40.81% |
 | −9 | 2026-01-09 | 8.83 | 6.2529 | 15% | 41.21% |
-| −8 | 2026-01-10 | 8.885 | 6.2529 | 15% | 42.09% |
-| −7 | 2026-01-11 | 8.94 | 6.2646 | 15% | 42.71% |
-| −6 | 2026-01-12 | 8.96 | 6.2576 | 15% | 43.19% |
-| −5 | 2026-01-13 | 8.71 | 6.2614 | 15% | 39.11% |
-| −4 | 2026-01-14 | 8.725 | 6.265 | 15% | 39.27% |
-| −3 | 2026-01-15 | 8.775 | 6.2644 | 15% | 40.08% |
+| −8 | 2026-01-10 | 8.87 | 6.2529 | 15% | 41.85% |
+| −7 | 2026-01-11 | 8.925 | 6.2646 | 15% | 42.47% |
+| −6 | 2026-01-12 | 9.0 | 6.2576 | 15% | 43.83% |
+| −5 | 2026-01-13 | 8.72 | 6.2614 | 15% | 39.27% |
+| −4 | 2026-01-14 | 8.6875 | 6.265 | 15% | 38.67% |
+| −3 | 2026-01-15 | 8.7725 | 6.2644 | 15% | 40.04% |
 | −2 | 2026-01-16 | 8.7 | 6.2644 | 15% | 38.88% |
-| −1 | 2026-01-17 | 8.67 | 6.2644 | 15% | 38.4% |
+| −1 | 2026-01-17 | 8.69 | 6.2644 | 15% | 38.72% |
 | 0 | 2026-01-18 | 8.85 | 6.2644 | 15% | 41.27% |
-| 1 | 2026-01-19 | 9.075 | 7.348 | 15% | 23.5% |
-| 2 | 2026-01-20 | 9.055 | 7.3411 | 15% | 23.35% |
-| 3 | 2026-01-21 | 9.125 | 7.3298 | 15% | 24.49% |
-| 4 | 2026-01-22 | 9.165 | 7.3378 | 15% | 24.9% |
+| 1 | 2026-01-19 | 9.07 | 7.348 | 15% | 23.43% |
+| 2 | 2026-01-20 | 9.0625 | 7.3411 | 15% | 23.45% |
+| 3 | 2026-01-21 | 9.1 | 7.3298 | 15% | 24.15% |
+| 4 | 2026-01-22 | 9.16 | 7.3378 | 15% | 24.83% |
 | 5 | 2026-01-23 | 9.15 | 7.3378 | 15% | 24.7% |
-| 6 | 2026-01-24 | 9.055 | 7.3378 | 15% | 23.4% |
-| 7 | 2026-01-25 | 9.0 | 7.2935 | 15% | 23.4% |
-| 8 | 2026-01-26 | 9.07 | 7.2802 | 15% | 24.58% |
-| 9 | 2026-01-27 | 9.125 | 7.2765 | 15% | 25.4% |
-| 10 | 2026-01-28 | 9.03 | 7.2402 | 15% | 24.72% |
-| 11 | 2026-01-29 | 8.95 | 7.242 | 15% | 23.58% |
+| 6 | 2026-01-24 | 9.04 | 7.3378 | 15% | 23.2% |
+| 7 | 2026-01-25 | 9.04 | 7.2935 | 15% | 23.95% |
+| 8 | 2026-01-26 | 9.065 | 7.2802 | 15% | 24.52% |
+| 9 | 2026-01-27 | 9.1275 | 7.2765 | 15% | 25.44% |
+| 10 | 2026-01-28 | 9.04 | 7.2402 | 15% | 24.86% |
+| 11 | 2026-01-29 | 8.965 | 7.242 | 15% | 23.79% |
 | 12 | 2026-01-30 | 8.8 | 7.242 | 15% | 21.51% |
-| 13 | 2026-01-31 | 8.75 | 7.242 | 15% | 20.82% |
-| 14 | 2026-02-01 | 8.76 | 7.2808 | 15% | 20.32% |
+| 13 | 2026-01-31 | 8.74 | 7.242 | 15% | 20.68% |
+| 14 | 2026-02-01 | 8.765 | 7.2808 | 15% | 20.39% |
 
 **What this does not show.** It shows what changed around the date, not that the devaluation
 caused it. Other news fell inside the windows (headlines of news posts in the archive, by the
@@ -237,11 +240,11 @@ of falling:
 
 | window | premium before | after, index (15% to 02-26) | after, alt (no tax from 01-19) | change, index | change, alt |
 |---:|---:|---:|---:|---:|---:|
-| 14 | 40.63% | 23.48% | 42.0% | **−17.16 pts** | **+1.37 pts** |
-| 30 | 39.39% | 26.49% | 45.47% | **−12.89 pts** | **+6.08 pts** |
+| 14 | 40.61% | 23.49% | 42.02% | **−17.11 pts** | **+1.41 pts** |
+| 30 | 39.35% | 26.41% | 45.38% | **−12.94 pts** | **+6.02 pts** |
 
 The official rate with tax rises 16.6% (index) or 1.39% (alt) in the 14-day window. The parallel
-rate is the same in both (+2.38% and +5.82%). Every "after" day of both windows is taxed in the
+rate is the same in both (+2.41% and +5.78%). Every "after" day of both windows is taxed in the
 index, so any end date from 2026-02-17 on (the last day of the 30-day window), mid-March included,
 gives the same numbers.
 
@@ -284,9 +287,9 @@ credit (imports) is not covered by these posts.
 **Queries:** `sql/08_injection_peak_trough.sql`, `sql/08_injection_event.sql`,
 `sql/08_injection_rebound.sql`, `sql/08_injection_weekly.sql`.
 
-The rate did not fall on one day. It peaked at 10.785 on 2026-03-14 and fell for about seven
-weeks, to 7.73 on 2026-04-30 (7.74 on 2026-04-12 is almost as low; May goes a little lower, 7.725
-on 2026-05-01). A usual event study (14 days before and after one day) would mislead here, so the
+The rate did not fall on one day. It peaked at 10.7925 on 2026-03-14 and fell for about seven
+weeks, to 7.725 on 2026-04-30 (7.745 on 2026-04-12 is almost as low; 2026-05-01 is 7.725
+too). A usual event study (14 days before and after one day) would mislead here, so the
 fall is first split, then the event study is shown with the trend inside each period.
 
 **Timeline from the archive** (lydollar; the date and time it was posted, Tripoli time; for news
@@ -317,61 +320,66 @@ links only the headline is in the archive):
 | 04-22 | 18570 | the system to sell cash dollars is launched |
 | 04-26 to 04-30 | 18634, 18679, 18716, 18717 | another billion; shipments to the banks; "the central bank injects two billion dollars"; cash sales at the banks from Sunday 05-03 |
 
-**From the peak to the trough** (`08_injection_peak_trough.sql`): −3.055 dinars, −28.33%, in 47
+**From the peak to the trough** (`08_injection_peak_trough.sql`): −3.0675 dinars, −28.42%, in 47
 days. How much of it came "before the injection" depends on which date is the injection:
 
 | split | before: peak to the last day before | share of the fall | after: to the trough | share of the fall |
 |---|---|---:|---|---:|
-| announced (2026-03-25) | 10.785 → 10.07 (03-24): −0.715 LYD, −6.63% | 23.4% | 10.07 → 7.73: −2.34 LYD, −23.24% | 76.6% |
-| started (2026-04-01) | 10.785 → 9.19 (03-31): −1.595 LYD, −14.79% | 52.2% | 9.19 → 7.73: −1.46 LYD, −15.89% | 47.8% |
+| announced (2026-03-25) | 10.7925 → 10.21 (03-24): −0.5825 LYD, −5.4% | 19.0% | 10.21 → 7.725: −2.485 LYD, −24.34% | 81.0% |
+| started (2026-04-01) | 10.7925 → 9.18 (03-31): −1.6125 LYD, −14.94% | 52.6% | 9.18 → 7.725: −1.455 LYD, −15.85% | 47.4% |
 
-The shares are in dinars: percents of different bases do not add up (−6.63% then −23.24% is
-−28.33%, not −29.87%). So about a quarter of the fall came before the first news of the injection,
+The shares are in dinars: percents of different bases do not add up (−5.4% then −24.34% is
+−28.42%, not −29.74%). So about a fifth of the fall came before the first news of the injection,
 and about half before the banks started selling. **The fall began before the announcement**: on
 03-15, the day after the central bank's decision on the personal-purposes tax, the rate went from
-10.785 to 10.45, then 10.17 on 03-16.
+10.7925 to 10.445, then 10.17 on 03-16.
+
+**The 19.0% depends on one uncertain day.** 2026-03-24 is flagged (`sources_disagree`, 2.8% apart): the last price of `dollar_ly`
+was 10.35 at 18:50, and `lydollar` gave 10.07 at 20:57, after the news of that evening. The rate is the median of the two, 10.21.
+With `lydollar`'s later price alone the share is 23.6% (23.4% before `dollar_ly` was added). So the honest answer is between a
+fifth and a quarter.
 
 **Event study around the announcement** (`08_injection_event.sql`, 14 days each side, 03-25 left
 out):
 
 | period | days with a price | parallel avg | premium avg | trend inside the period |
 |---|---:|---:|---:|---:|
-| before (03-11 to 03-24) | 12 | 10.4504 | 63.08% | 10.765 → 10.07: **−6.46%** |
-| after (03-26 to 04-08) | 14 | 9.05 (−13.4%) | 41.29% (−21.79 pts) | 9.945 → 8.29: −16.64% |
+| before (03-11 to 03-24) | 12 | 10.4644 | 63.3% | 10.78 → 10.21: **−5.29%** |
+| after (03-26 to 04-08) | 14 | 9.0164 (−13.84%) | 40.76% (−22.53 pts) | 9.85 → 8.275: −15.99% |
 
-**Warning:** "after minus before" (−13.4%) is not the effect of the announcement. The rate was
-already falling inside "before" (−6.46% in 14 days), so part of the difference is a fall that had
+**Warning:** "after minus before" (−13.84%) is not the effect of the announcement. The rate was
+already falling inside "before" (−5.29% in 14 days), so part of the difference is a fall that had
 started; and other news fell in the same days (the timeline above).
 
-**The rebound** (`08_injection_rebound.sql`): from the April trough (7.73, 04-30), the rate was
-8.35 30 days later (05-30, +8.02%) and 8.49 60 days later (06-29, +9.83%); the highest in the 60
-days was 8.53 (06-15). It first went a little lower again (7.725 on 05-01). It came back up about a
-quarter of the fall (0.76 of 3.055 dinars after 60 days).
+**The rebound** (`08_injection_rebound.sql`): from the April trough (7.725, 04-30), the rate was
+8.35 30 days later (05-30, +8.09%) and 8.51 60 days later (06-29, +10.16%); the highest in the 60
+days was 8.525 (06-15). It was at the trough one more day (7.725 on 05-01). It came back up about a
+quarter of the fall (0.785 of 3.0675 dinars after 60 days).
 
 Week by week (`08_injection_weekly.sql`; the week starts on Monday, the first and the last are partial):
 
 | week from | avg | lowest | highest | days |
 |---|---:|---:|---:|---:|
-| 2026-02-23 | 10.485 | 10.485 | 10.485 | 1 |
-| 2026-03-02 | 10.555 | 10.445 | 10.68 | 7 |
-| 2026-03-09 | 10.7107 | 10.45 | 10.785 | 7 |
-| 2026-03-16 | 10.298 | 10.17 | 10.35 | 5 |
-| 2026-03-23 | 9.8871 | 9.405 | 10.35 | 7 |
-| 2026-03-30 | 9.0121 | 8.73 | 9.405 | 7 |
-| 2026-04-06 | 8.1375 | 7.74 | 8.32 | 7 |
-| 2026-04-13 | 7.9182 | 7.795 | 8.065 | 7 |
-| 2026-04-20 | 7.9636 | 7.905 | 8.085 | 7 |
-| 2026-04-27 | 7.825 | 7.725 | 7.95 | 7 |
-| 2026-05-04 | 8.0439 | 7.925 | 8.14 | 7 |
-| 2026-05-11 | 8.323 | 8.275 | 8.36 | 5 |
+| 2026-02-23 | 10.48 | 10.48 | 10.48 | 1 |
+| 2026-03-02 | 10.5575 | 10.4425 | 10.68 | 7 |
+| 2026-03-09 | 10.7161 | 10.445 | 10.7925 | 7 |
+| 2026-03-16 | 10.294 | 10.17 | 10.35 | 5 |
+| 2026-03-23 | 9.8771 | 9.33 | 10.35 | 7 |
+| 2026-03-30 | 8.9929 | 8.745 | 9.39 | 7 |
+| 2026-04-06 | 8.1111 | 7.745 | 8.275 | 7 |
+| 2026-04-13 | 7.925 | 7.8 | 8.06 | 7 |
+| 2026-04-20 | 7.9486 | 7.87 | 8.04 | 7 |
+| 2026-04-27 | 7.8236 | 7.725 | 7.95 | 7 |
+| 2026-05-04 | 8.0461 | 7.9425 | 8.13 | 7 |
+| 2026-05-11 | 8.306 | 8.25 | 8.355 | 5 |
 
 **Points and percent in a premium.** The premium is itself a percent, so its change can be said two
 ways, and they are not the same thing:
 - in **points**: after − before. A premium going from 50% to 25% fell **25 points**.
 - in **percent**: (after / before − 1) × 100. The same 50% → 25% fell **50%** (it halved).
 
-Here the premium with tax went from 68.54% on the peak day (03-14) to 21.26% on the trough day
-(04-30): it fell **47.28 points**, which is a fall of **69%** of its value, not 47%. This file gives
+Here the premium with tax went from 68.66% on the peak day (03-14) to 21.18% on the trough day
+(04-30): it fell **47.48 points**, which is a fall of **69%** of its value, not 47%. This file gives
 premium changes in points unless it says "relative" (06 shows both).
 
 **Possible causes of the fall** (none is decided here; the data shows the timing, not the cause):
@@ -403,22 +411,22 @@ named bank, no place abroad, and no city other than Tripoli
 
 ### The data first: how many days, and where from
 
-| month | days with a cheque price | lydollar only | suqalmushir only | both |
-|---|---:|---:|---:|---:|
-| 2023-01 to 2025-09 | 0 | | | |
-| 2025-10 | 6 | 6 | 0 | 0 |
-| 2025-11, 2025-12 | 0 | | | |
-| 2026-01 | 6 | 3 | 3 | 0 |
-| 2026-02 | 5 | 3 | 0 | 2 |
-| 2026-03 | 5 | 5 | 0 | 0 |
-| 2026-04 | 22 | 19 | 0 | 3 |
-| 2026-05 | 19 | 7 | 6 | 6 |
-| 2026-06 | 22 | 19 | 2 | 1 |
-| 2026-07 | 24 | 11 | 10 | 3 |
-| 2026-08 | 26 | 9 | 3 | 14 |
-| 2026-09 | 25 | 11 | 7 | 7 |
-| 2026-10 | 27 | 16 | 1 | 10 |
-| 2026-11 | 30 | 18 | 0 | 12 |
+| month | days with a cheque price | lydollar only | suqalmushir only | dollar_ly only | two or three channels |
+|---|---:|---:|---:|---:|---:|
+| 2023-01 to 2025-09 | 0 | | | | |
+| 2025-10 | 6 | 6 | 0 | 0 | 0 |
+| 2025-11, 2025-12 | 0 | | | | |
+| 2026-01 | 6 | 3 | 3 | 0 | 0 |
+| 2026-02 | 5 | 3 | 0 | 0 | 2 |
+| 2026-03 | 5 | 5 | 0 | 0 | 0 |
+| 2026-04 | 22 | 19 | 0 | 0 | 3 |
+| 2026-05 | 19 | 7 | 6 | 0 | 6 |
+| 2026-06 | 27 | 1 | 1 | 5 | 20 |
+| 2026-07 | 28 | 0 | 2 | 4 | 22 |
+| 2026-08 | 28 | 0 | 1 | 2 | 25 |
+| 2026-09 | 30 | 0 | 4 | 5 | 21 |
+| 2026-10 | 28 | 2 | 0 | 1 | 25 |
+| 2026-11 | 30 | 2 | 0 | 0 | 28 |
 
 (Counted from the archive with `parse.py`, posts without links; every day here also has a cash rate.)
 
@@ -429,7 +437,7 @@ named bank, no place abroad, and no city other than Tripoli
   bank's price, not the general one. That is a rule, not a line the parser fails to read.
 - From 2025-10 to 2026-03, `lydollar` gives a general cheque price in some of its price lists, 5 or 6
   days a month; on other days it gives only `صك الجمهورية` (12 days in 2026-03).
-- From 2026-04 both channels give it on most days.
+- From 2026-04 `lydollar` and `suqalmushir` give it on most days, and from 2026-06-01 `dollar_ly` too.
 - The parser misses almost nothing. Among the cheque lines with a price (not headlines), the only
   general one it does not read is `lydollar:18176` (2026-04-03, «دولار الصك انباع قبل قليل 9.20
   ارضه»), one day. The others it does not take are not general prices: one Benghazi price
@@ -451,6 +459,7 @@ B = 2025-10 to 2026-04-12, C = from 2026-04-13, the start of cash sales):
 | `دولار بشيك =` | suqalmushir | 0 | 10 | 84 | yes |
 | `دولار بشيك ارضه =` | suqalmushir (C), lydollar (B) | 0 | 1 | 5 | yes (C); the B line is 18176 |
 | `دولار بشيك طرابلس =` | suqalmushir | 0 | 0 | 3 | yes |
+| `صُكـوك =` | dollar_ly | 0 | 0 | 547 | yes |
 
 `دولار بشيك ارضه` (5 lines, all `suqalmushir`): 2026-06-11 «دولار بشيك ارضه =8.60» (1448),
 2026-07-17 «=8.67» (1473), 2026-07-20 «=8.67» (1475), 2026-07-24 «=8.72» (1486), 2026-07-25
@@ -476,22 +485,22 @@ The gap is (cheque − cash) ÷ cash × 100, from the two monthly averages over 
 
 | month | days | cash avg | cheque avg | gap % |
 |---|---:|---:|---:|---:|
-| 2025-10 | 6 | 7.33 | 8.6483 | 17.99 |
-| 2026-01 | 6 | 8.9317 | 10.3533 | 15.92 |
-| 2026-02 | 5 | 9.981 | 11.177 | 11.98 |
-| 2026-03 | 5 | 10.205 | 11.018 | 7.97 |
-| 2026-04 | 22 | 8.15 | 8.4716 | 3.95 |
-| 2026-05 | 19 | 8.1997 | 8.475 | 3.36 |
-| 2026-06 | 22 | 8.4428 | 8.6102 | 1.98 |
-| 2026-07 | 24 | 8.5675 | 8.6916 | 1.45 |
-| 2026-08 | 26 | 9.0461 | 9.2049 | 1.76 |
-| 2026-09 | 25 | 9.4399 | 9.6607 | 2.34 |
-| 2026-10 | 27 | 9.8965 | 10.0318 | 1.37 |
-| 2026-11 | 30 | 10.4928 | 10.67 | 1.69 |
-| 2026-12 (to the 8th) | 8 | 11.4294 | 11.7387 | 2.71 |
+| 2025-10 | 6 | 7.3288 | 8.6483 | 18.01 |
+| 2026-01 | 6 | 8.9417 | 10.3533 | 15.79 |
+| 2026-02 | 5 | 9.961 | 11.177 | 12.21 |
+| 2026-03 | 5 | 10.217 | 11.018 | 7.84 |
+| 2026-04 | 22 | 8.1467 | 8.4716 | 3.99 |
+| 2026-05 | 19 | 8.1975 | 8.475 | 3.39 |
+| 2026-06 | 27 | 8.4444 | 8.6159 | 2.03 |
+| 2026-07 | 28 | 8.5579 | 8.6845 | 1.48 |
+| 2026-08 | 28 | 9.0176 | 9.173 | 1.72 |
+| 2026-09 | 30 | 9.4672 | 9.6853 | 2.3 |
+| 2026-10 | 28 | 9.8936 | 10.0284 | 1.36 |
+| 2026-11 | 30 | 10.4898 | 10.6752 | 1.77 |
+| 2026-12 (to the 8th) | 8 | 11.4203 | 11.7381 | 2.78 |
 
 The cheque costs more than cash in every month. The gap was 16-18% in 2025-10 and 2026-01, fell
-to 8% by 2026-03, to 4% in 2026-04, and has been 1.4-2.7% since 2026-06. The numbers before April
+to 8% by 2026-03, to 4% in 2026-04, and has been 1.4-2.8% since 2026-06. The numbers before April
 rest on 5 or 6 days each.
 
 ### Before and after the start of cash sales (`09_cheque_periods.sql`)
@@ -501,10 +510,10 @@ rest on 5 or 6 days each.
 
 | split | period | days | of the calendar days | cash avg | cheque avg | gap % | daily gap, min to max |
 |---|---|---:|---:|---:|---:|---:|---|
-| 2026-04-13 | before (from 2025-10-08) | 32 | 17.1% | 8.8485 | 9.7644 | 10.35 | 1.95 to 20.7 |
-| 2026-04-13 | after (to 2026-12-08) | 193 | 80.4% | 9.2561 | 9.449 | 2.08 | 0.45 to 8.88 |
-| 2026-05-03 | before | 45 | 21.7% | 8.5686 | 9.3209 | 8.78 | 1.95 to 20.7 |
-| 2026-05-03 | after | 180 | 81.8% | 9.3555 | 9.5371 | 1.94 | 0.45 to 4.05 |
+| 2026-04-13 | before (from 2025-10-08) | 32 | 17.1% | 8.8461 | 9.7644 | 10.38 | 1.77 to 20.7 |
+| 2026-04-13 | after (to 2026-12-08) | 210 | 87.5% | 9.2268 | 9.4194 | 2.09 | 0.25 to 8.33 |
+| 2026-05-03 | before | 45 | 21.7% | 8.5671 | 9.3209 | 8.8 | 1.77 to 20.7 |
+| 2026-05-03 | after | 197 | 89.5% | 9.3156 | 9.498 | 1.96 | 0.25 to 3.86 |
 
 **Warning: the "before" period is thin.** It has 32 days with both prices out of 187: 22 of them are
 5 or 6 days in each of 2025-10, 2026-01, 2026-02 and 2026-03, almost all from `lydollar`, and 10
@@ -530,25 +539,26 @@ price), given to the day it ends on: a Sunday change is Saturday to Sunday.
 
 | weekday | changes | avg change % | median % | up | down | flat | up share % | 95% range of the avg |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| Sunday | 195 | 0.264 | 0.124 | 126 | 61 | 8 | 67.4 | 0.119 to 0.41 |
-| Monday | 199 | 0.151 | 0.136 | 119 | 75 | 5 | 61.3 | −0.037 to 0.338 |
-| Tuesday | 198 | 0.116 | 0.062 | 102 | 91 | 5 | 52.8 | −0.056 to 0.289 |
-| Wednesday | 198 | −0.006 | 0.058 | 103 | 86 | 9 | 54.5 | −0.157 to 0.145 |
-| Thursday | 199 | −0.086 | 0.0 | 93 | 92 | 14 | 50.3 | −0.206 to 0.035 |
-| Friday | 178 | −0.027 | 0.0 | 68 | 81 | 29 | 45.6 | −0.095 to 0.041 |
-| Saturday | 179 | 0.021 | 0.025 | 90 | 85 | 4 | 51.4 | −0.125 to 0.166 |
-| all days | 1346 | 0.063 | 0.049 | 701 | 571 | 74 | 55.1 | 0.007 to 0.119 |
+| Sunday | 195 | 0.262 | 0.124 | 123 | 62 | 10 | 66.5 | 0.117 to 0.406 |
+| Monday | 199 | 0.132 | 0.146 | 118 | 78 | 3 | 60.2 | −0.059 to 0.322 |
+| Tuesday | 198 | 0.173 | 0.049 | 102 | 88 | 8 | 53.7 | 0.001 to 0.345 |
+| Wednesday | 198 | −0.026 | 0.068 | 106 | 84 | 8 | 55.8 | −0.178 to 0.125 |
+| Thursday | 199 | −0.087 | 0.0 | 92 | 92 | 15 | 50.0 | −0.206 to 0.032 |
+| Friday | 178 | −0.019 | 0.0 | 74 | 75 | 29 | 49.7 | −0.088 to 0.049 |
+| Saturday | 179 | −0.004 | 0.0 | 89 | 86 | 4 | 50.9 | −0.146 to 0.139 |
+| all days | 1346 | 0.063 | 0.048 | 704 | 565 | 77 | 55.5 | 0.007 to 0.119 |
 
-**Answer: one small pattern, Sunday; the other days show no effect.**
-- Sunday rises more often than the other days: 126 times against 61 (67%, against 55% for all days),
-  0.264% on average against 0.063%. It is not one year: Sunday's up share is 67%, 54%, 76% and 72%
+**Answer: one small pattern, Sunday; the other days show no clear effect.**
+- Sunday rises more often than the other days: 123 times against 62 (66.5%, against 55.5% for all days),
+  0.262% on average against 0.063%. It is not one year: Sunday's up share is 67%, 54%, 75% and 69%
   in 2023, 2024, 2025 and 2026, and its average change is positive in each. Shuffling the weekdays
-  at random, the highest up share of the seven reaches 67% in under 1% of the shuffles
+  at random, the highest up share of the seven reaches 66.5% in under 1% of the shuffles
   (`tests/test_run_sql.py`, `test_the_sunday_pattern_is_more_than_chance`).
 - It is small: 0.26% is about 0.03 dinars on a rate of 10, and a third of Sundays still go down.
-- Monday to Saturday: their ranges overlap each other and the all-days row. Thursday and Friday lean
-  slightly down, and Friday has the most flat days (29: few prices on Fridays, section 4), but that
-  is within the noise. **No effect** is the answer for those six days.
+- Monday to Saturday: their ranges overlap each other and the all-days row. Tuesday's range is now just above
+  zero (0.001), but its median (0.049%) is about that of all days and its up share (53.7%) is lower: possibly a few big
+  moves, not a habit of the day. Wednesday to Saturday lean slightly down, and Friday has the most flat days
+  (29: few prices on Fridays, section 4), within the noise. **No clear effect** is the answer for those six days.
 - Why Sunday, the data does not say. Sunday is the first working day after the Friday-Saturday
   weekend; that is a possibility, not a finding. And a pattern in the past is not a rule for the
   future.
@@ -556,6 +566,10 @@ price), given to the day it ends on: a Sunday change is Saturday to Sunday.
 ## 9. Are the two sources independent?
 
 (هل المصدرين مستقلين؟)
+
+About `suqalmushir` and `lydollar` only. `dollar_ly` was added after this was written: the same price in it and in `lydollar` counts
+as one source within **60 minutes**, because they follow each other for longer (`progress.md`, *Copies between channels*), and
+in it and in `suqalmushir` within 45.
 
 **Script:** `analysis/source_independence.py`. It is not in `sql/` because it needs the single prices of `data/raw/`, and
 `daily.csv` has one row per day. To get exactly these numbers again (posts fetched until then, whole days up to 2026-12-15):
@@ -613,42 +627,42 @@ all the `lydollar` posts and then only for those that do not name `suqalmushir`:
   45 minutes is the last step with a sign, not an exact limit.
 - The numbers are for the whole period together; the habits of a channel may have changed. Only one of the posts that name
   `suqalmushir` is from after 2024.
-- So `confirmed` means two channels agree and no copy was detected, not that two independent sources were proved.
+- So `confirmed` means two or three channels agree and no copy was detected, not that two independent sources were proved.
 
 ## Definitions change the answer
 
 The same data gives different answers depending on a definition. Six examples from these queries:
 
 1. **The tax in the premium** (03, 05). Without the tax, the average premium of 2024, 2025 and 2026
-   is 40.3%, 39.1% and 45.8%: flat. With the tax it is 19.6%, 20.9% and 42.4%: the real gap
+   is 40.3%, 39.1% and 45.7%: flat. With the tax it is 19.6%, 20.9% and 42.3%: the real gap
    doubled when the tax ended. Only the second matches what a buyer at the official rate paid.
 2. **Flagged days in the volatility** (02). With flagged days kept, the five most volatile months
-   are 2024-09, 2023-11, 2026-03, 2024-02, 2026-04. With them left out (one changed line, the
-   exercise in [docs/OPERATIONS.md, *Analysis*](../docs/OPERATIONS.md#analysis-sql)), November 2023 leaves the list, January 2024
+   are 2024-09, 2023-11, 2026-04, 2026-03, 2024-02. With them left out (one changed line, the
+   exercise in [docs/OPERATIONS.md, *Analysis*](../docs/OPERATIONS.md#analysis-sql)), April 2026 leaves the list, January 2024
    comes in, and March 2026 becomes first:
 
    | rank | flagged kept | flagged left out |
    |---:|---|---|
-   | 1 | 2024-09 (1.958) | 2026-03 (1.97) |
+   | 1 | 2024-09 (1.958) | 2026-03 (2.184) |
    | 2 | 2023-11 (1.918) | 2024-09 (1.958) |
-   | 3 | 2026-03 (1.832) | 2024-01 (1.926) |
-   | 4 | 2024-02 (1.808) | 2026-04 (1.917) |
-   | 5 | 2026-04 (1.789) | 2024-02 (1.838) |
+   | 3 | 2026-04 (1.888) | 2024-01 (1.926) |
+   | 4 | 2026-03 (1.875) | 2024-02 (1.838) |
+   | 5 | 2024-02 (1.808) | 2023-11 (1.79) |
 
    Leaving a day out does not only remove its move: the change is then taken over two days, from
    the day before it to the day after it, which can make a month look more volatile, not less.
 3. **The window around an event** (06). Around 2026-01-18, 14 days on each side give a parallel
-   rate 2.38% higher after and a premium 17.16 points lower; 30 days give 5.82% higher and 12.89
+   rate 2.41% higher after and a premium 17.11 points lower; 30 days give 5.78% higher and 12.94
    points lower.
    Same event, same data: the longer window takes in more days, and more other news.
 4. **When the tax ended** (07). Around the same event, with the 15% that personal purposes still
-   paid until 2026-02-26 (the index) the premium with tax falls 17.16 points in the 14 days after;
-   with no tax from 2026-01-19 it rises 1.37 points.
-5. **Which day is "the injection"** (08). From the March 2026 peak to the April trough, 23.4% of
-   the fall came before the injection was first announced (2026-03-25), but 52.2% came before the
+   paid until 2026-02-26 (the index) the premium with tax falls 17.11 points in the 14 days after;
+   with no tax from 2026-01-19 it rises 1.41 points.
+5. **Which day is "the injection"** (08). From the March 2026 peak to the April trough, 19.0% of
+   the fall came before the injection was first announced (2026-03-25), but 52.6% came before the
    banks started selling (2026-04-01).
-6. **Which day cash sales "started"** (09). The cheque-cash gap before it is 10.35% if it is
-   2026-04-13 (the central bank's announcement) and 8.78% if it is 2026-05-03 (cash handed to
+6. **Which day cash sales "started"** (09). The cheque-cash gap before it is 10.38% if it is
+   2026-04-13 (the central bank's announcement) and 8.8% if it is 2026-05-03 (cash handed to
    citizens).
 
 ## Things that look odd (not explained here)
@@ -660,8 +674,8 @@ The same data gives different answers depending on a definition. Six examples fr
    with one flagged day.
 3. **2023 has many more days with no price** than the other years: 325 days with a price out of 365
    (01), against 358 to 363 in 2024 and 2025.
-4. **Saturday** is a weekend day in Libya, but it has the highest average number of prices (5.57),
-   while Friday, the other weekend day, has the lowest (2.09) (04).
+4. **Saturday** is a weekend day in Libya, but it has the highest average number of prices (6.72),
+   while Friday, the other weekend day, has the lowest (2.17) (04).
 5. **The lowest premium without tax**, 4.63% on 2023-03-11 (03), is far below every later year's
    lowest without tax (21.18% or more).
 6. **The highest premium with tax in 2024**, 63.02%, is on 2024-02-25, a month before the tax began;
@@ -674,6 +688,6 @@ The same data gives different answers depending on a definition. Six examples fr
    2026-02-26 (section 6), and the index ends it on 2026-02-27. Headlines of 14-16 March say a
    decision on that tax came then; if it lasted until then, the premium with tax from 02-27 to
    about 03-15 is too high, and 2026's average with tax with it.
-10. **The lowest premium with tax of 2026**, 20.32% on 2026-02-01 (03), is in the first weeks after
+10. **The lowest premium with tax of 2026**, 20.39% on 2026-02-01 (03), is in the first weeks after
    the devaluation, when the citizen's official cost had risen 17.3% and the parallel rate had not
    caught up yet.

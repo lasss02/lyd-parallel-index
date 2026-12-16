@@ -1,6 +1,6 @@
 # CLAUDE.md: lyd-parallel-index
 
-Libyan parallel-market USD/LYD index built from two Telegram channels. Python 3.12 in `.venv`,
+Libyan parallel-market USD/LYD index built from three Telegram channels. Python 3.12 in `.venv`,
 DuckDB SQL in `sql/`, public page in `docs/`. Short overview: `README.md`. How it works
 and how to run it: `docs/OPERATIONS.md`. Results: `analysis/findings.md`.
 

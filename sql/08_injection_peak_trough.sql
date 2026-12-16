@@ -9,9 +9,9 @@
 --   * peak        the highest rate in March 2026 (the first day with it, if tied)
 --   * split day   the rate of the last day with a price before the split date (the split date
 --                 itself counts as "after": on 03-25 the news came in the evening)
---   * trough      the lowest rate in April 2026 (the first day with it, if tied): 7.73 on
---                 2026-04-30; 7.74 on 2026-04-12 is almost as low, and May goes a little lower
---                 (7.725 on 2026-05-01), but the trough here is April's, as asked.
+--   * trough      the lowest rate in April 2026 (the first day with it, if tied): 7.725 on
+--                 2026-04-30; 7.745 on 2026-04-12 is almost as low, and 2026-05-01 is 7.725
+--                 too, but the trough here is April's, as asked.
 -- One row per leg: peak -> split day ("before"), split day -> trough ("after"), for each split,
 -- then peak -> trough (all of it).
 --   * change_lyd        to_rate - from_rate, in dinars

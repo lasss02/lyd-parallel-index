@@ -207,7 +207,7 @@ def test_premium_averages_with_and_without_tax_are_the_ones_reported():
     df = pd.read_csv(DAILY, parse_dates=["date"])
     df = df[(df["date"] < "2026-12-09") & df["premium_pct"].notna()]
     by_year = df.groupby(df["date"].dt.year)[["premium_pct", "premium_with_tax_pct"]].mean()
-    for year, without, with_tax in [(2024, 40.32, 19.6), (2025, 39.08, 20.94), (2026, 45.75, 42.37)]:
+    for year, without, with_tax in [(2024, 40.32, 19.6), (2025, 39.06, 20.92), (2026, 45.69, 42.31)]:
         assert (got.loc[str(year), "premium_avg"], got.loc[str(year), "premium_with_tax_avg"]) == (without, with_tax)
         assert by_year.loc[year].tolist() == [rounded(without, 2), rounded(with_tax, 2)]
 
@@ -296,10 +296,10 @@ def test_event_windows_match_pandas():
 def test_event_numbers_are_the_ones_reported():
     # analysis/findings.md, section 6 and "Definitions change the answer"
     got = run("06_event_jan2026.sql").set_index(["window_days", "period"])
-    assert tuple(got.loc[(14, "after"), ["parallel_change_pct", "premium_change_pts"]]) == (2.38, -17.16)
-    assert tuple(got.loc[(30, "after"), ["parallel_change_pct", "premium_change_pts"]]) == (5.82, -12.89)
-    assert tuple(got.loc[(14, "after"), ["official_with_tax_avg", "premium_with_tax_avg"]]) == (7.295, 23.48)
-    assert tuple(got.loc[(14, "before"), ["parallel_avg", "premium_with_tax_avg"]]) == (8.7984, 40.63)
+    assert tuple(got.loc[(14, "after"), ["parallel_change_pct", "premium_change_pts"]]) == (2.41, -17.11)
+    assert tuple(got.loc[(30, "after"), ["parallel_change_pct", "premium_change_pts"]]) == (5.78, -12.94)
+    assert tuple(got.loc[(14, "after"), ["official_with_tax_avg", "premium_with_tax_avg"]]) == (7.295, 23.49)
+    assert tuple(got.loc[(14, "before"), ["parallel_avg", "premium_with_tax_avg"]]) == (8.7968, 40.61)
 
 
 def test_event_day_by_day():
@@ -309,7 +309,7 @@ def test_event_day_by_day():
     # The citizen's 15% stays on every day; the new official rate comes on day 1.
     assert (day["tax_pct"] == 15.0).all()
     assert (day.loc[0, "official_base"], day.loc[1, "official_base"]) == (5.4473, 6.3896)
-    assert (day.loc[0, "premium_with_tax_pct"], day.loc[1, "premium_with_tax_pct"]) == (41.27, 23.5)
+    assert (day.loc[0, "premium_with_tax_pct"], day.loc[1, "premium_with_tax_pct"]) == (41.27, 23.43)
     assert day.loc[1, "official_with_tax"] == 7.348                        # 6.3896 x 1.15
 
 
@@ -374,8 +374,8 @@ def test_tax_sensitivity_numbers_are_the_ones_reported():
     # analysis/findings.md, section 6: the sign of the premium change depends on the tax rule.
     got = run_07().set_index(["window_days", "period"])
     cols = ["premium_index_avg", "premium_alt_avg", "premium_change_pts_index", "premium_change_pts_alt"]
-    assert tuple(got.loc[(14, "after"), cols]) == (23.48, 42.0, -17.16, 1.37)
-    assert tuple(got.loc[(30, "after"), cols]) == (26.49, 45.47, -12.89, 6.08)
+    assert tuple(got.loc[(14, "after"), cols]) == (23.49, 42.02, -17.11, 1.41)
+    assert tuple(got.loc[(30, "after"), cols]) == (26.41, 45.38, -12.94, 6.02)
     assert tuple(got.loc[(14, "after"), ["official_change_pct_index", "official_change_pct_alt"]]) == (16.6, 1.39)
 
 
@@ -453,14 +453,14 @@ def test_injection_numbers_are_the_ones_reported():
     # analysis/findings.md, section 7
     got = run("08_injection_peak_trough.sql").set_index(["split", "part"])
     assert tuple(got.loc[("none", "peak to trough"), ["from_date", "from_rate", "to_date", "to_rate", "change_pct"]]) == (
-        date(2026, 3, 14), 10.785, date(2026, 4, 30), 7.73, -28.33)
-    assert got.loc[("announced", "before"), "share_of_fall_pct"] == 23.4
-    assert got.loc[("started", "before"), "share_of_fall_pct"] == 52.2
+        date(2026, 3, 14), 10.7925, date(2026, 4, 30), 7.725, -28.42)
+    assert got.loc[("announced", "before"), "share_of_fall_pct"] == 19.0
+    assert got.loc[("started", "before"), "share_of_fall_pct"] == 52.6
     event = run("08_injection_event.sql").set_index("period")
-    assert tuple(event.loc["before", ["parallel_avg", "trend_pct"]]) == (10.4504, -6.46)
-    assert tuple(event.loc["after", ["parallel_change_pct", "premium_change_pts"]]) == (-13.4, -21.79)
+    assert tuple(event.loc["before", ["parallel_avg", "trend_pct"]]) == (10.4644, -5.29)
+    assert tuple(event.loc["after", ["parallel_change_pct", "premium_change_pts"]]) == (-13.84, -22.53)
     rebound = run("08_injection_rebound.sql").set_index("days_after")
-    assert tuple(rebound["change_pct"]) == (8.02, 9.83)
+    assert tuple(rebound["change_pct"]) == (8.09, 10.16)
 
 
 def test_injection_event_matches_pandas():
@@ -507,11 +507,11 @@ def test_weekly_matches_pandas():
         assert (row["min_rate"], row["max_rate"], row["days_with_price"]) == (e["min"], e["max"], e["count"])
 
 def test_points_and_percent_of_the_premium():
-    # findings.md, section 7: 68.54% (2026-03-14) to 21.26% (2026-04-30) is -47.28 points, -69%.
+    # findings.md, section 7: 68.66% (2026-03-14) to 21.18% (2026-04-30) is -47.48 points, -69%.
     prem = pd.read_csv(DAILY, parse_dates=["date"]).set_index("date")["premium_with_tax_pct"]
     peak, trough = prem["2026-03-14"], prem["2026-04-30"]
-    assert (peak, trough) == (68.54, 21.26)
-    assert round(trough - peak, 2) == -47.28 and round((trough / peak - 1) * 100) == -69
+    assert (peak, trough) == (68.66, 21.18)
+    assert round(trough - peak, 2) == -47.48 and round((trough / peak - 1) * 100) == -69
 
 
 # --------------------------------------------------------------------------- 09: cheque and weekdays
@@ -568,14 +568,14 @@ def test_cheque_numbers_are_the_ones_reported():
     # analysis/findings.md, section 8
     monthly = run_09("09_cheque_monthly.sql")
     gap = {pd.Timestamp(m).strftime("%Y-%m"): (d, g) for m, d, g in zip(monthly["month"], monthly["days"], monthly["gap_pct"], strict=True)}
-    assert gap["2025-10"] == (6, 17.99) and gap["2026-01"] == (6, 15.92) and gap["2026-03"] == (5, 7.97)
-    assert gap["2026-04"] == (22, 3.95) and gap["2026-06"] == (22, 1.98)
+    assert gap["2025-10"] == (6, 18.01) and gap["2026-01"] == (6, 15.79) and gap["2026-03"] == (5, 7.84)
+    assert gap["2026-04"] == (22, 3.99) and gap["2026-06"] == (27, 2.03)
     assert "2025-11" not in gap and "2025-12" not in gap and min(gap) == "2025-10"
     periods = run_09("09_cheque_periods.sql").set_index(["split", "period"])
-    assert tuple(periods.loc[("announced", "before"), ["days", "gap_pct", "coverage_pct"]]) == (32, 10.35, 17.1)
-    assert tuple(periods.loc[("announced", "after"), ["days", "gap_pct"]]) == (193, 2.08)
-    assert tuple(periods.loc[("delivered", "before"), ["days", "gap_pct"]]) == (45, 8.78)
-    assert tuple(periods.loc[("delivered", "after"), ["days", "gap_pct"]]) == (180, 1.94)
+    assert tuple(periods.loc[("announced", "before"), ["days", "gap_pct", "coverage_pct"]]) == (32, 10.38, 17.1)
+    assert tuple(periods.loc[("announced", "after"), ["days", "gap_pct"]]) == (210, 2.09)
+    assert tuple(periods.loc[("delivered", "before"), ["days", "gap_pct"]]) == (45, 8.8)
+    assert tuple(periods.loc[("delivered", "after"), ["days", "gap_pct"]]) == (197, 1.96)
     assert periods.loc[("announced", "before"), "warning"].startswith("few days")
     assert pd.isna(periods.loc[("announced", "after"), "warning"])
 
@@ -604,14 +604,14 @@ def test_weekday_moves_match_pandas():
 def test_weekday_numbers_are_the_ones_reported():
     # analysis/findings.md, section 8
     got = run_09("09_weekday_moves.sql").set_index("weekday")
-    assert tuple(got.loc["Sunday", ["avg_change_pct", "up_days", "down_days", "up_share_pct"]]) == (0.264, 126, 61, 67.4)
-    assert tuple(got.loc["all days", ["changes", "avg_change_pct", "up_share_pct"]]) == (1346, 0.063, 55.1)
+    assert tuple(got.loc["Sunday", ["avg_change_pct", "up_days", "down_days", "up_share_pct"]]) == (0.262, 123, 62, 66.5)
+    assert tuple(got.loc["all days", ["changes", "avg_change_pct", "up_share_pct"]]) == (1346, 0.063, 55.5)
     assert got.loc["Thursday", "avg_change_pct"] < 0 and got.loc["Friday", "flat_days"] == 29
 
 
 def test_the_sunday_pattern_is_more_than_chance():
     # findings.md: shuffling the weekdays, the highest up share of the seven reaches Sunday's
-    # 67% in well under 1% of the shuffles; the gap between the highest and lowest average
+    # 66.5% in under 1% of the shuffles; the gap between the highest and lowest average
     # change reaches the real one in about 2%.
     import numpy as np
     df = _day_changes()
@@ -619,7 +619,7 @@ def test_the_sunday_pattern_is_more_than_chance():
     up = (moved["change"] > 0).to_numpy()
     codes = moved["weekday"].astype("category").cat.codes.to_numpy()
     real = max(up[codes == k].mean() for k in range(7))
-    assert real == pytest.approx(126 / 187)
+    assert real == pytest.approx(123 / 185)
     rng = np.random.default_rng(1)
     count = np.bincount(codes, minlength=7)
     hits = sum((np.bincount(codes, weights=rng.permutation(up), minlength=7) / count).max() >= real
@@ -666,22 +666,22 @@ def test_cheque_all_days_matches_pandas_and_the_months():
 
 
 def test_the_power_bi_numbers_are_the_ones_reported():
-    # progress.md, "Power BI Match": the column run_sql.py. The pages were exported before the copy window went from 30 to 45
-    # minutes (2026-12-16), so three of these are not what the pages show until the next export: 3.95, 126 and 0.264.
+    # progress.md, "Power BI Match": the column run_sql.py. The pages were exported before 2026-12-16 (the 45 minutes, then
+    # dollar_ly), so most of these are not what the pages show until the next export.
     latest = run("10_latest_day.sql", DAILY, TODAY_10).iloc[0]
-    assert (str(latest["date"]), latest["rate"], latest["premium_with_tax_pct"]) == ("2026-12-10", 11.56, 77.51)
+    assert (str(latest["date"]), latest["rate"], latest["premium_with_tax_pct"]) == ("2026-12-10", 11.565, 77.58)
     premium = run("03_premium.sql", DAILY, TODAY_10).set_index("year")
     assert tuple(premium.loc["2024", ["premium_avg", "premium_with_tax_avg"]]) == (40.32, 19.6)
-    assert tuple(premium.loc["2025", ["premium_avg", "premium_with_tax_avg"]]) == (39.08, 20.94)
-    assert tuple(premium.loc["2026", ["premium_avg", "premium_with_tax_avg"]]) == (45.94, 42.57)
-    assert tuple(premium.loc["all", ["premium_avg", "premium_with_tax_avg"]]) == (34.64, 23.68)
+    assert tuple(premium.loc["2025", ["premium_avg", "premium_with_tax_avg"]]) == (39.06, 20.92)
+    assert tuple(premium.loc["2026", ["premium_avg", "premium_with_tax_avg"]]) == (45.88, 42.51)
+    assert tuple(premium.loc["all", ["premium_avg", "premium_with_tax_avg"]]) == (34.62, 23.66)
     monthly = run("09_cheque_monthly.sql", DAILY, TODAY_10)
     gap = {pd.Timestamp(m).strftime("%Y-%m"): g for m, g in zip(monthly["month"], monthly["gap_pct"], strict=True)}
-    assert (gap["2025-10"], gap["2026-04"]) == (17.99, 3.95)
+    assert (gap["2025-10"], gap["2026-04"]) == (18.01, 3.99)
     total = run("10_cheque_all_days.sql", DAILY, TODAY_10).iloc[0]
-    assert (total["days"], total["gap_pct"]) == (227, 3.21)
+    assert (total["days"], total["gap_pct"]) == (244, 3.14)
     sunday = run("09_weekday_moves.sql", DAILY, TODAY_10).set_index("weekday").loc["Sunday"]
-    assert tuple(sunday[["changes", "up_days", "down_days", "avg_change_pct"]]) == (195, 126, 61, 0.264)
+    assert tuple(sunday[["changes", "up_days", "down_days", "avg_change_pct"]]) == (195, 123, 62, 0.262)
 
 
 # --------------------------------------------------------------------------- 11: the weekly report
@@ -748,8 +748,8 @@ def test_weekly_facts_of_2026_w49():
     got = facts_11(date(2026, 12, 7))
     assert {k: got[k] for k in ("week", "close", "prev_close", "change_pct", "direction", "high", "low", "premium_avg", "premium_last",
                                 "cheque_gap_pct", "no_data_days", "flagged_days", "events")} == {
-        "week": "2026-W49", "close": 11.53, "prev_close": 11.32, "change_pct": 1.86, "direction": "up", "high": 11.6, "low": 11.29,
-        "premium_avg": 74.75, "premium_last": 76.98, "cheque_gap_pct": 2.54, "no_data_days": 0, "flagged_days": 0, "events": []}
+        "week": "2026-W49", "close": 11.53, "prev_close": 11.285, "change_pct": 2.17, "direction": "up", "high": 11.555, "low": 11.29,
+        "premium_avg": 74.63, "premium_last": 76.98, "cheque_gap_pct": 2.61, "no_data_days": 0, "flagged_days": 0, "events": []}
     assert all(facts_11(date(2026, 12, d)) == got for d in range(8, 14))       # the same until the next Monday
 
 

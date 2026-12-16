@@ -62,7 +62,7 @@ def test_fewer_columns_are_fine(tmp_path):
 def test_a_different_window_shows_what_differs(tmp_path):
     same, text = check(write(tmp_path, from_original("window_days = 30")))
     assert not same and "مش مطابق ❌" in text
-    assert "before / parallel_avg: عندك 8.7107، والأصلية 8.7984" in text
+    assert "before / parallel_avg: عندك 8.7086، والأصلية 8.7968" in text
 
 
 def test_a_missing_period_and_repeated_rows_are_reported(tmp_path):

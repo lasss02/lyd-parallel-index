@@ -3,7 +3,7 @@
 -- bank first announced it would inject foreign currency (regime_events.csv), as in 06.
 --
 -- WARNING: read this with 08_injection_peak_trough.sql. The rate was already falling before the
--- announcement (from 10.785 on 2026-03-14), so "after minus before" is not the effect of the
+-- announcement (from 10.7925 on 2026-03-14), so "after minus before" is not the effect of the
 -- announcement: part of it is a fall that had already started. The trend_* columns show it: the
 -- change from the first to the last day with a price inside each period. If "before" already has
 -- a clear fall, a before/after comparison mixes that trend into the answer. Other news also fell

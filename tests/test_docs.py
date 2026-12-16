@@ -145,9 +145,9 @@ def test_the_price_check_in_the_readme_is_the_one_in_the_file():
 
 
 def test_percentages_have_two_decimals():
-    # 23.4% is the wording the user chose, and all the digits sql/08_injection_peak_trough.sql gives.
+    # 19.0% has all the digits sql/08_injection_peak_trough.sql gives (23.4% before dollar_ly was added).
     shown = set(re.findall(r"(\d+(?:\.\d+)?)%", read(README)))
-    assert {p for p in shown if not re.fullmatch(r"\d+\.\d\d", p)} == {"23.4"}
+    assert {p for p in shown if not re.fullmatch(r"\d+\.\d\d", p)} == {"19.0"}
 
 
 def query(name: str) -> list[dict]:
@@ -166,8 +166,8 @@ def test_the_three_results_are_what_their_queries_give():
 
     fall = query("08_injection_peak_trough.sql")
     shown = {str(v) for r in fall for v in r.values()}
-    assert {"10.785", "7.73", "23.4", "2026-03-14", "2026-04-30"} <= shown & numbers(two)
-    assert "about a quarter of the fall (23.4%) came before the first news of the injection" in " ".join(two.split())
+    assert {"10.7925", "7.725", "19.0", "2026-03-14", "2026-04-30"} <= shown & numbers(two)
+    assert "about a fifth of the fall (19.0%) came before the first news of the injection" in " ".join(two.split())
 
     months = {str(r["month"])[:7]: r for r in query("09_cheque_monthly.sql")}
     for month in ("2025-10", "2026-04", "2026-11"):
@@ -191,9 +191,9 @@ def test_the_cv_line():
     section = read(ROOT / "progress.md").partition("## CV line")[2].partition("\n## ")[0]
     line, = [" ".join(q.replace("\n> ", " ")[2:].split()) for q in re.findall(r"^> .+(?:\n> .+)*", section, re.MULTILINE)]
     assert line.startswith("Built an automated daily USD/LYD parallel-market index") and line.isascii()
-    assert numbers(line) == {"20.94", "2025", "42.37", "2026"}
+    assert numbers(line) == {"20.92", "2025", "42.31", "2026"}
     with_tax = {r["year"]: r["premium_with_tax_avg"] for r in query("03_premium.sql")}
-    assert (with_tax["2025"], with_tax["2026"]) == (20.94, 42.37)
+    assert (with_tax["2025"], with_tax["2026"]) == (20.92, 42.31)
     assert same(numbers(line)) <= same(numbers(read(ROOT / "analysis" / "findings.md")))
 
 

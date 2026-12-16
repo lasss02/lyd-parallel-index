@@ -9,7 +9,7 @@
 --   * change_pct     (rate_on / trough - 1) * 100
 --   * max_rate, max_date   the highest rate from the day after the trough to day_n, and its date
 --   * min_rate, min_date   the lowest in the same days: a lower one than the trough means the
---                          rate went below it again (it did: 7.725 on 2026-05-01)
+--                          rate went below it again (it did not: 7.725 on 2026-05-01 too)
 -- Which days count: days with a rate; flagged days are kept, as in 01-07. Today is left out;
 -- a day_n that is not over yet shows no rate.
 
