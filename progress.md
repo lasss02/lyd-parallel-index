@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-15
+**Last Updated:** 2026-12-16
 **Active Feature:** none. `feat-012` (README and CV line) is done; every feature in `feature_list.json` is done.
 
 - Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax), batches 1 and 2 of the security review, and the
@@ -94,8 +94,19 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 - **GitHub runs the schedule late and skips runs**: from 2026-12-09 to 12-12, 4 of 11 scheduled daily runs started,
   7.8 to 14 hours after a scheduled time ([docs/OPERATIONS.md](docs/OPERATIONS.md#automation)). Not caused by our files:
   the cron line had not changed, and no run was cancelled or skipped. Since 2026-12-13 the schedule asks for 12 daily
-  runs a day, and since 2026-12-14 for 8 weekly ones; whether that gives more runs is not known yet. Nothing is lost (catch-up), but
+  runs a day, and since 2026-12-14 for 8 weekly ones. Nothing is lost (catch-up), but
   the page can be behind. The weekly report stops if no daily update ran since Sunday ended.
+  **Counted on 2026-12-16** (12-13 14:00 to 12-16 16:00, Libya time): 4 of 37 scheduled daily runs started (10.8%), by day 0 of 5, 2 of 12,
+  1 of 12 and 1 of 8; about one a day, as with 3 times a day. They started 12-14 03:53 and 19:20, 12-15 15:52, 12-16 08:57. All
+  13 daily runs (9 by hand) were green. Longest time between two scheduled runs: 20 h 32 min (12-14 19:20 to 12-15 15:52); the one that
+  began before the count was 25 h 46 min (12-13 02:07 to 12-14 03:53). Weekly: 2 runs started after a daily one (`workflow_run`, both
+  green) and 2 from the cron (one red, Gemini's 503). The bot made 9 commits.
+- **26 hours is two different limits.** The health check measures the age of the newest *post*, after the fetch of the same run, so a long
+  time between runs cannot turn it red (tried: last run 40 h ago, post 1 h old, green). A false alarm needs both channels silent for 26 h:
+  9 times since 2023, the last in June 2024; lydollar alone (suqalmushir is silent now) once since then, 26.9 h on 2026-05-27. The
+  badge of the page (`STALE_HOURS` in `docs/index.html`) does measure the time since the last run that brought new data: at 25 h 46 min it
+  was 14 minutes from "automatic updates may have stopped", had no run been started by hand. If GitHub stops
+  starting runs, the badge is the only alarm: the health check does not run either.
 - **The check of the weekly text** does not see numbers written as words, a true number used for the
   wrong thing, a direction said with a word that is not in its lists, or wording the prompt asks for and the model ignores
   ([docs/OPERATIONS.md](docs/OPERATIONS.md#weekly-report)).
@@ -127,8 +138,7 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 2. suqalmushir: checked on 2026-12-13 (result in the open limits above); nothing to do while the daily runs show "fetched: 20".
 3. After Monday 2026-12-21: read `reports/weekly/2026-W51.md`, the first one with rule 11 of the prompt: which model wrote it, on which
    attempt was it accepted, and does it keep to the rule?
-4. **On 2026-12-16: count the scheduled daily runs** since the new schedule was pushed (2026-12-13), against 12 a day
-   (`gh run list --workflow daily.yml --event schedule`), and tell the user; also how many commits the bot made.
+4. The user decides: raise the 26 hours of the page's badge (36 was suggested on 2026-12-16), or leave it. The health check stays as it is.
 5. Dependabot opens its pull requests once a week: read them, merge the green ones (`docs/OPERATIONS.md`, The packages).
 6. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
    (it stays local), then each page becomes a PNG again. Power BI is opened by the user only.
