@@ -177,18 +177,16 @@ def test_lydollar_repost_of_suq_almushir_is_not_a_second_source():
     assert row["sources_independent"] == "1" and row["status"] == "ok"
 
 
-def test_same_value_from_two_channels_within_30_minutes_is_one_source():
-    close = build([
-        post("suqalmushir", 1, "2026-12-01", "10:00", "الدولار=11.30"),
-        post("lydollar", 2, "2026-12-01", "10:20", "الدولار=11.30"),
-    ])
-    assert day_row(close, "2026-12-01")["sources_independent"] == "1"
-    apart = build([
-        post("suqalmushir", 1, "2026-12-01", "10:00", "الدولار=11.30"),
-        post("lydollar", 2, "2026-12-01", "10:45", "الدولار=11.30"),
-    ])
-    assert day_row(apart, "2026-12-01")["sources_independent"] == "2"
-    assert day_row(apart, "2026-12-01")["status"] == "confirmed"
+@pytest.mark.parametrize("hhmm, sources, status", [
+    ("10:31", "1", "ok"),          # two sources with the 30 minutes used until 2026-12-16
+    ("10:45", "1", "ok"),
+    ("10:46", "2", "confirmed"),
+])
+def test_the_same_value_within_45_minutes_is_one_source(hhmm, sources, status):
+    posts = [post("suqalmushir", 1, "2026-12-01", "10:00", "الدولار=11.30"),
+             post("lydollar", 2, "2026-12-01", hhmm, "الدولار=11.30")]
+    row = day_row(bd.build(posts, bd.load_settings(bd.ROOT / "config.yaml"), []), "2026-12-01")
+    assert (row["sources_independent"], row["status"]) == (sources, status)
 
 
 def test_system_flags_a_price_next_to_the_official_rate():

@@ -442,7 +442,8 @@ except one outside the band (6): it is left out of every number of the day and i
 - the stated tax is outside 0–100%: the tax is left out, the rate stays.
 
 **Sources.** The source is the market, not the channel: a `lydollar` post marked `#سوق_المشير` is
-`suqalmushir`. The same value from the two channels within 30 minutes counts as one source.
+`suqalmushir`. The same value from the two channels within 45 minutes counts as one source (30 until 2026-12-16;
+[`analysis/findings.md`](../analysis/findings.md), section 9, says why).
 
 **A day.** Each source's close is its last accepted price of the day (Africa/Tripoli time);
 `rate` is the median of the closes. `rate_open` / `rate_min` / `rate_max` / `quotes_count` / `raw_ids`
@@ -470,11 +471,11 @@ The report below is written by `build_daily.py --update-report`:
 
 | year | days | confirmed | ok | flagged | no_data |
 |---|---:|---:|---:|---:|---:|
-| 2023 | 365 | 110 | 213 | 2 | 40 |
+| 2023 | 365 | 108 | 215 | 2 | 40 |
 | 2024 | 366 | 39 | 321 | 3 | 3 |
-| 2025 | 365 | 130 | 228 | 0 | 7 |
-| 2026 | 350 | 152 | 187 | 6 | 5 |
-| all | 1446 | 431 | 949 | 11 | 55 |
+| 2025 | 365 | 128 | 230 | 0 | 7 |
+| 2026 | 350 | 149 | 190 | 6 | 5 |
+| all | 1446 | 424 | 956 | 11 | 55 |
 
 ### Rejected and flagged values (data/logs/failure_log.csv)
 
@@ -600,6 +601,8 @@ python src/run_sql.py sql/01_yearly.sql --today 2026-12-09  # as if run that day
   Power BI months table) ·
   `11_weekly_facts.sql` every number of the weekly report, for the last complete week.
   Each file says at the top which days it keeps (flagged, no_data) and why.
+- `analysis/source_independence.py` is the one script outside `sql/`: it compares the single prices of the two channels, which
+  daily.csv does not have. `--as-of` gives the numbers of findings, section 9, again; `tests/test_source_independence.py` checks them.
 - `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–11
   with pandas.
 
@@ -754,6 +757,7 @@ src/run_sql.py              run one sql/*.sql file on daily.csv (DuckDB in memor
 sql/                        the analysis queries (see Analysis); sql/practice/ the practice copies
 src/check_practice.py       check a filled-in practice query against the original
 analysis/findings.md        the answers, with the query each number comes from
+analysis/source_independence.py  do the two channels copy each other? The tables of findings, section 9 (read-only)
 .github/workflows/daily.yml the scheduled run on GitHub Actions (see Automation)
 .github/dependabot.yml      weekly pull requests with newer packages and actions (see The packages)
 .github/workflows/ci.yml    ruff and the tests on every push (see Checks on every push)

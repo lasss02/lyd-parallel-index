@@ -84,7 +84,7 @@ class Settings:
     band_pct: float = 15.0
     big_move_pct: float = 5.0
     agree_pct: float = 2.0
-    copy_minutes: int = 30
+    copy_minutes: int = 45
     # Level shift: a day with more than this share of its values outside the band on one side.
     level_shift_share: float = 0.5
     # A post whose text matches the pattern comes from that market, whatever channel posted it.

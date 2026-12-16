@@ -203,7 +203,7 @@ date,rate,rate_open,rate_min,rate_max,sources_independent,quotes_count,cheque_ra
 2023-07-21,5.1775,5.1775,5.1775,5.1775,1,1,,4.7484,4.7484,9.04,9.04,ok,,lydollar:2837
 2023-07-22,,,,,0,0,,4.7484,4.7484,,,no_data,,
 2023-07-23,5.1725,5.1650,5.1650,5.1725,1,3,,4.7802,4.7802,8.21,8.21,ok,,lydollar:2842;lydollar:2845;lydollar:2846
-2023-07-24,5.1700,5.1700,5.1700,5.1700,2,2,,4.7793,4.7793,8.17,8.17,confirmed,,suqalmushir:448;lydollar:2849
+2023-07-24,5.1700,5.1700,5.1700,5.1700,1,2,,4.7793,4.7793,8.17,8.17,ok,,suqalmushir:448;lydollar:2849
 2023-07-25,5.1538,5.1575,5.1500,5.1575,2,2,,4.7825,4.7825,7.76,7.76,confirmed,,lydollar:2854;suqalmushir:450
 2023-07-26,5.1525,5.1525,5.1525,5.1525,1,1,,4.7816,4.7816,7.76,7.76,ok,,lydollar:2858
 2023-07-27,5.1562,5.1550,5.1550,5.1575,2,2,,4.7747,4.7747,7.99,7.99,confirmed,,lydollar:2863;suqalmushir:451
@@ -226,7 +226,7 @@ date,rate,rate_open,rate_min,rate_max,sources_independent,quotes_count,cheque_ra
 2023-08-13,5.1500,5.1500,5.1500,5.1500,1,1,,4.8198,4.8198,6.85,6.85,ok,,lydollar:2935
 2023-08-14,5.1575,5.1550,5.1550,5.1600,2,2,,4.8227,4.8227,6.94,6.94,confirmed,,lydollar:2940;suqalmushir:472
 2023-08-15,5.1725,5.1725,5.1725,5.1725,1,1,,4.8270,4.8270,7.16,7.16,ok,,lydollar:2945
-2023-08-16,5.1725,5.1625,5.1625,5.1825,2,3,,4.8268,4.8268,7.16,7.16,confirmed,,suqalmushir:473;lydollar:2949;suqalmushir:474
+2023-08-16,5.1825,5.1625,5.1625,5.1825,1,3,,4.8268,4.8268,7.37,7.37,ok,,suqalmushir:473;lydollar:2949;suqalmushir:474
 2023-08-17,5.1713,5.1725,5.1700,5.1725,2,2,,4.8363,4.8363,6.93,6.93,confirmed,,lydollar:2955;suqalmushir:475
 2023-08-18,,,,,0,0,,4.8363,4.8363,,,no_data,,
 2023-08-19,,,,,0,0,,4.8363,4.8363,,,no_data,,
@@ -957,7 +957,7 @@ date,rate,rate_open,rate_min,rate_max,sources_independent,quotes_count,cheque_ra
 2025-08-13,7.7850,7.8650,7.7700,7.8650,2,8,,5.4311,6.2458,43.34,24.64,confirmed,,lydollar:14359;suqalmushir:1171;lydollar:14361;lydollar:14362;lydollar:14364;lydollar:14366;suqalmushir:1172;lydollar:14368
 2025-08-14,7.7950,7.7650,7.7650,7.8000,2,8,,5.4216,6.2348,43.78,25.02,confirmed,,lydollar:14379;lydollar:14381;suqalmushir:1173;lydollar:14382;lydollar:14384;suqalmushir:1174;lydollar:14385;lydollar:14386
 2025-08-15,7.7950,7.7950,7.7950,7.7950,1,1,,5.4216,6.2348,43.78,25.02,ok,,lydollar:14394
-2025-08-16,7.8250,7.8000,7.8000,7.8500,2,7,,5.4216,6.2348,44.33,25.51,confirmed,,lydollar:14403;suqalmushir:1175;lydollar:14405;lydollar:14406;lydollar:14408;lydollar:14409;lydollar:14411
+2025-08-16,7.8500,7.8000,7.8000,7.8500,1,7,,5.4216,6.2348,44.79,25.91,ok,,lydollar:14403;suqalmushir:1175;lydollar:14405;lydollar:14406;lydollar:14408;lydollar:14409;lydollar:14411
 2025-08-17,7.8600,7.8600,7.8600,7.8800,1,7,,5.4257,6.2396,44.87,25.97,ok,,lydollar:14419;suqalmushir:1177;lydollar:14421;lydollar:14422;lydollar:14424;lydollar:14425;suqalmushir:1178
 2025-08-18,7.9100,7.8700,7.8700,7.9100,1,7,,5.4272,6.2413,45.75,26.74,ok,,lydollar:14434;lydollar:14436;suqalmushir:1179;lydollar:14437;lydollar:14440;lydollar:14441;lydollar:14443
 2025-08-19,7.8675,7.9200,7.8650,7.9200,2,7,,5.4352,6.2505,44.75,25.87,confirmed,,lydollar:14455;lydollar:14460;lydollar:14461;lydollar:14462;suqalmushir:1181;lydollar:14464;lydollar:14465
@@ -986,7 +986,7 @@ date,rate,rate_open,rate_min,rate_max,sources_independent,quotes_count,cheque_ra
 2025-09-11,7.5800,7.5600,7.5600,7.5900,2,6,,5.4244,6.2381,39.74,21.51,confirmed,,lydollar:14800;suqalmushir:1210;lydollar:14803;lydollar:14805;lydollar:14807;suqalmushir:1211
 2025-09-12,7.5750,7.5750,7.5750,7.5750,1,1,,5.4244,6.2381,39.65,21.43,ok,,lydollar:14815
 2025-09-13,7.4950,7.5500,7.4500,7.5500,2,8,,5.4244,6.2381,38.17,20.15,confirmed,,lydollar:14822;lydollar:14824;suqalmushir:1213;lydollar:14825;suqalmushir:1215;lydollar:14828;lydollar:14830;lydollar:14831
-2025-09-14,7.5175,7.5000,7.5000,7.5500,2,5,,5.4176,6.2302,38.76,20.66,confirmed,,lydollar:14839;suqalmushir:1217;lydollar:14841;lydollar:14842;lydollar:14844
+2025-09-14,7.5350,7.5000,7.5000,7.5500,1,5,,5.4176,6.2302,39.08,20.94,ok,,lydollar:14839;suqalmushir:1217;lydollar:14841;lydollar:14842;lydollar:14844
 2025-09-15,7.5750,7.5700,7.5700,7.5900,2,5,,5.4194,6.2323,39.78,21.54,confirmed,,lydollar:14854;lydollar:14857;lydollar:14859;suqalmushir:1218;lydollar:14860
 2025-09-16,7.5800,7.6000,7.5600,7.6000,1,4,,5.4194,6.2323,39.87,21.62,ok,,lydollar:14865;lydollar:14868;lydollar:14869;lydollar:14871
 2025-09-17,7.5400,7.5900,7.5200,7.5900,2,6,,5.3927,6.2016,39.82,21.58,confirmed,,lydollar:14881;lydollar:14883;lydollar:14884;lydollar:14887;lydollar:14888;suqalmushir:1220
@@ -1062,7 +1062,7 @@ date,rate,rate_open,rate_min,rate_max,sources_independent,quotes_count,cheque_ra
 2025-11-26,7.9550,7.9250,7.9250,7.9600,1,6,,5.4657,6.2856,45.54,26.56,ok,,lydollar:16086;lydollar:16088;lydollar:16089;lydollar:16091;lydollar:16092;lydollar:16093
 2025-11-27,7.9400,7.9450,7.9400,7.9600,1,7,,5.4635,6.2830,45.33,26.37,ok,,lydollar:16104;lydollar:16108;lydollar:16109;lydollar:16112;suqalmushir:1292;lydollar:16113;lydollar:16114
 2025-11-28,7.9300,7.9300,7.9300,7.9300,1,1,,5.4635,6.2830,45.15,26.21,ok,,lydollar:16126
-2025-11-29,7.9800,7.9400,7.9400,7.9850,2,9,,5.4635,6.2830,46.06,27.01,confirmed,,lydollar:16136;suqalmushir:1293;lydollar:16140;lydollar:16141;suqalmushir:1294;lydollar:16143;lydollar:16144;lydollar:16145;lydollar:16147
+2025-11-29,7.9750,7.9400,7.9400,7.9850,2,9,,5.4635,6.2830,45.97,26.93,confirmed,,lydollar:16136;suqalmushir:1293;lydollar:16140;lydollar:16141;suqalmushir:1294;lydollar:16143;lydollar:16144;lydollar:16145;lydollar:16147
 2025-11-30,7.9800,7.9650,7.9400,7.9800,1,5,,5.4624,6.2818,46.09,27.03,ok,,lydollar:16158;lydollar:16161;lydollar:16162;lydollar:16164;lydollar:16165
 2025-12-01,8.0650,7.9700,7.9700,8.1000,2,6,,5.4637,6.2833,47.61,28.36,confirmed,,lydollar:16177;lydollar:16180;suqalmushir:1296;lydollar:16181;lydollar:16183;lydollar:16185
 2025-12-02,8.2000,8.1200,8.1200,8.2100,2,7,,5.4623,6.2816,50.12,30.54,confirmed,,lydollar:16198;lydollar:16201;lydollar:16202;lydollar:16204;suqalmushir:1297;lydollar:16206;lydollar:16207
@@ -1101,7 +1101,7 @@ date,rate,rate_open,rate_min,rate_max,sources_independent,quotes_count,cheque_ra
 2026-01-04,8.7075,8.7550,8.7000,8.7550,2,7,,5.4327,6.2476,60.28,39.37,confirmed,,lydollar:16736;suqalmushir:1320;lydollar:16739;lydollar:16740;lydollar:16742;lydollar:16744;suqalmushir:1321
 2026-01-05,8.7900,8.7200,8.7200,8.7900,1,6,,5.4377,6.2534,61.65,40.56,ok,,lydollar:16757;lydollar:16759;lydollar:16761;lydollar:16763;lydollar:16764;lydollar:16765
 2026-01-06,8.8350,8.8200,8.8200,8.8450,2,6,,5.4254,6.2392,62.85,41.60,confirmed,,lydollar:16775;lydollar:16777;lydollar:16778;lydollar:16780;suqalmushir:1323;lydollar:16781
-2026-01-07,8.8400,8.8600,8.8200,8.8600,2,5,,5.4328,6.2477,62.72,41.49,confirmed,,lydollar:16789;lydollar:16791;lydollar:16794;suqalmushir:1324;lydollar:16796
+2026-01-07,8.8300,8.8600,8.8200,8.8600,2,5,,5.4328,6.2477,62.53,41.33,confirmed,,lydollar:16789;lydollar:16791;lydollar:16794;suqalmushir:1324;lydollar:16796
 2026-01-08,8.8200,8.8000,8.7600,8.8200,1,4,,5.4373,6.2529,62.21,41.05,ok,,lydollar:16805;lydollar:16807;lydollar:16808;lydollar:16810
 2026-01-09,8.8300,8.8300,8.8300,8.8300,1,1,,5.4373,6.2529,62.40,41.21,ok,,lydollar:16820
 2026-01-10,8.8850,8.8300,8.8300,8.9000,2,6,,5.4373,6.2529,63.41,42.09,confirmed,,lydollar:16828;lydollar:16830;lydollar:16831;lydollar:16833;lydollar:16834;suqalmushir:1325
@@ -1188,7 +1188,7 @@ date,rate,rate_open,rate_min,rate_max,sources_independent,quotes_count,cheque_ra
 2026-04-01,9.4050,9.3000,9.3000,9.4200,2,7,9.7200,6.3945,6.3945,47.08,47.08,confirmed,,lydollar:18136;suqalmushir:1381;lydollar:18141;lydollar:18142;lydollar:18145;lydollar:18147;lydollar:18152
 2026-04-02,9.0800,9.3400,9.0800,9.3400,1,5,9.4400,6.4113,6.4113,41.62,41.62,ok,,lydollar:18161;lydollar:18165;lydollar:18167;lydollar:18168;lydollar:18170
 2026-04-03,8.9100,8.9100,8.9100,8.9100,1,1,,6.4113,6.4113,38.97,38.97,ok,,suqalmushir:1383
-2026-04-04,8.7550,8.9200,8.7300,8.9200,2,7,8.9000,6.4113,6.4113,36.56,36.56,confirmed,,lydollar:18183;lydollar:18186;lydollar:18187;lydollar:18189;suqalmushir:1384;lydollar:18192;lydollar:18194
+2026-04-04,8.7300,8.9200,8.7300,8.9200,1,7,8.9000,6.4113,6.4113,36.17,36.17,ok,,lydollar:18183;lydollar:18186;lydollar:18187;lydollar:18189;suqalmushir:1384;lydollar:18192;lydollar:18194
 2026-04-05,8.7950,8.7700,8.7700,8.8200,2,6,9.0100,6.4061,6.4061,37.29,37.29,confirmed,,lydollar:18206;suqalmushir:1385;lydollar:18208;lydollar:18211;lydollar:18212;lydollar:18213
 2026-04-06,8.3200,8.7300,8.1200,8.7300,2,8,,6.4105,6.4105,29.79,29.79,flagged,big_move;sources_disagree,lydollar:18224;lydollar:18228;suqalmushir:1386;lydollar:18232;lydollar:18234;lydollar:18236;lydollar:18238;lydollar:18243
 2026-04-07,8.2350,8.1000,8.1000,8.2600,2,9,8.4000,6.4078,6.4078,28.52,28.52,confirmed,,lydollar:18254;suqalmushir:1387;lydollar:18257;lydollar:18258;lydollar:18260;lydollar:18261;suqalmushir:1388;lydollar:18262;lydollar:18265
@@ -1286,7 +1286,7 @@ date,rate,rate_open,rate_min,rate_max,sources_independent,quotes_count,cheque_ra
 2026-07-08,8.4950,8.5200,8.4950,8.5200,1,3,8.6500,6.4203,6.4203,32.31,32.31,ok,,lydollar:19842;lydollar:19845;lydollar:19851
 2026-07-09,8.4900,8.5000,8.4900,8.5000,2,4,,6.4136,6.4136,32.37,32.37,confirmed,,lydollar:19858;lydollar:19861;lydollar:19863;suqalmushir:1463
 2026-07-10,8.4900,8.4900,8.4900,8.4900,1,1,,6.4136,6.4136,32.37,32.37,ok,,lydollar:19872
-2026-07-11,8.5100,8.5000,8.4900,8.5100,2,5,8.6700,6.4136,6.4136,32.69,32.69,confirmed,,lydollar:19879;lydollar:19881;lydollar:19884;suqalmushir:1465;lydollar:19886
+2026-07-11,8.5050,8.5000,8.4900,8.5100,2,5,8.6700,6.4136,6.4136,32.61,32.61,confirmed,,lydollar:19879;lydollar:19881;lydollar:19884;suqalmushir:1465;lydollar:19886
 2026-07-12,8.5100,8.5100,8.5100,8.5100,2,4,8.6600,6.4165,6.4165,32.63,32.63,confirmed,,lydollar:19896;lydollar:19899;suqalmushir:1467;lydollar:19902
 2026-07-13,8.5300,8.5200,8.5200,8.5300,2,5,8.6800,6.4218,6.4218,32.83,32.83,confirmed,,lydollar:19914;lydollar:19917;suqalmushir:1469;lydollar:19919;lydollar:19920
 2026-07-14,8.5200,8.5300,8.5200,8.5400,1,4,8.6700,6.4251,6.4251,32.60,32.60,ok,,lydollar:19931;lydollar:19934;lydollar:19937;lydollar:19939
@@ -1302,7 +1302,7 @@ date,rate,rate_open,rate_min,rate_max,sources_independent,quotes_count,cheque_ra
 2026-07-24,8.6175,8.6150,8.6150,8.6200,2,2,8.7200,6.4171,6.4171,34.29,34.29,confirmed,,lydollar:20074;suqalmushir:1486
 2026-07-25,8.6800,8.6300,8.6200,8.7100,2,7,8.7500,6.4171,6.4171,35.26,35.26,confirmed,,lydollar:20079;suqalmushir:1487;lydollar:20081;suqalmushir:1488;lydollar:20082;lydollar:20083;lydollar:20086
 2026-07-26,8.6800,8.7300,8.6500,8.7300,1,4,8.7800,6.4319,6.4319,34.95,34.95,ok,,lydollar:20101;lydollar:20104;lydollar:20107;lydollar:20110
-2026-07-27,8.6900,8.6900,8.6700,8.6900,2,5,8.7700,6.4223,6.4223,35.31,35.31,confirmed,,lydollar:20120;lydollar:20122;lydollar:20124;suqalmushir:1489;lydollar:20125
+2026-07-27,8.6850,8.6900,8.6700,8.6900,2,5,8.7700,6.4223,6.4223,35.23,35.23,confirmed,,lydollar:20120;lydollar:20122;lydollar:20124;suqalmushir:1489;lydollar:20125
 2026-07-28,8.7650,8.6900,8.6900,8.7700,2,5,8.8650,6.4324,6.4324,36.26,36.26,confirmed,,lydollar:20134;lydollar:20136;lydollar:20138;suqalmushir:1490;lydollar:20140
 2026-07-29,8.6700,8.7800,8.6700,8.7800,1,5,8.7600,6.4281,6.4281,34.88,34.88,ok,,lydollar:20147;lydollar:20150;lydollar:20152;lydollar:20154;lydollar:20156
 2026-07-30,8.6400,8.6700,8.6400,8.6700,2,4,8.7400,6.4162,6.4162,34.66,34.66,confirmed,,lydollar:20161;lydollar:20164;suqalmushir:1491;lydollar:20165
@@ -1323,7 +1323,7 @@ date,rate,rate_open,rate_min,rate_max,sources_independent,quotes_count,cheque_ra
 2026-08-14,8.9650,8.9600,8.9600,8.9700,2,2,,6.3858,6.3858,40.39,40.39,confirmed,,lydollar:20389;suqalmushir:1508
 2026-08-15,9.0600,8.9600,8.9500,9.0700,2,7,9.1950,6.3858,6.3858,41.88,41.88,confirmed,,suqalmushir:1509;lydollar:20395;lydollar:20398;lydollar:20399;lydollar:20402;suqalmushir:1510;lydollar:20403
 2026-08-16,9.0950,9.1000,9.0600,9.1000,2,6,9.2100,6.3748,6.3748,42.67,42.67,confirmed,,lydollar:20411;lydollar:20415;lydollar:20417;lydollar:20418;suqalmushir:1511;lydollar:20420
-2026-08-17,9.1500,9.1100,9.1100,9.1800,2,6,9.2850,6.3696,6.3696,43.65,43.65,confirmed,,lydollar:20429;lydollar:20432;lydollar:20433;suqalmushir:1512;lydollar:20435;lydollar:20437
+2026-08-17,9.1700,9.1100,9.1100,9.1800,1,6,9.2850,6.3696,6.3696,43.97,43.97,ok,,lydollar:20429;lydollar:20432;lydollar:20433;suqalmushir:1512;lydollar:20435;lydollar:20437
 2026-08-18,9.1150,9.1450,9.0700,9.1450,1,5,9.2400,6.3757,6.3757,42.96,42.96,ok,,lydollar:20445;lydollar:20449;lydollar:20450;lydollar:20452;lydollar:20453
 2026-08-19,9.1500,9.1050,9.1050,9.1600,2,6,9.3000,6.3682,6.3682,43.68,43.68,confirmed,,lydollar:20461;lydollar:20464;lydollar:20465;suqalmushir:1513;lydollar:20467;lydollar:20468
 2026-08-20,9.1700,9.1500,9.1350,9.1700,1,5,9.3600,6.3492,6.3492,44.43,44.43,ok,,lydollar:20476;lydollar:20479;lydollar:20481;suqalmushir:1514;lydollar:20482
@@ -1362,7 +1362,7 @@ date,rate,rate_open,rate_min,rate_max,sources_independent,quotes_count,cheque_ra
 2026-09-22,9.8100,9.7600,9.7600,9.8100,1,3,,6.3904,6.3904,53.51,53.51,ok,,lydollar:20915;lydollar:20918;lydollar:20920
 2026-09-23,9.6400,9.7700,9.5700,9.7700,1,5,9.8200,6.4004,6.4004,50.62,50.62,ok,,lydollar:20930;lydollar:20933;lydollar:20936;lydollar:20937;lydollar:20938
 2026-09-24,9.5400,9.6000,9.5300,9.6000,1,3,,6.4116,6.4116,48.79,48.79,ok,,lydollar:20946;lydollar:20948;lydollar:20950
-2026-09-25,9.5900,9.5900,9.5900,9.5900,2,2,9.7900,6.4116,6.4116,49.57,49.57,confirmed,,lydollar:20957;suqalmushir:1538
+2026-09-25,9.5900,9.5900,9.5900,9.5900,1,2,9.7900,6.4116,6.4116,49.57,49.57,ok,,lydollar:20957;suqalmushir:1538
 2026-09-26,9.6500,9.6300,9.6200,9.6500,1,4,,6.4116,6.4116,50.51,50.51,ok,,lydollar:20961;lydollar:20963;lydollar:20966;lydollar:20967
 2026-09-27,9.5600,9.6200,9.5600,9.6200,1,3,9.7600,6.4085,6.4085,49.18,49.18,ok,,lydollar:20976;lydollar:20978;lydollar:20981
 2026-09-28,9.5375,9.5800,9.5300,9.5800,2,5,9.7150,6.4124,6.4124,48.74,48.74,confirmed,,lydollar:20989;lydollar:20991;lydollar:20992;suqalmushir:1540;lydollar:20994

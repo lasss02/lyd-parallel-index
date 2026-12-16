@@ -65,14 +65,14 @@ A dollar paid with money in a bank account used to cost far more than one paid i
 | month | days with both prices | cheque price above cash |
 |---|---:|---:|
 | 2025-10 | 6 | 17.99% |
-| 2026-04 | 22 | 3.93% |
+| 2026-04 | 22 | 3.95% |
 | 2026-11 | 30 | 1.69% |
 
 Query: [`sql/09_cheque_monthly.sql`](sql/09_cheque_monthly.sql)
 
 ## Power BI report
 
-The same data, saved as text in [`powerbi/`](powerbi/). Every number matches a SQL query.
+The same data, saved as text in [`powerbi/`](powerbi/). Some last digits changed after this export.
 
 | Overview | Premium |
 |---|---|

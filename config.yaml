@@ -43,7 +43,8 @@ daily:
                                # the 2nd day is taken as the new level (level_shift)
   big_move_pct: 5              # a move bigger than this from the last daily rate is flagged, unless
   agree_pct: 2                 # another source agrees within this; also the limit for sources to agree
-  copy_minutes: 30             # the same value from two channels this close in time is one source
+  copy_minutes: 45             # the same value from two channels this close in time is one source (30 until
+                               # 2026-12-16; why 45: analysis/findings.md, section 9)
   source_markers:              # a post whose text matches comes from that market, whatever channel posted it
     suqalmushir: "سوق[_\\s]المشير"
 
