@@ -8,7 +8,7 @@
 - Three channels since 2026-12-16: `dollar_ly` was added (section "The third channel"). The copy window is 60 minutes between it and
   lydollar, 45 between any other two.
 - Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax), batches 1 and 2 of the security review, and the
-  new schedule of the weekly report. 832 tests pass. The last weekly report is 2026-W50.
+  new schedule of the weekly report. 834 tests pass. The last weekly report is 2026-W50.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-15, rate 11.76, status confirmed.
@@ -157,7 +157,7 @@ Status of the 1,446 days: `ok` 956 to 738, `confirmed` 424 to 637, `flagged` 11 
 | premium with tax 2025 / 2026 | 20.94 / 42.37 | 20.92 / 42.31 | README, findings 3, CV line |
 | premium without tax 2025 / 2026 | 39.08 / 45.75 | 39.06 / 45.69 | README, findings 3 |
 | fall of spring 2026 | 10.785 to 7.73, -28.33% | 10.7925 to 7.725, -28.42% | README, findings 7 |
-| **part of the fall before the announcement** | **23.4%** ("a quarter") | **19.0%** ("a fifth") | README, findings 7 |
+| **part of the fall before the announcement** | **23.4%** ("a quarter") | **19.0%** (README: "between a fifth and a quarter", 19–23%) | README, findings 7 |
 | cheque gap 2025-10 / 2026-04 / 2026-11 | 17.99 / 3.95 / 1.69 | 18.01 / 3.99 / 1.77 | README, findings 8 |
 | January event, 14 days: rate / premium | +2.38% / -17.16 pts | +2.41% / -17.11 pts | findings 6 |
 | change over 2025 / 2026 so far | +41.4% / +32.4% | +41.7% / +33.0% | findings 1 |
@@ -177,7 +177,8 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
   first or after it: a copy later than 60 minutes is possible and would not be seen.
 - **The share of the fall before the announcement (19.0%) depends on one `flagged` day**, 2026-03-24 (section "The third channel").
 - **17 of the 20 labels of dollar_ly were made by Claude**, not by a person: the score says the reader agrees with them, and it is a small set.
-- **W49 and W50 show numbers from before the third channel** (same section); not written again, as decided before.
+- **W49 and W50 show numbers from before the third channel** (same section); not written again, as decided before. Since 2026-12-16 each ends with
+  a line that says so, in both languages. `weekly_report.py --week 2026-W49 --force` would write the report again without that line.
 - **The pictures of Power BI are from before the copy window and the third channel**: many numbers differ a little from the SQL until the user exports again
   (table "Power BI Match", in bold).
 
@@ -263,8 +264,8 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
 - 2026-12-12 (session 12), **the rule for numbers in README.md** (the user's): the numbers of the results come from SQL
   and are in `analysis/findings.md`; the numbers about the quality of the data come from a file in `data/`, with a link
   to that file next to the number. `tests/test_docs.py` (`unsourced`, `QUALITY`) refuses any other number. For this the
-  price audit moved from `tests/fixtures/audit.csv` to `data/ref/audit.csv`. Percentages have 2 decimals, except 19.0%
-  (all the digits the query gives; it was 23.4%, the user's wording, until 2026-12-16).
+  price audit moved from `tests/fixtures/audit.csv` to `data/ref/audit.csv`. Percentages have 2 decimals, except 19–23%
+  (the user's wording since 2026-12-16; 23.4% before it).
 - 2026-12-12 (session 12): README.md is for a reader with two minutes; how to run it and every rule are in
   `docs/OPERATIONS.md`, where the bot also refreshes the daily report (`build_daily.py --update-report`). Where its
   numbers may come from: the rule above.

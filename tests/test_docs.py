@@ -145,9 +145,9 @@ def test_the_price_check_in_the_readme_is_the_one_in_the_file():
 
 
 def test_percentages_have_two_decimals():
-    # 19.0% has all the digits sql/08_injection_peak_trough.sql gives (23.4% before dollar_ly was added).
+    # 19-23% is a range and the wording the user chose (findings.md, section 7, says why it is not one number).
     shown = set(re.findall(r"(\d+(?:\.\d+)?)%", read(README)))
-    assert {p for p in shown if not re.fullmatch(r"\d+\.\d\d", p)} == {"19.0"}
+    assert {p for p in shown if not re.fullmatch(r"\d+\.\d\d", p)} == {"23"}
 
 
 def query(name: str) -> list[dict]:
@@ -166,8 +166,10 @@ def test_the_three_results_are_what_their_queries_give():
 
     fall = query("08_injection_peak_trough.sql")
     shown = {str(v) for r in fall for v in r.values()}
-    assert {"10.7925", "7.725", "19.0", "2026-03-14", "2026-04-30"} <= shown & numbers(two)
-    assert "about a fifth of the fall (19.0%) came before the first news of the injection" in " ".join(two.split())
+    assert {"10.7925", "7.725", "2026-03-14", "2026-04-30"} <= shown & numbers(two)
+    assert "between a fifth and a quarter of the fall (19–23%) came before the first news of the injection" in " ".join(two.split())
+    share, = [r["share_of_fall_pct"] for r in fall if (r["split"], r["part"]) == ("announced", "before")]
+    assert round(share) == 19
 
     months = {str(r["month"])[:7]: r for r in query("09_cheque_monthly.sql")}
     for month in ("2025-10", "2026-04", "2026-11"):

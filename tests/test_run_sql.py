@@ -455,6 +455,8 @@ def test_injection_numbers_are_the_ones_reported():
     assert tuple(got.loc[("none", "peak to trough"), ["from_date", "from_rate", "to_date", "to_rate", "change_pct"]]) == (
         date(2026, 3, 14), 10.7925, date(2026, 4, 30), 7.725, -28.42)
     assert got.loc[("announced", "before"), "share_of_fall_pct"] == 19.0
+    # with lydollar's price after the news (10.07, lydollar:17995) as the rate of 2026-03-24
+    assert round((10.7925 - 10.07) / (10.7925 - 7.725) * 100, 1) == 23.6
     assert got.loc[("started", "before"), "share_of_fall_pct"] == 52.6
     event = run("08_injection_event.sql").set_index("period")
     assert tuple(event.loc["before", ["parallel_avg", "trend_pct"]]) == (10.4644, -5.29)

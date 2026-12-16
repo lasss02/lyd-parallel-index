@@ -53,8 +53,8 @@ Query: [`sql/03_premium.sql`](sql/03_premium.sql)
 ### The dollar was falling before the injection was announced
 
 The rate fell 28.42% in 47 days, from 10.7925 dinars on 2026-03-14 to 7.725 on 2026-04-30. The fall coincided with the
-central bank's injection of foreign currency, but about a fifth of the fall (19.0%) came before the first news of the
-injection. A plain before-and-after comparison would hide that.
+central bank's injection of foreign currency, but between a fifth and a quarter of the fall (19–23%)
+came before the first news of the injection. A plain before-and-after comparison would hide that.
 
 Query: [`sql/08_injection_peak_trough.sql`](sql/08_injection_peak_trough.sql)
 
@@ -82,7 +82,7 @@ The same data, saved as text in [`powerbi/`](powerbi/). Some numbers changed aft
 
 ## Weekly report
 
-A scheduled job reports on each week once it has ended ([all reports](reports/weekly/)). SQL gives the
+A scheduled job reports on each week ([all reports](reports/weekly/)). SQL gives the
 numbers, and an AI model (Google Gemini) writes a paragraph in English and one in Arabic from them. A program refuses
 the text if it has a number that is not one of them, claims a cause, or says the rate went the wrong way.
 

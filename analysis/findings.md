@@ -329,7 +329,7 @@ days. How much of it came "before the injection" depends on which date is the in
 | started (2026-04-01) | 10.7925 → 9.18 (03-31): −1.6125 LYD, −14.94% | 52.6% | 9.18 → 7.725: −1.455 LYD, −15.85% | 47.4% |
 
 The shares are in dinars: percents of different bases do not add up (−5.4% then −24.34% is
-−28.42%, not −29.74%). So about a fifth of the fall came before the first news of the injection,
+−28.42%, not −29.74%). So between a fifth and a quarter of the fall came before the first news of the injection,
 and about half before the banks started selling. **The fall began before the announcement**: on
 03-15, the day after the central bank's decision on the personal-purposes tax, the rate went from
 10.7925 to 10.445, then 10.17 on 03-16.
@@ -337,7 +337,7 @@ and about half before the banks started selling. **The fall began before the ann
 **The 19.0% depends on one uncertain day.** 2026-03-24 is flagged (`sources_disagree`, 2.8% apart): the last price of `dollar_ly`
 was 10.35 at 18:50, and `lydollar` gave 10.07 at 20:57, after the news of that evening. The rate is the median of the two, 10.21.
 With `lydollar`'s later price alone the share is 23.6% (23.4% before `dollar_ly` was added). So the honest answer is between a
-fifth and a quarter.
+fifth and a quarter (19–23%).
 
 **Event study around the announcement** (`08_injection_event.sql`, 14 days each side, 03-25 left
 out):
