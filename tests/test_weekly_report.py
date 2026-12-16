@@ -795,3 +795,23 @@ def test_nothing_of_the_run_that_started_it_is_used():
         assert "workflow_run" not in json.dumps(job["steps"]) and "run-id" not in json.dumps(job["steps"])
         checkout, = [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")]
         assert checkout["with"]["ref"] == "main" and "repository" not in checkout["with"]
+
+
+# --------------------------------------------------------------------------- the reports from before the third channel
+
+
+@pytest.mark.parametrize("week, day", [("2026-W49", "2026-12-12"), ("2026-W50", "2026-12-15")])
+def test_an_old_report_says_that_the_index_was_revised_and_is_left_alone(project, week, day):
+    published = (ROOT / "reports" / "weekly" / f"{week}.md").read_bytes()
+    *_, english, _, div, _, arabic, _, end = published.decode("utf-8").splitlines()
+    assert (div, end) == ('<div dir="rtl">', "</div>")
+    assert english == (f"Numbers as published on {day}. The index was revised on 2026-12-16 when a third source (dollar_ly) was added; "
+                       "see [progress.md](../../progress.md).")
+    assert arabic == (f"الأرقام كما نُشرت في {day}. رُوجع المؤشر في 2026-12-16 عند إضافة مصدر ثالث (dollar_ly)؛ "
+                      "انظر [progress.md](../../progress.md).")
+    # The checker reads only what the model has just written: a report that is there is not read, checked or written again.
+    (project / "weekly").mkdir(exist_ok=True)
+    (project / "weekly" / f"{week}.md").write_bytes(published)
+    model = Model()
+    assert run(project, model, "--week", week, now="2026-12-16T21:37Z") == 0
+    assert model.prompts == [] and (project / "weekly" / f"{week}.md").read_bytes() == published
