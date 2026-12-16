@@ -77,7 +77,62 @@ Query (the first export had 46.03 / 42.68 and 34.64 -> 34.67 with today's row in
 and Total move with every refresh (TODAY() in the measures, `getvariable('today')`
 in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
+## Copies between channels (measured 2026-12-16, read only)
+
+Nothing was changed: `copy_minutes` is still 30, and `config.yaml` and `data/` are the same. Data up to 2026-12-15. Every count below was made
+twice (Python, then DuckDB; the index in memory, then by the real `build_daily.py` on a copy, which with 30 minutes gives `daily.csv`
+byte for byte). The scripts are not in the repository.
+
+**The same cash price in suqalmushir and lydollar**, all the history, 995 suqalmushir prices:
+
+| Within | With a lydollar price | Same value | suqalmushir first | lydollar first |
+|---|---|---|---|---|
+| 30 min | 478 | 236 (49.4%) | 176 | 60 |
+| 60 min | 644 | 310 (48.1%) | 225 | 85 |
+| 90 min | 752 | 361 (48.0%) | 253 | 108 |
+| 120 min | 800 | 384 (48.0%) | 267 | 117 |
+
+1,666 lydollar prices (2023-2024, one in 2025) name suqalmushir in the text, so they already count as that source. The window decides only
+about the other 4,055: 116 of 274 the same within 30 minutes, 196 of 444 within 90.
+
+**The index with other windows**, against the 30 of today:
+
+| Window | confirmed | confirmed to ok | Days with another `rate` | Largest change |
+|---|---|---|---|---|
+| 30 | 430 | 0 | 0 | - |
+| 45 | 423 | 7 | 9 | 0.319% (2025-08-16) |
+| 60 | 414 | 16 | 14 | 0.321% (2026-05-02) |
+| 90 | 398 | 32 | 28 | 0.330% (2024-10-27) |
+| 120 | 388 | 42 | 35 | 0.330% (2024-10-27) |
+
+No other status, flag, open, min, max or cheque price changes. The rate moves because it is the median of the last price of each source,
+and a copy changes the source of a price.
+
+**Copy or coincidence?** Share of pairs with the same value, by the time between them, when lydollar is later and when it is earlier
+(95% interval of the difference: 1,000 bootstrap draws of whole days):
+
+| Minutes apart | lydollar later | lydollar earlier | Difference |
+|---|---|---|---|
+| 0-15 | 67.7% | 28.6% | +39.2 (28.3 to 49.1) |
+| 15-30 | 43.0% | 22.2% | +20.8 (8.6 to 32.4) |
+| 30-45 | 30.4% | 15.4% | +15.1 (4.3 to 25.5) |
+| 45-60 | 19.2% | 13.5% | +5.7 (-5.1 to 17.3) |
+| 60-75 | 15.6% | 13.5% | +2.2 (-6.9 to 11.5) |
+| 75-90 | 14.8% | 17.4% | -2.6 (-12.6 to 6.9) |
+
+The sign of copying ends at about 45 minutes. 25 of the 32 days that 90 minutes would turn to `ok` come from 45 to 90, where the same value
+is as frequent in both directions: possibly only a price that did not move. The comparison does not see copying that goes both ways equally,
+and the same value is not proof of a copy. Proposal: 45 if the window is widened at all (7 days), not 90. Not decided yet.
+
+**dollar_ly** (a third Telegram channel, read once from GitHub on 2026-12-16, 1,610 posts, nothing stored): cash prices since 2025-04-10,
+cheque since 2026-06-01, about 4 posts a day with a price. Within 30 minutes, from 11-16 to 12-15, 30 of the 47 prices that had a lydollar price
+near them were the same, and dollar_ly was first in 27; no "Forwarded from" in any post. Its difference by direction lasts longer, to about 60
+minutes (45-60: +18.8, 6.7 to 30.9, since June 2026), so with it 45 would be too short. `parse.py` reads none of its cheque
+prices («صُكـوك», written with marks).
+
 ## Known Open Limits (Blockers / Risks)
+
+- **`confirmed` is not proof of two independent sources**: a copy later than 30 minutes counts as a second source (section above).
 
 - **Security review, what stays open**: a package taken over could still put false numbers in the data files (the hashes make
   that hard, the two jobs do not stop it); CodeQL reads the Python and the workflows, not the script of the page.
@@ -137,14 +192,17 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 
 1. `git pull`, read this file, `feature_list.json`, `git log --oneline -10`; run `init.sh`.
 2. suqalmushir: checked on 2026-12-13 (result in the open limits above); nothing to do while the daily runs show "fetched: 20".
-3. After Monday 2026-12-21: read `reports/weekly/2026-W51.md`, the first one with rule 11 of the prompt: which model wrote it, on which
+3. Waiting for the user: the copy window (30, or 45 as proposed).
+4. After Monday 2026-12-21: read `reports/weekly/2026-W51.md`, the first one with rule 11 of the prompt: which model wrote it, on which
    attempt was it accepted, and does it keep to the rule?
-4. Dependabot opens its pull requests once a week: read them, merge the green ones (`docs/OPERATIONS.md`, The packages).
-5. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
+5. Dependabot opens its pull requests once a week: read them, merge the green ones (`docs/OPERATIONS.md`, The packages).
+6. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
    (it stays local), then each page becomes a PNG again. Power BI is opened by the user only.
 
 ## Decisions
 
+- 2026-12-16 (the user's): dollar_ly is not added for now. The copy window stays 30 minutes
+  until the user decides (section "Copies between channels").
 - 2026-12-15 (the user's): the weekly text says «استقرت» ("settled") only about a number that did not change; W50 said it of a premium
   that averaged 77.43% and ended at 80.04%. In the prompt only, as the rest of the wording: the check does not enforce it.
 - 2026-12-15 (the user's): a second Gemini model for when the first is busy, and the weekly report runs after the daily update.
