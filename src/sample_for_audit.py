@@ -51,7 +51,7 @@ from audit_sheet import (
     column_letter,
 )
 from build_daily import AcceptedPrice
-from fetch import ROOT, load_config
+from fetch import ROOT
 from sample_for_labeling import (
     _BORDER,
     _CENTER,
@@ -291,7 +291,6 @@ def main(argv: list[str] | None = None) -> int:
               "pass --force to overwrite it.", file=sys.stderr)
         return 1
     try:
-        cfg = load_config(args.config)
         settings = build_daily.load_settings(args.config)
         tz = ZoneInfo(settings.timezone)
         posts = load_posts(args.raw_dir, SNAPSHOT_FETCHED_UNTIL)
