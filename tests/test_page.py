@@ -13,6 +13,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 import build_daily as bd
+import check_health
 import og_image
 
 ROOT = bd.ROOT
@@ -125,6 +126,16 @@ def test_theme_color_is_the_page_background():
 def test_the_chart_library_connection_opens_early():
     hint, = [link for link in tags("link") if link.get("rel") == "preconnect"]
     assert hint["href"] == "https://cdn.jsdelivr.net" and "crossorigin" in hint   # the script is fetched with crossorigin
+
+
+def test_the_badge_waits_longer_than_the_health_check():
+    """Two limits on two things. The badge counts from the last run that brought new data, and GitHub has left up to
+    25 h 46 min between two scheduled runs; the health check counts from the newest post, so late runs do not touch it."""
+    assert re.findall(r"STALE_HOURS\b(.*)", HTML) == [" = 36;", ";"]            # set once, used once
+    assert "const stale = hours > STALE_HOURS;" in HTML
+    assert check_health.load_limits(ROOT / "config.yaml").max_silence_hours == 26
+    guide = " ".join((ROOT / "docs" / "OPERATIONS.md").read_text(encoding="utf-8").split())
+    assert "red after 36 hours" in guide and "newer than 26 hours" in guide
 
 
 def test_numbers_are_formatted_with_intl():

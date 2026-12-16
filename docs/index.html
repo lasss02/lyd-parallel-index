@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Only the script and the style of this file, and Chart.js, may run. After any change of the script or the style the
      sha256 here must change too: tests/test_page.py gives the new one. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jMMgvNrwAMSQtzGMxLb7C40Tsj6Dv2Ue4BkYtc8Vhy4=' https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js; style-src 'sha256-BBiraaFbaYOldzjQvyMwgme69gljh5PlX+qHtpfvqiY='; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gLEgMn1hDDPgUlKTCwVIC41mdylUmeLSgOZALF0PNgA=' https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js; style-src 'sha256-BBiraaFbaYOldzjQvyMwgme69gljh5PlX+qHtpfvqiY='; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Libyan Parallel Market USD/LYD Index</title>
 <meta name="description" content="Daily close of the Libyan dinar's parallel-market US dollar rate, from prices posted publicly. Complete days only.">
 <!-- Link preview (LinkedIn, X, chat apps). The image is drawn by src/og_image.py. -->
@@ -344,7 +344,7 @@
 <script>
 "use strict";
 (function () {
-  const STALE_HOURS = 26;
+  const STALE_HOURS = 36;
   const DAY_MS = 86400000;
   const RANGES = { "3M": 92, "1Y": 366, "All": null };
   const STATUS = {

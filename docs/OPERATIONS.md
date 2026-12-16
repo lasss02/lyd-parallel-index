@@ -212,7 +212,8 @@ https://lasss02.github.io/lyd-parallel-index/ is served by GitHub Pages from `do
     (from `data/ref/audit.csv`), the comparison with news rates, and the regime events.
 - The page shows: the last close (with "Single source, not confirmed" / «مصدر واحد، غير مؤكد» under it when only one
   independent source gave a price that day), premium, day status and official rate; a "Last updated" badge
-  (red after 26 hours: the scheduled runs may have stopped); a chart of the parallel and official
+  (red after 36 hours without new data: the scheduled runs may have stopped. Not the 26 hours of the health check, which
+  counts from the newest post: GitHub has left up to 25 h 46 min between two scheduled runs); a chart of the parallel and official
   rates since 2023 with the regime events (3M / 1Y / All); the last 14 complete days; data quality;
   links to this repository, `daily.csv` and this file; and a disclaimer in English and Arabic.
 - `docs/og-image.png` (1200 x 627) is the picture a shared link shows: the two rates since 2023, drawn from

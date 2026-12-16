@@ -6,7 +6,7 @@
 **Active Feature:** none. `feat-012` (README and CV line) is done; every feature in `feature_list.json` is done.
 
 - Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax), batches 1 and 2 of the security review, and the
-  new schedule of the weekly report. 789 tests pass. The last weekly report is 2026-W50.
+  new schedule of the weekly report. 790 tests pass. The last weekly report is 2026-W50.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-10, rate 11.56, status ok.
@@ -101,11 +101,12 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
   13 daily runs (9 by hand) were green. Longest time between two scheduled runs: 20 h 32 min (12-14 19:20 to 12-15 15:52); the one that
   began before the count was 25 h 46 min (12-13 02:07 to 12-14 03:53). Weekly: 2 runs started after a daily one (`workflow_run`, both
   green) and 2 from the cron (one red, Gemini's 503). The bot made 9 commits.
-- **26 hours is two different limits.** The health check measures the age of the newest *post*, after the fetch of the same run, so a long
+- **The health check (26 hours) and the badge of the page (36 hours) count different things.** The health check measures the age of the newest *post*, after the fetch of the same run, so a long
   time between runs cannot turn it red (tried: last run 40 h ago, post 1 h old, green). A false alarm needs both channels silent for 26 h:
   9 times since 2023, the last in June 2024; lydollar alone (suqalmushir is silent now) once since then, 26.9 h on 2026-05-27. The
-  badge of the page (`STALE_HOURS` in `docs/index.html`) does measure the time since the last run that brought new data: at 25 h 46 min it
-  was 14 minutes from "automatic updates may have stopped", had no run been started by hand. If GitHub stops
+  badge of the page (`STALE_HOURS` in `docs/index.html`) does measure the time since the last run that brought new data: with 26 hours,
+  25 h 46 min was 14 minutes from "automatic updates may have stopped", had no run been started by hand. So it is 36 since
+  2026-12-16 (the user's decision; `tests/test_page.py` holds both numbers). If GitHub stops
   starting runs, the badge is the only alarm: the health check does not run either.
 - **The check of the weekly text** does not see numbers written as words, a true number used for the
   wrong thing, a direction said with a word that is not in its lists, or wording the prompt asks for and the model ignores
@@ -138,9 +139,8 @@ in SQL); the 2024/2025 and 2025-10/2026-04 values are closed periods and stay.
 2. suqalmushir: checked on 2026-12-13 (result in the open limits above); nothing to do while the daily runs show "fetched: 20".
 3. After Monday 2026-12-21: read `reports/weekly/2026-W51.md`, the first one with rule 11 of the prompt: which model wrote it, on which
    attempt was it accepted, and does it keep to the rule?
-4. The user decides: raise the 26 hours of the page's badge (36 was suggested on 2026-12-16), or leave it. The health check stays as it is.
-5. Dependabot opens its pull requests once a week: read them, merge the green ones (`docs/OPERATIONS.md`, The packages).
-6. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
+4. Dependabot opens its pull requests once a week: read them, merge the green ones (`docs/OPERATIONS.md`, The packages).
+5. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
    (it stays local), then each page becomes a PNG again. Power BI is opened by the user only.
 
 ## Decisions
