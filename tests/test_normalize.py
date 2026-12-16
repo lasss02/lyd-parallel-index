@@ -81,3 +81,14 @@ def test_raw_text_is_not_modified_and_normalizing_twice_is_stable():
     once = normalize(raw)
     assert raw == copy
     assert normalize(once) == once
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("صُكـوك 💵= 8.60 دينار", "صكوك 💵= 8.60 دينار"),  # dollar_ly 983: a damma and a stretched letter
+    ("عـرض", "عرض"),
+    ("بـ0.3 دينار", "ب0.3 دينار"),
+    ("رِزقاً واسعاً", "رزقا واسعا"),
+])
+def test_vowel_marks_and_stretching_are_dropped(raw, expected):
+    assert normalize(raw) == expected
+    assert normalize(expected) == expected

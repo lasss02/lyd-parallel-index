@@ -27,6 +27,7 @@ from fetch import ROOT, load_config
 from parse import is_grounded, parse_post, skip_reason
 from sample_for_labeling import load_posts
 
+DEFAULT_LABELS = [ROOT / "tests" / "fixtures" / name for name in ("labels.csv", "labels_dollar_ly.csv")]
 PLAUSIBLE = (3.0, 30.0)
 EXAMPLES = 5
 TOP_SHAPES = 10
@@ -34,12 +35,14 @@ _USD = re.compile(r"دولار")
 _DIGIT = re.compile(r"\d")
 
 
-def test_keys(labels: Path) -> set[tuple[str, int]]:
+def test_keys(*files: Path) -> set[tuple[str, int]]:
     """(channel, message_id) of labeled test rows: kept out of every example."""
-    if not labels.exists():
-        return set()
-    with labels.open(encoding="utf-8", newline="") as fh:
-        return {(r["channel"], int(r["message_id"])) for r in csv.DictReader(fh) if r["split"] == "test"}
+    keys = set()
+    for labels in files:
+        if labels.exists():
+            with labels.open(encoding="utf-8", newline="") as fh:
+                keys |= {(r["channel"], int(r["message_id"])) for r in csv.DictReader(fh) if r["split"] == "test"}
+    return keys
 
 
 def line_shape(line: str) -> str:
@@ -55,12 +58,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", type=Path, default=ROOT / "config.yaml")
     parser.add_argument("--raw-dir", type=Path, default=ROOT / "data" / "raw")
-    parser.add_argument("--labels", type=Path, default=ROOT / "tests" / "fixtures" / "labels.csv")
+    parser.add_argument("--labels", type=Path, nargs="+", default=DEFAULT_LABELS)
     args = parser.parse_args(argv)
     try:
         tz = ZoneInfo(load_config(args.config)["timezone"])
         posts = load_posts(args.raw_dir, datetime.max.replace(tzinfo=timezone.utc))
-        hidden = test_keys(args.labels)
+        hidden = test_keys(*args.labels)
     except (ValueError, OSError, KeyError, ZoneInfoNotFoundError, yaml.YAMLError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

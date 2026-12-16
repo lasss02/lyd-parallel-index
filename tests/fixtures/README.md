@@ -16,6 +16,13 @@ Real pages saved from Telegram's public web preview on 2026-12-05:
 The pages saved on 2026-12-07 contained no phone numbers and are unchanged.
 `tests/test_mask.py` fingerprints only the first four files, so adding fixtures does not affect it.
 
+Two files of hand labels, written by `src/import_labels.py`, columns as in sheet «التعليمات» of `labeling/labels.xlsx`:
+
+| file | posts | split | labelled by |
+|---|---|---|---|
+| `labels.csv` | 40 of `suqalmushir` and `lydollar` | 30 dev, 10 test | AI first, then checked by the author |
+| `labels_dollar_ly.csv` | 20 of `dollar_ly` | 15 dev, 5 test | rows 1-3 the author; rows 4-20 Claude (`[Claude]` in `notes`) |
+
 The only change to the saved HTML: the real phone numbers in it were replaced with fake ones
 (`0910000000`, `218910000000`, `091-0000000`) so this public repo does not republish them.
 The markup is otherwise byte-for-byte what Telegram served.

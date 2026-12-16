@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import csv
 
+import pytest
+
 import check_archive
 import evaluate as ev
 from labeling import COLUMNS
@@ -60,10 +62,11 @@ def test_missing_split_is_an_error(tmp_path, capsys):
     assert ev.main(["--split", "test", "--labels", str(_labels(tmp_path / "l.csv", rows))]) == 2
 
 
-def test_dev_labels_meet_the_bar():
+@pytest.mark.parametrize("name", ["labels.csv", "labels_dollar_ly.csv"])
+def test_dev_labels_are_read_without_a_mistake(name):
     """The committed dev labels; never the test rows."""
-    report = ev.evaluate(ev.load_labels(ev.DEFAULT_LABELS, "dev"))
-    assert report.meets_bar(), report.errors
+    report = ev.evaluate(ev.load_labels(ev.DEFAULT_LABELS.with_name(name), "dev"))
+    assert report.meets_bar() and not report.errors, report.errors
 
 
 # ------------------------------------------------------------- check_archive
@@ -89,6 +92,11 @@ def test_check_archive_prints_counts_and_hides_test_posts(tmp_path, capsys):
     assert "lydollar/2 usd_cash=0.5" in out and "lydollar/3" not in out
     assert "دولار =N.N" in out
     assert "not grounded in the normalized text: 0" in out
+
+
+def test_check_archive_hides_the_test_rows_of_both_label_files():
+    hidden = check_archive.test_keys(*check_archive.DEFAULT_LABELS)
+    assert len(hidden) == 15 and {channel for channel, _ in hidden} == {"suqalmushir", "lydollar", "dollar_ly"}
 
 
 def test_line_shape():

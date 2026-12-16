@@ -260,3 +260,29 @@ def test_raw_text_is_kept_unchanged():
     raw = "دولار =7:55"
     r = parse_post(raw)
     assert raw == "دولار =7:55" and r.normalized == "دولار =7.55"
+
+
+# ---------------------------------------------------------------- dollar_ly
+
+
+def test_cheque_word_written_with_marks():  # dollar_ly 983, 1407 (dev rows 3 and 20)
+    r = parse_post("دولار 💵= 8.49 دينار ➖\nيورو 💶= 9.69 دينار ➖\nالباوند💷= 11.10 دينار ➖\nصُكـوك 💵= 8.60 دينار 🔺")
+    assert (r.usd_cash, r.usd_cheque) == (8.49, 8.6)
+    assert parse_post("دولار 💵= 9.53 دينار 🔻\nصُكـوك 💸= 9.70 دينار 🔻⚡️").usd_cheque == 9.7
+
+
+def test_the_price_of_the_tripoli_rooms_is_a_cash_price():  # dollar_ly 748 (dev row 7)
+    r = parse_post("غرف طرابلس يوم الأربعاء - 2026/04/29\n ⏰ 10:00\n\nدولار 💵= 7.80 دينار 🔻⚡️\nيورو 💶= 9.00 دينار 🔻⚡️")
+    assert r.usd_cash == 7.8
+
+
+def test_offers_and_requests_of_the_whatsapp_rooms_are_not_prices():  # dollar_ly 590
+    r = parse_post("حركة تداول غرف الواتساب 💰⚡️\n ⏰ 11:00\n\nعـرض: 500 الف $\nالتسليم: أرضـه 💰\nمعـروض بـ 8,79 دينار\n\n"
+                   "طلـب: 10 الف $\nالتسليم: أرضـه 💰\nمطلـوب بـ  8,75 دينار")
+    assert (r.usd_cash, r.usd_cheque, r.prices) == (None, None, ())
+
+
+@pytest.mark.parametrize("note", ["الدولار 50", "الدولار 5/20"])  # dollar_ly 19 (dev row 8) and 137
+def test_the_price_of_small_notes_is_not_the_general_one(note):
+    assert parse_post(f"{note} = 7.64 دينار 🔺").usd_cash is None
+    assert parse_post(f"{note} = 7.64 دينار 🔺\nالدولار = 7.43 دينار 🔻").usd_cash == 7.43
