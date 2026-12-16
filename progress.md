@@ -246,6 +246,10 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
 
 ## Decisions
 
+- 2026-12-16 (the user's): **prices.ly is not taken as a source.** Its terms of use (page last updated 2026-09-27, read from GitHub on 2026-12-16) do
+  not allow "Automated bulk collection of data", nor republishing as a competing service without permission; its robots.txt allows everything. The check
+  stopped there: no code, no price stored, no price compared. Seen on the pages read: 104 trading days from 2024-05-16, 96 of them since 2026-07-26;
+  newest price 2026-12-12; the site says it collects from trading channels and does not name them. To be looked at again only with their written permission.
 - 2026-12-16 (the user's): the copy window is 45 minutes. The independence script is in `analysis/`, not in `sql/`, because it needs single
   prices: section 9 is the one part of findings whose numbers do not come from a file in `sql/`. W49 and W50 are not written again.
 - 2026-12-16 (the user's, later the same day): dollar_ly is added, with 60 minutes to lydollar and 45 to the others, and the three decisions about
