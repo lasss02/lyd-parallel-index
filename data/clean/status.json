@@ -1,6 +1,10 @@
 {
-  "last_run_utc": "2026-12-16T18:55:47Z",
+  "last_run_utc": "2026-12-16T20:16:48Z",
   "channels": {
+    "dollar_ly": {
+      "last_message_id": 1645,
+      "last_message_utc": "2026-12-16T13:56:11Z"
+    },
     "lydollar": {
       "last_message_id": 21962,
       "last_message_utc": "2026-12-16T17:47:08Z"
@@ -12,14 +16,14 @@
   },
   "last_complete_day": {
     "date": "2026-12-15",
-    "status": "ok",
+    "status": "confirmed",
     "rate": "11.7600",
     "flags": ""
   },
   "last_price_day": {
     "date": "2026-12-16",
     "status": "confirmed",
-    "rate": "11.7600"
+    "rate": "11.7700"
   },
   "official_refused": null
 }

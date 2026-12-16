@@ -483,19 +483,19 @@ The report below is written by `build_daily.py --update-report`:
 |---|---:|---:|---:|---:|---:|
 | 2023 | 365 | 108 | 215 | 2 | 40 |
 | 2024 | 366 | 39 | 321 | 3 | 3 |
-| 2025 | 365 | 128 | 230 | 0 | 7 |
-| 2026 | 350 | 149 | 190 | 6 | 5 |
-| all | 1446 | 424 | 956 | 11 | 55 |
+| 2025 | 365 | 192 | 166 | 0 | 7 |
+| 2026 | 350 | 298 | 36 | 11 | 5 |
+| all | 1446 | 637 | 738 | 16 | 55 |
 
 ### Rejected and flagged values (data/logs/failure_log.csv)
 
 | check | effect | count |
 |---|---|---:|
 | big_move | flagged | 21 |
-| sources_disagree | flags the day | 2 |
+| sources_disagree | flags the day | 6 |
+| stale_date | flagged | 3 |
 | band | flagged, left out of the day | 1 |
 | official | rejected | 1 |
-| stale_date | flagged | 1 |
 
 ### Official rate days (data/ref/official_rates.csv)
 
@@ -505,20 +505,20 @@ posted 919, carried 480, stale 39.
 
 | date | news | ours | difference | status | sources |
 |---|---:|---:|---:|---|---:|
-| 2026-01-19 | 9.08 | 9.0750 | -0.1% | confirmed | 2 |
-| 2026-04-16 | 7.9 | 7.8750 | -0.3% | confirmed | 2 |
-| 2026-10-15 | 10.3 | 10.1900 | -1.1% | ok | 1 |
-| 2026-12-03 | 11.32 | 11.3200 | +0.0% | ok | 1 |
+| 2026-01-19 | 9.08 | 9.0700 | -0.1% | confirmed | 3 |
+| 2026-04-16 | 7.9 | 7.9000 | +0.0% | confirmed | 3 |
+| 2026-10-15 | 10.3 | 10.1750 | -1.2% | confirmed | 2 |
+| 2026-12-03 | 11.32 | 11.3200 | +0.0% | confirmed | 2 |
 
 ### Five flagged days
 
 | date | rate | flags | why |
 |---|---:|---|---|
 | 2023-11-06 | 6.0600 | big_move | big_move: 6.06 moved +5.0% from the last daily rate 5.77 (limit 5%), no other source confirms |
-| 2024-01-30 | 6.0200 | big_move | big_move: 6.03 moved -6.7% from the last daily rate 6.465 (limit 5%), no other source confirms; big_move: 5.97 moved -7.7% from the last daily rate 6.465 (limit 5%), no other source confirms; big_move: 6 moved -7.2% from |
-| 2026-02-11 | 9.6800 | band;big_move | band: 7.415 is -18.7% from the rolling median 9.115 of the last 7 days (limit ±15%); big_move: 7.415 moved -21.0% from the last daily rate 9.385 (limit 5%), no other source confirms |
-| 2026-03-29 | 9.4050 | sources_disagree | sources_disagree: sources disagree by 3.1% (limit 2%): lydollar 9.26, suqalmushir 9.55 |
-| 2026-08-10 | 9.1750 | big_move | big_move: 9.58 moved +7.9% from the last daily rate 8.875 (limit 5%), no other source confirms |
+| 2024-02-27 | 7.6600 | big_move | big_move: 7.26 moved -5.6% from the last daily rate 7.69 (limit 5%), no other source confirms; big_move: 7.3 moved -5.1% from the last daily rate 7.69 (limit 5%), no other source confirms |
+| 2026-02-25 | 10.0300 | big_move | big_move: 10.03 moved -5.2% from the last daily rate 10.58 (limit 5%), no other source confirms |
+| 2026-04-06 | 8.1600 | big_move;sources_disagree | big_move: 7.97 moved -9.1% from the last daily rate 8.77 (limit 5%), no other source confirms; sources_disagree: sources disagree by 6.4% (limit 2%): dollar_ly 7.97, lydollar 8.16, suqalmushir 8.48 |
+| 2026-11-21 | 10.7300 | stale_date | stale_date: date in the text 2026-11-19 is -2 days from the post date; stale_date: date in the text 2026-11-19 is -2 days from the post date |
 
 ### Regime events (data/ref/regime_events.csv) against the archive
 

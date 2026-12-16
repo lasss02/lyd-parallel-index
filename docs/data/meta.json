@@ -1,21 +1,21 @@
 {
-  "last_run_utc": "2026-12-16T18:55:47Z",
+  "last_run_utc": "2026-12-16T20:16:48Z",
   "first_day": "2023-01-01",
   "last_complete_day": {
     "date": "2026-12-15",
     "rate": 11.76,
-    "status": "ok",
+    "status": "confirmed",
     "flags": "",
-    "sources_independent": 1,
+    "sources_independent": 2,
     "official_base": 6.5532,
     "official_with_tax": 6.5532,
     "premium_pct": 79.45,
     "premium_with_tax_pct": 79.45
   },
   "status_counts": {
-    "confirmed": 423,
-    "ok": 956,
-    "flagged": 11,
+    "confirmed": 636,
+    "ok": 738,
+    "flagged": 16,
     "no_data": 55
   },
   "audit": {
@@ -28,30 +28,30 @@
     {
       "date": "2026-01-19",
       "news": 9.08,
-      "ours": 9.075,
-      "diff_pct": -0.06,
+      "ours": 9.07,
+      "diff_pct": -0.11,
       "status": "confirmed"
     },
     {
       "date": "2026-04-16",
       "news": 7.9,
-      "ours": 7.875,
-      "diff_pct": -0.32,
+      "ours": 7.9,
+      "diff_pct": 0.0,
       "status": "confirmed"
     },
     {
       "date": "2026-10-15",
       "news": 10.3,
-      "ours": 10.19,
-      "diff_pct": -1.07,
-      "status": "ok"
+      "ours": 10.175,
+      "diff_pct": -1.21,
+      "status": "confirmed"
     },
     {
       "date": "2026-12-03",
       "news": 11.32,
       "ours": 11.32,
       "diff_pct": 0.0,
-      "status": "ok"
+      "status": "confirmed"
     }
   ],
   "regime_events": [
