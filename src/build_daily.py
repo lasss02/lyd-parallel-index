@@ -85,6 +85,8 @@ class Settings:
     big_move_pct: float = 5.0
     agree_pct: float = 2.0
     copy_minutes: int = 45
+    # Pairs of channels with a window of their own: ((channel, channel) in alphabetical order, minutes).
+    copy_minutes_by_pair: tuple[tuple[tuple[str, str], int], ...] = ((("dollar_ly", "lydollar"), 60),)
     # Level shift: a day with more than this share of its values outside the band on one side.
     level_shift_share: float = 0.5
     # A post whose text matches the pattern comes from that market, whatever channel posted it.
@@ -95,6 +97,18 @@ _PCT_KEYS = ("official_jump_pct", "official_near_pct", "band_pct", "big_move_pct
 _INT_KEYS = {"official_carry_workdays": 0, "stale_date_days": 0, "band_days": 1, "copy_minutes": 0}
 
 
+def _copy_pairs(value) -> tuple[tuple[tuple[str, str], int], ...]:
+    """{"dollar_ly/lydollar": 60} -> ((("dollar_ly", "lydollar"), 60),). The order of the two names does not matter."""
+    pairs: dict[tuple[str, str], int] = {}
+    for name, minutes in value.items() if isinstance(value, dict) else [(None, None)]:
+        pair = tuple(sorted(str(name).lower().split("/")))
+        if len(set(pair)) != 2 or len(pair) != 2 or not all(pair) or pair in pairs or type(minutes) is not int or minutes < 0:
+            raise ValueError("config: 'daily.copy_minutes_by_pair' must map two different channels, each pair once, "
+                             "to whole minutes >= 0, like {dollar_ly/lydollar: 60}")
+        pairs[pair] = minutes
+    return tuple(sorted(pairs.items()))
+
+
 def load_settings(path: Path) -> Settings:
     """`daily:` from config.yaml, every value checked. Missing keys keep the defaults."""
     with Path(path).open(encoding="utf-8") as fh:
@@ -102,7 +116,7 @@ def load_settings(path: Path) -> Settings:
     daily = cfg.get("daily") or {}
     if not isinstance(daily, dict):
         raise ValueError("config: 'daily' must be a mapping")
-    known = {"hard_range", "weekend", "source_markers", "level_shift_share", *_PCT_KEYS, *_INT_KEYS}
+    known = {"hard_range", "weekend", "source_markers", "level_shift_share", "copy_minutes_by_pair", *_PCT_KEYS, *_INT_KEYS}
     unknown = set(daily) - known
     if unknown:
         raise ValueError(f"config: unknown daily setting(s): {', '.join(sorted(unknown))}")
@@ -131,6 +145,8 @@ def load_settings(path: Path) -> Settings:
             if type(v) is not int or v < low:
                 raise ValueError(f"config: 'daily.{key}' must be an integer >= {low}")
             out[key] = v
+    if "copy_minutes_by_pair" in daily:
+        out["copy_minutes_by_pair"] = _copy_pairs(daily["copy_minutes_by_pair"])
     if "level_shift_share" in daily:
         v = daily["level_shift_share"]
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v < 1:
@@ -564,14 +580,18 @@ def build(posts, settings: Settings, events: list[RegimeEvent]) -> BuildResult:
                 cheques.append((day, source, price.value))
                 accepted.append(AcceptedPrice(p.channel, p.message_id, p.date_utc, "cheque", price.value))
 
-    # The same value from another channel within copy_minutes is a copy: same source.
-    window = timedelta(minutes=settings.copy_minutes)
+    # The same value from another channel within the window of the two channels is a copy: same source.
+    by_pair = {frozenset(pair): timedelta(minutes=minutes) for pair, minutes in settings.copy_minutes_by_pair}
+    usual = timedelta(minutes=settings.copy_minutes)
+    longest = max([usual, *by_pair.values()])
     for i, q in enumerate(quotes):
         for j in range(i - 1, -1, -1):
             earlier = quotes[j]
-            if q.time - earlier.time > window:
+            gap = q.time - earlier.time
+            if gap > longest:
                 break
-            if earlier.channel != q.channel and earlier.value == q.value:
+            if (earlier.channel != q.channel and earlier.value == q.value
+                    and gap <= by_pair.get(frozenset((earlier.channel, q.channel)), usual)):
                 q.source = earlier.source
                 break
 

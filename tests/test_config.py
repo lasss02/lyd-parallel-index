@@ -8,7 +8,7 @@ from fetch import load_config
 
 def test_project_config_loads():
     cfg = load_config(ROOT / "config.yaml")
-    assert cfg["channels"] == ["suqalmushir", "lydollar"]
+    assert cfg["channels"] == ["suqalmushir", "lydollar", "dollar_ly"]
     assert cfg["base_urls"] == ["https://t.me/s/", "https://telegram.me/s/"]
     assert cfg["request_delay_seconds"] == 1.5
     assert cfg["timezone"] == "Africa/Tripoli"

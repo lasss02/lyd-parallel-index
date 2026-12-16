@@ -1,4 +1,4 @@
-channels: [suqalmushir, lydollar]
+channels: [suqalmushir, lydollar, dollar_ly]
 
 # The second URL is a fallback, tried once if the first one fails.
 base_urls: ["https://t.me/s/", "https://telegram.me/s/"]
@@ -45,6 +45,8 @@ daily:
   agree_pct: 2                 # another source agrees within this; also the limit for sources to agree
   copy_minutes: 45             # the same value from two channels this close in time is one source (30 until
                                # 2026-12-16; why 45: analysis/findings.md, section 9)
+  copy_minutes_by_pair:        # pairs of channels with a window of their own; every other pair has copy_minutes
+    dollar_ly/lydollar: 60     # they follow each other for up to about 60 minutes (progress.md, "Copies between channels")
   source_markers:              # a post whose text matches comes from that market, whatever channel posted it
     suqalmushir: "سوق[_\\s]المشير"
 

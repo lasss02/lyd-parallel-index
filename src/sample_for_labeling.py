@@ -59,6 +59,8 @@ from labeling import (
 )
 
 SEED = 20261207
+# The channels of the archive when the sample was made. Not config.yaml: a channel added later must not change it.
+CHANNELS = ["suqalmushir", "lydollar"]
 SAMPLE_SIZE = 40
 TEST_SIZE = 10
 YEARS = (2023, 2024, 2025, 2026)
@@ -534,7 +536,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise SamplingError(f"instruction example {ex.channel}/{ex.message_id} is not in the archive")
             examples.append((ex, posts[(ex.channel, ex.message_id)]))
         rows = select_sample(
-            posts.values(), cfg["channels"], tz,
+            posts.values(), CHANNELS, tz,
             exclude=[(ex.channel, ex.message_id) for ex in INSTRUCTION_EXAMPLES],
         )
         save_workbook(build_workbook(rows, examples, tz), args.out)

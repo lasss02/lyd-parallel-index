@@ -189,6 +189,63 @@ def test_the_same_value_within_45_minutes_is_one_source(hhmm, sources, status):
     assert (row["sources_independent"], row["status"]) == (sources, status)
 
 
+@pytest.mark.parametrize("first, second, minutes", [
+    ("dollar_ly", "lydollar", 60),
+    ("lydollar", "dollar_ly", 60),
+    ("dollar_ly", "suqalmushir", 45),
+    ("suqalmushir", "dollar_ly", 45),
+    ("lydollar", "suqalmushir", 45),
+    ("suqalmushir", "lydollar", 45),
+])
+def test_each_pair_of_channels_has_its_own_copy_window(first, second, minutes):
+    """Up to the limit the second post is a copy; one minute later it is a second source."""
+    settings = bd.load_settings(bd.ROOT / "config.yaml")
+    for late, sources, status in ((minutes, "1", "ok"), (minutes + 1, "2", "confirmed")):
+        posts = [post(first, 1, "2026-12-01", "10:00", "الدولار=11.30"),
+                 post(second, 2, "2026-12-01", f"{10 + late // 60}:{late % 60:02d}", "الدولار=11.30")]
+        row = day_row(bd.build(posts, settings, []), "2026-12-01")
+        assert (row["sources_independent"], row["status"]) == (sources, status), late
+
+
+def test_a_post_outside_one_window_does_not_hide_a_copy_inside_the_wider_one():
+    # Going back from 11:00: the suqalmushir posts are 49 and 50 minutes away (limit 45), lydollar 60 (limit 60).
+    posts = [post("lydollar", 1, "2026-12-01", "10:00", "الدولار=11.30"),
+             post("suqalmushir", 2, "2026-12-01", "10:10", "الدولار=11.32"),
+             post("suqalmushir", 3, "2026-12-01", "10:11", "الدولار=11.30"),
+             post("dollar_ly", 4, "2026-12-01", "11:00", "الدولار=11.30")]
+    quotes = bd.build(posts, bd.load_settings(bd.ROOT / "config.yaml"), [])
+    # suqalmushir:3 copies lydollar:1 (11 minutes), and so does dollar_ly:4: one source with 11.30, one with 11.32.
+    row = day_row(quotes, "2026-12-01")
+    assert (row["sources_independent"], row["status"]) == ("2", "confirmed")
+
+
+def test_three_channels_with_their_own_prices_are_three_sources_and_the_rate_is_the_middle_one():
+    posts = [post("suqalmushir", 1, "2026-12-01", "10:00", "الدولار=11.30"),
+             post("lydollar", 2, "2026-12-01", "10:05", "الدولار=11.34"),
+             post("dollar_ly", 3, "2026-12-01", "10:10", "دولار 💵= 11.31 دينار 🔺")]
+    row = day_row(bd.build(posts, bd.load_settings(bd.ROOT / "config.yaml"), []), "2026-12-01")
+    assert (row["sources_independent"], row["status"], row["rate"]) == ("3", "confirmed", "11.3100")
+
+
+@pytest.mark.parametrize("value", [
+    "60", "[dollar_ly, lydollar]", "{dollar_ly: 60}", "{dollar_ly/dollar_ly: 60}", "{dollar_ly/lydollar: -1}",
+    "{dollar_ly/lydollar: 1.5}", "{dollar_ly/lydollar: true}", "{dollar_ly/lydollar: 60, lydollar/dollar_ly: 45}",
+])
+def test_a_bad_copy_window_of_a_pair_is_refused(tmp_path, value):
+    path = tmp_path / "config.yaml"
+    path.write_text(f"daily:\n  copy_minutes_by_pair: {value}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="'daily.copy_minutes_by_pair' must"):
+        bd.load_settings(path)
+
+
+def test_with_no_pair_listed_every_pair_has_the_usual_window(tmp_path):
+    path = tmp_path / "config.yaml"
+    path.write_text("daily:\n  copy_minutes: 45\n  copy_minutes_by_pair: {}\n", encoding="utf-8")
+    posts = [post("lydollar", 1, "2026-12-01", "10:00", "الدولار=11.30"),
+             post("dollar_ly", 2, "2026-12-01", "10:46", "الدولار=11.30")]
+    assert day_row(bd.build(posts, bd.load_settings(path), []), "2026-12-01")["sources_independent"] == "2"
+
+
 def test_system_flags_a_price_next_to_the_official_rate():
     result = build([
         post("lydollar", 1, "2026-12-01", "09:00", OFFICIAL_TEXT.format("6.4985")),

@@ -61,6 +61,7 @@ from sample_for_labeling import (
     _RTL_WRAP,
     FONT,
     INSTRUCTION_EXAMPLES,
+    CHANNELS,
     SNAPSHOT_FETCHED_UNTIL,
     YEARS,
     Post,
@@ -297,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
         # Regime events only change the official rate, never which prices are accepted.
         result = build_daily.build(posts.values(), settings, [])
         exclude = labeled_posts(args.labels) | {(ex.channel, ex.message_id) for ex in INSTRUCTION_EXAMPLES}
-        picked = select_audit(result.accepted, cfg["channels"], tz, exclude=exclude)
+        picked = select_audit(result.accepted, CHANNELS, tz, exclude=exclude)
         rows = [AuditRow(i + 1, p, posts[(p.channel, p.message_id)]) for i, p in enumerate(picked)]
         save_workbook(build_workbook(rows, tz), args.out)
     except SamplingError as exc:
