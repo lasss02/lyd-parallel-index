@@ -7,7 +7,12 @@ on:
     # 17 minutes past every even hour, in UTC and in Libya (UTC+2, no daylight saving). GitHub does not
     # promise these times: of the first 11 (three a day) only 4 ran, hours late. Hence so many.
     - cron: "17 */2 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: "Also fetch the old posts of this channel (it must be in config.yaml). Empty: no backfill"
+        type: string
+        default: ""
 
 # Two jobs, so that the code from outside (the packages) and the right to write never meet: "build" installs, tests,
 # fetches and builds with read access; "push", on a machine of its own, copies the files, commits and pushes.
@@ -25,6 +30,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       fetch: ${{ steps.fetch.outputs.exit_code }}
+      backfill: ${{ steps.backfill.outputs.exit_code }}
       health: ${{ steps.health.outputs.exit_code }}
     steps:
       - name: Check out
@@ -54,6 +60,20 @@ jobs:
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
           if [ "$code" -ne 0 ]; then
             echo "::error::fetch.py exited with $code. Going on so that what it fetched is kept; the run fails at the end."
+          fi
+
+      - name: Fetch the old posts of one channel
+        id: backfill
+        if: ${{ inputs.backfill != '' }}
+        env:
+          CHANNEL: ${{ inputs.backfill }}
+        run: |
+          set +e
+          python src/backfill.py --channel "$CHANNEL"
+          code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -ne 0 ]; then
+            echo "::error::backfill.py exited with $code. What it fetched is kept; run it again to go on."
           fi
 
       - name: Build the daily index
@@ -136,15 +156,20 @@ jobs:
           git -c "http.https://github.com/.extraheader=$auth" push
           git log -1 --stat
 
-      - name: Fail if the fetch or the health check failed
+      - name: Fail if the fetch, the backfill or the health check failed
         if: ${{ !cancelled() }}
         env:
           FETCH: ${{ needs.build.outputs.fetch }}
           HEALTH: ${{ needs.build.outputs.health }}
+          BACKFILL: ${{ needs.build.outputs.backfill }}
         run: |
           failed=0
           if [ "$FETCH" != "0" ]; then
             echo "::error::fetch.py failed. See the step 'Fetch new posts' of the build job."
+            failed=1
+          fi
+          if [ -n "$BACKFILL" ] && [ "$BACKFILL" != "0" ]; then    # empty: no backfill was asked for
+            echo "::error::backfill.py failed. See the step 'Fetch the old posts of one channel' of the build job."
             failed=1
           fi
           if [ "$HEALTH" != "0" ]; then

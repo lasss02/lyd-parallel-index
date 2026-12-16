@@ -121,7 +121,11 @@ Each run:
 6. hands the files to the second job, `push`, which commits `data/`, `docs/data/` and `docs/OPERATIONS.md` as
    `github-actions[bot]` with the message `Scheduled update <date and time UTC>`, **only if something changed** (a new
    `status.json` or `meta.json` alone is not committed), then `git pull --rebase` and `git push`;
-7. fails (red), after the push, if `fetch.py` or the health check failed.
+7. fails (red), after the push, if `fetch.py`, the backfill or the health check failed.
+
+**Old posts of a new channel.** Add it to `channels` in `config.yaml`, push, then
+`gh workflow run daily.yml -f backfill=<channel>`: after step 3 the same run walks back with `src/backfill.py --channel`.
+It stops at the first post of the channel; if it stopped early, run it again and it goes on from the oldest stored post.
 
 **Two jobs, so that the packages never meet the write token.** A package that somebody has taken over could leave a git
 hook or a changed program behind, and wait for the push. So the first job (`build`; `report` in `weekly.yml`) installs the
@@ -359,16 +363,22 @@ How far back the public preview goes (checked 2026-12-07): `suqalmushir` down to
   reason and writes nothing.
 - Keep `test` rows out of sight while building the extractor; use them once, at the end.
 - التصنيف الأولي بمساعدة AI، وراجعه المؤلف.
+- `tests/fixtures/labels_dollar_ly.csv`: 20 posts of `dollar_ly` (15 `dev`, 5 `test`), imported with `--xlsx` and `--out` on
+  2026-12-16. Rows 1–3 were labelled by the author, rows 4–20 by Claude (`[Claude]` in `notes`). The author's decisions: a
+  price of «غرف طرابلس» is a cash price; offers and requests of the WhatsApp rooms are not prices; «الدولار 50» is not the
+  general price.
 
 ## Price extraction (rules, no LLM)
 
 ```powershell
 .\.venv\Scripts\python.exe src\evaluate.py               # dev rows: scores + every mistake
 .\.venv\Scripts\python.exe src\evaluate.py --split test  # test rows: scores only
+.\.venv\Scripts\python.exe src\evaluate.py --labels tests\fixtures\labels_dollar_ly.csv   # the same for dollar_ly
 .\.venv\Scripts\python.exe src\check_archive.py          # whole archive, prints only
 ```
 
 - `src/normalize.py` makes a normalized copy of the text (the raw text is never changed):
+  vowel marks and the stretching sign are dropped (`صُكـوك` → `صكوك`);
   Arabic-Indic / Persian digits → 0-9 and `٫` → `.`; `5.23.25` → `5.2325`; `=10:13` → `=10.13`
   (only right after `=`, so `الساعة1:55` stays); `3,174.8` → `3174.8` (thousands) but
   `4,7741` → `4.7741` (decimal comma).
@@ -442,7 +452,7 @@ except one outside the band (6): it is left out of every number of the day and i
 - the stated tax is outside 0–100%: the tax is left out, the rate stays.
 
 **Sources.** The source is the market, not the channel: a `lydollar` post marked `#سوق_المشير` is
-`suqalmushir`. The same value from the two channels within 45 minutes counts as one source (30 until 2026-12-16;
+`suqalmushir`. The same value from two channels within 45 minutes (60 between `dollar_ly` and `lydollar`) counts as one source (30 until 2026-12-16;
 [`analysis/findings.md`](../analysis/findings.md), section 9, says why).
 
 **A day.** Each source's close is its last accepted price of the day (Africa/Tripoli time);
@@ -742,7 +752,7 @@ src/fetch.py                fetch newest page (+ catch-up) + parse + mask + appe
 src/backfill.py             walk back through older pages, same store
 src/stats.py                coverage per channel (read-only)
 src/sample_for_labeling.py  pick 40 posts and write labeling/labels.xlsx (read-only on data/raw)
-src/import_labels.py        check the filled labels.xlsx and write tests/fixtures/labels.csv
+src/import_labels.py        check the filled labels.xlsx and write tests/fixtures/labels.csv (or --out)
 src/labeling.py             sheet names, columns and allowed values shared by the two above
 src/normalize.py            number normalization (digits, 5.23.25, =10:13, commas)
 src/parse.py                rule-based price extraction, vocabulary at the top

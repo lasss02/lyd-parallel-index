@@ -56,13 +56,43 @@ def test_a_commit_only_when_data_changed(repo, changed, commits):
     assert COMMIT.index(nothing_new) < COMMIT.index("exit 0") < COMMIT.index("git commit")
 
 
-@pytest.mark.parametrize("fetch, health, code", [("0", "0", 0), ("1", "0", 1), ("0", "1", 1), ("", "0", 1), ("0", "", 1)])
-def test_the_run_fails_after_the_push_if_the_fetch_or_the_health_check_failed(fetch, health, code):
-    assert [s["name"] for s in PUSH[-2:]] == ["Push", "Fail if the fetch or the health check failed"]
+def test_a_backfill_runs_only_when_asked_for_by_hand():
+    asked = FLOW[True]["workflow_dispatch"]["inputs"]
+    assert set(asked) == {"backfill"} and asked["backfill"]["type"] == "string" and asked["backfill"]["default"] == ""
+    names = [s.get("name") for s in BUILD]
+    step, = [s for s in BUILD if s.get("id") == "backfill"]
+    assert step["if"] == "${{ inputs.backfill != '' }}"
+    # After the fetch (a new channel starts from its newest page), before the index is built.
+    assert names.index("Fetch new posts") < names.index(step["name"]) < names.index("Build the daily index")
+
+
+@pytest.mark.parametrize("channel", ["dollar_ly", "x; echo stolen", "$(echo stolen)"])
+def test_the_name_of_the_channel_is_one_argument_and_never_a_command(tmp_path, channel):
+    step, = [s for s in BUILD if s.get("id") == "backfill"]
+    assert step["env"] == {"CHANNEL": "${{ inputs.backfill }}"} and "${{" not in step["run"]
+    fake = tmp_path / "python"
+    fake.write_text('#!/bin/sh\nfor a in "$@"; do echo "[$a]"; done\nexit 3\n', encoding="utf-8", newline="\n")
+    fake.chmod(0o755)
+    output = tmp_path / "output"
+    script = f'PATH="$(cd "{tmp_path.as_posix()}" && pwd):$PATH"\n' + step["run"]
+    done = subprocess.run([bash(), "-e", "-c", script], capture_output=True, text=True, encoding="utf-8",
+                          env={**os.environ, "CHANNEL": channel, "GITHUB_OUTPUT": output.as_posix()})
+    assert done.returncode == 0, done.stderr    # what it fetched is kept; the push job fails at its end
+    assert done.stdout.splitlines()[:3] == ["[src/backfill.py]", "[--channel]", f"[{channel}]"]
+    assert output.read_text(encoding="utf-8").strip() == "exit_code=3" and "::error::" in done.stdout
+
+
+@pytest.mark.parametrize("fetch, health, backfill, code", [
+    ("0", "0", "", 0), ("1", "0", "", 1), ("0", "1", "", 1), ("", "0", "", 1), ("0", "", "", 1),
+    ("0", "0", "0", 0), ("0", "0", "1", 1),
+])
+def test_the_run_fails_after_the_push_if_the_fetch_or_the_health_check_failed(fetch, health, backfill, code):
+    assert [s["name"] for s in PUSH[-2:]] == ["Push", "Fail if the fetch, the backfill or the health check failed"]
     last = PUSH[-1]
     assert last["if"] == "${{ !cancelled() }}"
-    assert last["env"] == {"FETCH": "${{ needs.build.outputs.fetch }}", "HEALTH": "${{ needs.build.outputs.health }}"}
-    assert FLOW["jobs"]["build"]["outputs"] == {name: f"${{{{ steps.{name}.outputs.exit_code }}}}" for name in ("fetch", "health")}
-    assert all('exit_code=$' in s["run"] for s in BUILD if s.get("id") in ("fetch", "health"))
-    done = subprocess.run([bash(), "-e", "-c", last["run"]], env={**os.environ, "FETCH": fetch, "HEALTH": health}, capture_output=True, text=True)
+    assert last["env"] == {"FETCH": "${{ needs.build.outputs.fetch }}", "HEALTH": "${{ needs.build.outputs.health }}",
+                           "BACKFILL": "${{ needs.build.outputs.backfill }}"}
+    assert FLOW["jobs"]["build"]["outputs"] == {name: f"${{{{ steps.{name}.outputs.exit_code }}}}" for name in ("fetch", "backfill", "health")}
+    assert all('exit_code=$' in s["run"] for s in BUILD if s.get("id") in ("fetch", "backfill", "health"))
+    done = subprocess.run([bash(), "-e", "-c", last["run"]], env={**os.environ, "FETCH": fetch, "HEALTH": health, "BACKFILL": backfill}, capture_output=True, text=True)
     assert done.returncode == code and ("::error::" in done.stdout) is bool(code)
