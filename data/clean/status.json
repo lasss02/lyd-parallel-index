@@ -1,9 +1,9 @@
 {
-  "last_run_utc": "2026-12-15T17:07:56Z",
+  "last_run_utc": "2026-12-16T06:58:51Z",
   "channels": {
     "lydollar": {
-      "last_message_id": 21947,
-      "last_message_utc": "2026-12-15T15:11:36Z"
+      "last_message_id": 21952,
+      "last_message_utc": "2026-12-15T22:43:01Z"
     },
     "suqalmushir": {
       "last_message_id": 1569,
@@ -11,15 +11,15 @@
     }
   },
   "last_complete_day": {
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "status": "ok",
-    "rate": "11.8000",
+    "rate": "11.7600",
     "flags": ""
   },
   "last_price_day": {
     "date": "2026-12-15",
     "status": "ok",
-    "rate": "11.7800"
+    "rate": "11.7600"
   },
   "official_refused": null
 }
