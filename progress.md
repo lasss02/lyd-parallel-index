@@ -246,6 +246,14 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
 
 ## Decisions
 
+- 2026-12-16 (the user's): **the question of sources is closed: lydollar, dollar_ly and suqalmushir.** No website is added (the next two entries).
+- 2026-12-16 (the user's): **asar.ly and the board of eanlibya.com are not taken as sources.** Read from GitHub on 2026-12-16, pages only, nothing stored.
+  - eanlibya.com: article 3 of its terms of use allows copying and republishing only for personal, non-commercial use; anything else needs written permission.
+  - asar.ly: robots.txt allows everything and no public terms page was found. Today's prices are in the HTML; the history is for subscribers, and the
+    official API needs an organisation account and a key (its documentation: at most 365 days back).
+  - Are they one source? One look, the evening of 2026-12-16: all six cash prices of asar.ly were those of eanlibya.com (dollar 11.80, while our channels
+    posted 11.75 to 11.78 that day), and its cheque was lydollar's (12.02, marked 15:11, the minute of lydollar's post in UTC). So the cash is possibly
+    eanlibya's and the cheque possibly lydollar's: strong signs from one day, not proof, and a third source behind both cash prices is possible.
 - 2026-12-16 (the user's): **prices.ly is not taken as a source.** Its terms of use (page last updated 2026-09-27, read from GitHub on 2026-12-16) do
   not allow "Automated bulk collection of data", nor republishing as a competing service without permission; its robots.txt allows everything. The check
   stopped there: no code, no price stored, no price compared. Seen on the pages read: 104 trading days from 2024-05-16, 96 of them since 2026-07-26;
