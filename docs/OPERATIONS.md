@@ -318,19 +318,20 @@ Nothing else is normalized: no trimming, no digit conversion, no emoji removal.
 - **The cheque price is thin before April 2026.** `cheque_rate` is the general cheque price only (no
   named bank, nothing paid abroad). Before 2025-10 the channels give a cheque price only per bank, so
   `cheque_rate` is empty; from 2025-10 to 2026-03 it has 5 or 6 days a month (none in 2025-11 and
-  2025-12), almost all from `lydollar` alone; from 2026-04 it has most days, from both channels.
+  2025-12), almost all from `lydollar` alone; from 2026-04 it has most days, from two or three channels.
   Whether "the cheque" means the same in 2025 and 2026 is not certain. One general cheque line is not
   read (`lydollar:18176`, 2026-04-03). `analysis/findings.md`, section 8, gives the counts.
 
 ## Data coverage
 
-Output of `src/stats.py` on `data/raw` as of 2026-12-07, **after the backfill to 2023-01-01**
-(both channels stopped at `backfill_since`; re-run it and replace this table after each backfill):
+Output of `src/stats.py` on `data/raw` as of 2026-12-16, **after the backfill of `dollar_ly`**
+(it reached message 1; the other two stopped at `backfill_since`, 2023-01-01; re-run it and replace this table after each backfill):
 
 | channel | posts | first | last | days with a post | longest gap (days) |
 |---|---:|---|---|---:|---|
-| suqalmushir | 1356 | 2023-01-01 | 2026-12-06 | 779 | 20 (2025-02-01 → 2025-02-22) |
-| lydollar | 19852 | 2023-01-01 | 2026-12-07 | 1432 | 3 (2023-04-20 → 2023-04-24) |
+| suqalmushir | 1357 | 2023-01-01 | 2026-12-16 | 780 | 20 (2025-02-01 → 2025-02-22) |
+| lydollar | 19962 | 2023-01-01 | 2026-12-16 | 1441 | 3 (2023-04-20 → 2023-04-24) |
+| dollar_ly | 1610 | 2025-04-09 | 2026-12-16 | 477 | 6 (2025-06-05 → 2025-06-12) |
 
 `posts` counts distinct posts (edited versions once). Dates are Tripoli dates; the longest gap
 is the number of whole days with no post between the two dates shown.
@@ -366,7 +367,7 @@ How far back the public preview goes (checked 2026-12-07): `suqalmushir` down to
 - `tests/fixtures/labels_dollar_ly.csv`: 20 posts of `dollar_ly` (15 `dev`, 5 `test`), imported with `--xlsx` and `--out` on
   2026-12-16. Rows 1–3 were labelled by the author, rows 4–20 by Claude (`[Claude]` in `notes`). The author's decisions: a
   price of «غرف طرابلس» is a cash price; offers and requests of the WhatsApp rooms are not prices; «الدولار 50» is not the
-  general price.
+  general price. Result: `dev` cash 14 of 14, cheque 3 of 3, kind 15 of 15; `test` (measured once, 2026-12-16) 3 of 3, 1 of 1, 4 of 5.
 
 ## Price extraction (rules, no LLM)
 

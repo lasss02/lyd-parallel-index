@@ -5,12 +5,13 @@
 **Last Updated:** 2026-12-16
 **Active Feature:** none. `feat-012` (README and CV line) is done; every feature in `feature_list.json` is done.
 
-- The copy window is 45 minutes since 2026-12-16 (section "Copies between channels").
+- Three channels since 2026-12-16: `dollar_ly` was added (section "The third channel"). The copy window is 60 minutes between it and
+  lydollar, 45 between any other two.
 - Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax), batches 1 and 2 of the security review, and the
-  new schedule of the weekly report. 800 tests pass. The last weekly report is 2026-W50.
+  new schedule of the weekly report. 832 tests pass. The last weekly report is 2026-W50.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
-- Last complete day when this was written: 2026-12-15, rate 11.76, status ok.
+- Last complete day when this was written: 2026-12-15, rate 11.76, status confirmed.
 
 ## Sessions
 
@@ -36,17 +37,18 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 | Weekly report, schedule (2026-12-14) | `weekly.yml` runs every three hours, every day (`37 */3 * * *`), and writes the report of the last complete week if it is missing; the last try is read from the clock (Wednesday 17:00 in Libya), not from a cron line | 56 tries a week instead of 3; a simulated week with Gemini down: 21 red runs, then the table on Wednesday 17:37, then 34 runs that stop green; 14 of 14 deliberate breakages caught by `tests/test_weekly_report.py`; commit 69a1be6, CI 49353882878 and daily 49353883842 green |
 | Weekly report, second model (2026-12-15) | `weekly.models` is a list: a busy model (429, 5xx, a timeout) hands over to the next one in the same run; `weekly.yml` also starts after every green daily update of our `main` (`workflow_run`), the cron stays as a backup | 17 of 17 deliberate breakages caught, a fork with a branch named `main` among them; commit 5be24da, CI 49588887978 green (787 tests); weekly 49589192610, by hand: the second model was asked, and was busy too, so red and nothing written. Then daily 49598075884 (by hand) started weekly 49598451473 by itself (`workflow_run`, 4 seconds after it ended): gemini-3.8-flash failed (timeout, HTTP 503, timeout), gemini-3.6-flash wrote 2026-W50, accepted on the first attempt, pushed by the bot (ef11afa): close 11.77, +2.08%, premium 77.43% |
 | Copy window (2026-12-16) | `daily.copy_minutes` 30 to 45; `analysis/source_independence.py` and findings, section 9: are the two sources independent? | 11 days of `daily.csv` changed (7 `confirmed` to `ok`, 9 rates, largest 0.319%); README: one number; CV line: none |
+| Third channel (2026-12-16) | `dollar_ly` in `config.yaml`, 60 minutes to lydollar (`daily.copy_minutes_by_pair`), «صُكـوك» read (marks and stretching removed in `normalize.py`), 20 labels, `backfill` input in `daily.yml` | cheque in dev 0 of 3 to 3 of 3, cash 14 of 14; 1,610 posts from 2025-04-09 (run 49893992164); 217 days became `confirmed`, 361 days have another rate (largest 1.92%); CV line 20.92% / 42.31% |
 
 ## CV line
 
 For a Data Analyst job, chosen by the user on 2026-12-12. Days up to 2026-12-08.
 
 > Built an automated daily USD/LYD parallel-market index from Arabic Telegram posts (Python, SQL, GitHub Actions,
-> Power BI); showed that once the official FX tax is counted, the premium doubled from 20.94% (2025) to 42.37%
+> Power BI); showed that once the official FX tax is counted, the premium doubled from 20.92% (2025) to 42.31%
 > (2026), a jump the usual measure hides.
 
 Source: `sql/03_premium.sql`, average premium with tax (`analysis/findings.md`, section 3). The usual measure, without
-the tax, gives 39.08% and 45.75%.
+the tax, gives 39.06% and 45.69%. Before `dollar_ly` was added (2026-12-16) the line said 20.94% and 42.37%.
 
 ## Power BI Match (session 10)
 
@@ -56,25 +58,25 @@ the last complete day is 2026-12-10) against `run_sql.py --today 2026-12-11`. Ch
 
 | Page: value | Power BI | run_sql.py | SQL file (column) |
 |---|---|---|---|
-| Overview: Latest rate | 11.56 | 11.56 | `10_latest_day.sql` (`rate`, day 2026-12-10); also `01_yearly.sql` 2026 `last_rate` |
-| Overview: Latest premium | 77.51 | 77.51 | `10_latest_day.sql` (`premium_with_tax_pct`) |
+| Overview: Latest rate | 11.56 | **11.565** | `10_latest_day.sql` (`rate`, day 2026-12-10); also `01_yearly.sql` 2026 `last_rate` |
+| Overview: Latest premium | 77.51 | **77.58** | `10_latest_day.sql` (`premium_with_tax_pct`) |
 | Premium: 2024 without / with tax | 40.32 / 19.60 | 40.32 / 19.6 | `03_premium.sql` (`premium_avg` / `premium_with_tax_avg`) |
-| Premium: 2025 without / with tax | 39.08 / 20.94 | 39.08 / 20.94 | `03_premium.sql` (`premium_avg` / `premium_with_tax_avg`) |
-| Premium: 2026 without / with tax | 45.94 / 42.57 | 45.94 / 42.57 | `03_premium.sql` (`premium_avg` / `premium_with_tax_avg`) |
-| Premium: Total without / with tax | 34.64 / 23.68 | 34.64 / 23.68 | `03_premium.sql` (row `all`) |
+| Premium: 2025 without / with tax | 39.08 / 20.94 | **39.06 / 20.92** | `03_premium.sql` (`premium_avg` / `premium_with_tax_avg`) |
+| Premium: 2026 without / with tax | 45.94 / 42.57 | **45.88 / 42.51** | `03_premium.sql` (`premium_avg` / `premium_with_tax_avg`) |
+| Premium: Total without / with tax | 34.64 / 23.68 | **34.62 / 23.66** | `03_premium.sql` (row `all`) |
 | Premium: 2023 without / with tax | 10.66 / 10.66 | 10.66 / 10.66 | `03_premium.sql` (`premium_avg` / `premium_with_tax_avg`) |
-| Cheque vs cash: months table, days and gap, 2025-10 to 2026-08 (the rows the page shows) | 6, 6, 5, 5, 22, 19, 22, 24, 26 / 17.99 ... 1.76 | same days; gap **2026-04 3.95** (page 3.93), **2026-07 1.45** (page 1.44) | `09_cheque_monthly.sql` (`days`, `gap_pct`) |
-| Cheque vs cash: months table, Total | 227 / 3.21 | 227 / 3.21 | `10_cheque_all_days.sql` (`days`, `gap_pct`) |
-| Weekday: table, all 7 days and Total (changes, up, down, up share, average) | Total 1348, 700, 571, 55.1, 0.064 | Total 1348, **702, 572**, 55.1, 0.064; Sunday below; Tuesday avg **0.116** (page 0.117); Wednesday down **87**, share **54.2** (page 86, 54.5); Thursday avg **-0.082** (page -0.081); the rest the same | `09_weekday_moves.sql` (row `all days` for Total) |
-| Cheque vs cash: gap 2025-10 | 17.99 | 17.99 | `09_cheque_monthly.sql` (`gap_pct`) |
-| Cheque vs cash: gap 2026-04 | 3.93 | **3.95** | `09_cheque_monthly.sql` (`gap_pct`) |
+| Cheque vs cash: months table, days and gap, 2025-10 to 2026-08 (the rows the page shows) | 6, 6, 5, 5, 22, 19, 22, 24, 26 / 17.99 ... 1.76 | days **6, 6, 5, 5, 22, 19, 27, 28, 28**; gap **18.01, 15.79, 12.21, 7.84, 3.99, 3.39, 2.03, 1.48, 1.72** | `09_cheque_monthly.sql` (`days`, `gap_pct`) |
+| Cheque vs cash: months table, Total | 227 / 3.21 | **244 / 3.14** | `10_cheque_all_days.sql` (`days`, `gap_pct`) |
+| Weekday: table, all 7 days and Total (changes, up, down, up share, average) | Total 1348, 700, 571, 55.1, 0.064 | Total 1348, **705, 566, 55.5, 0.063**; Sunday below; averages Monday to Saturday **0.132, 0.173, -0.028, -0.082, -0.019, -0.004** | `09_weekday_moves.sql` (row `all days` for Total) |
+| Cheque vs cash: gap 2025-10 | 17.99 | **18.01** | `09_cheque_monthly.sql` (`gap_pct`) |
+| Cheque vs cash: gap 2026-04 | 3.93 | **3.99** | `09_cheque_monthly.sql` (`gap_pct`) |
 | Weekday: Sunday changes | 195 | 195 | `09_weekday_moves.sql` (`changes`) |
-| Weekday: Sunday up days | 124 | **126** (share **67.4**, page 67.0) | `09_weekday_moves.sql` (`up_days`) |
-| Weekday: Sunday down days | 61 | 61 | `09_weekday_moves.sql` (`down_days`) |
-| Weekday: Sunday avg daily change % | 0.263 | **0.264** | `09_weekday_moves.sql` (`avg_change_pct`) |
+| Weekday: Sunday up days | 124 | **123** (share **66.5**, page 67.0) | `09_weekday_moves.sql` (`up_days`) |
+| Weekday: Sunday down days | 61 | **62** | `09_weekday_moves.sql` (`down_days`) |
+| Weekday: Sunday avg daily change % | 0.263 | **0.262** | `09_weekday_moves.sql` (`avg_change_pct`) |
 
-**Bold: changed on 2026-12-16 by the copy window (30 to 45).** The pages and the PNGs are from before it; after a refresh by the user they
-should give the bold numbers. The other numbers are the same, the cards and the Premium page among them.
+**Bold: changed on 2026-12-16 by the copy window (30 to 45) and then by the third channel.** The pages and the PNGs are from before both;
+after a refresh by the user they should give the bold numbers (the cards and the 2026 rows move with the day).
 
 All matched on 2026-12-11 (the first 12 rows were checked one by one; the table rows below them against the PNGs
 in `docs/powerbi/`). The 2026 and Total rows are from the second export, after today was cut in Power
@@ -117,17 +119,66 @@ The weekly reports W49 and W50 are not written again: `sql/11_weekly_facts.sql` 
 
 Other windows, measured before the decision, against 30 (data to 2026-12-15): 60 would turn 16 days to `ok`, 90 would turn 32, 120 would turn 42.
 
-**dollar_ly** (a third Telegram channel, read once from GitHub on 2026-12-16, 1,610 posts, nothing stored): cash prices since 2025-04-10,
+**dollar_ly**, measured before it was added (read once from GitHub on 2026-12-16, 1,610 posts): cash prices since 2025-04-10,
 cheque since 2026-06-01, about 4 posts a day with a price. Within 30 minutes, from 11-16 to 12-15, 30 of the 47 prices that had a lydollar price
 near them were the same, and dollar_ly was first in 27; no "Forwarded from" in any post. Its difference by direction lasts longer, to about 60
-minutes (45-60: +18.8, 6.7 to 30.9, since June 2026), so with it 45 would be too short. `parse.py` reads none of its cheque
-prices («صُكـوك», written with marks).
+minutes (45-60: +18.8, 6.7 to 30.9, since June 2026), so 45 is too short for it: the user chose 60 for this pair.
+
+## The third channel (dollar_ly, 2026-12-16)
+
+**Labels**: 20 posts (`tests/fixtures/labels_dollar_ly.csv`): 3 labeled by the user, 17 by Claude. The user's decisions: the price of the
+"Tripoli rooms" counts as the cash price; offers and requests of the WhatsApp rooms do not count; "الدولار 50" does not count.
+
+| Reading | dev before | dev after | test (5 posts, measured once, at the end) |
+|---|---|---|---|
+| cash | 14 of 14 | 14 of 14 | 3 of 3 |
+| cheque | 0 of 3 | 3 of 3 | 1 of 1 |
+| kind | 15 of 15 | 15 of 15 | **4 of 5** |
+
+The one wrong `kind` in test was not looked at and nothing was changed for it: the split stays closed. 5 posts are few, so 100% there proves little.
+
+**What it changed in `daily.csv`**: 476 of 1,446 days, all from 2025-04-10 on (days before it are the same, and so is `official_rates.csv`).
+
+| What | Days | Why |
+|---|---|---|
+| another `rate` | 361 | the median now has one more source; mean 0.18%, over 0.5% on 27 days, largest 1.92% (2026-04-06, 8.32 to 8.16) |
+| `ok` to `confirmed` | 217 | a second source within 2% |
+| `confirmed` to `flagged` | 4 | `sources_disagree`, over 2% apart: 2026-01-13, 2026-03-24, 2026-03-26, 2026-05-11 |
+| `ok` to `flagged` | 1 | 2026-11-21: dollar_ly wrote a wrong date in its post (`stale_date`) |
+| another `cheque_rate` | 96 | 17 of them had no cheque price before (days with one: 233 to 250) |
+| only counts, ids, premium, open, min or max | the rest | |
+
+Status of the 1,446 days: `ok` 956 to 738, `confirmed` 424 to 637, `flagged` 11 to 16, `no_data` 55.
+
+**Numbers of the texts** (days up to 2026-12-08):
+
+| Number | Before | After | Where |
+|---|---|---|---|
+| premium with tax 2025 / 2026 | 20.94 / 42.37 | 20.92 / 42.31 | README, findings 3, CV line |
+| premium without tax 2025 / 2026 | 39.08 / 45.75 | 39.06 / 45.69 | README, findings 3 |
+| fall of spring 2026 | 10.785 to 7.73, -28.33% | 10.7925 to 7.725, -28.42% | README, findings 7 |
+| **part of the fall before the announcement** | **23.4%** ("a quarter") | **19.0%** ("a fifth") | README, findings 7 |
+| cheque gap 2025-10 / 2026-04 / 2026-11 | 17.99 / 3.95 / 1.69 | 18.01 / 3.99 / 1.77 | README, findings 8 |
+| January event, 14 days: rate / premium | +2.38% / -17.16 pts | +2.41% / -17.11 pts | findings 6 |
+| change over 2025 / 2026 so far | +41.4% / +32.4% | +41.7% / +33.0% | findings 1 |
+| volatility of 2026-04 / 2026-03 | 1.789 (5th) / 1.832 (3rd) | 1.888 (3rd) / 1.875 (4th) | findings 2 |
+| Sunday up share | 67.4% | 66.5% | findings 8 |
+
+The 19.0% hangs on 2026-03-24, the evening of the announcement: dollar_ly's last price (10.35, 18:50) is from before the news and
+lydollar's (10.07, 20:57) from after it, so the rate is 10.21 and the day is `flagged`. Without dollar_ly it was 23.4%.
+
+The weekly reports W49 and W50 are not written again, but their numbers are no longer what `sql/11_weekly_facts.sql` gives: W49 +1.86% is
+now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premium 77.43%), now 11.735 (+1.78%, 77.31%).
 
 ## Known Open Limits (Blockers / Risks)
 
 - **`confirmed` is not proof of two independent sources**: a copy later than 45 minutes counts as a second source, and a
-  price that did not move looks like a copy (findings, section 9). If dollar_ly is ever added, 45 is possibly too short for it.
-- **The pictures of Power BI are from before the copy window changed**: a few last digits differ from the SQL until the user exports again
+  price that did not move looks like a copy (findings, section 9). 217 of the `confirmed` days rest on dollar_ly, which often gives lydollar's price
+  first or after it: a copy later than 60 minutes is possible and would not be seen.
+- **The share of the fall before the announcement (19.0%) depends on one `flagged` day**, 2026-03-24 (section "The third channel").
+- **17 of the 20 labels of dollar_ly were made by Claude**, not by a person: the score says the reader agrees with them, and it is a small set.
+- **W49 and W50 show numbers from before the third channel** (same section); not written again, as decided before.
+- **The pictures of Power BI are from before the copy window and the third channel**: many numbers differ a little from the SQL until the user exports again
   (table "Power BI Match", in bold).
 
 - **Security review, what stays open**: a package taken over could still put false numbers in the data files (the hashes make
@@ -153,7 +204,7 @@ prices («صُكـوك», written with marks).
   began before the count was 25 h 46 min (12-13 02:07 to 12-14 03:53). Weekly: 2 runs started after a daily one (`workflow_run`, both
   green) and 2 from the cron (one red, Gemini's 503). The bot made 9 commits.
 - **The health check (26 hours) and the badge of the page (36 hours) count different things.** The health check measures the age of the newest *post*, after the fetch of the same run, so a long
-  time between runs cannot turn it red (tried: last run 40 h ago, post 1 h old, green). A false alarm needs both channels silent for 26 h:
+  time between runs cannot turn it red (tried: last run 40 h ago, post 1 h old, green). A false alarm needs all channels silent for 26 h (counted before dollar_ly):
   9 times since 2023, the last in June 2024; lydollar alone (when suqalmushir is silent) once since then, 26.9 h on 2026-05-27. The
   badge of the page (`STALE_HOURS` in `docs/index.html`) does measure the time since the last run that brought new data: with 26 hours,
   25 h 46 min was 14 minutes from "automatic updates may have stopped", had no run been started by hand. So it is 36 since
@@ -168,8 +219,8 @@ prices («صُكـوك», written with marks).
   2026-02-27; headlines of 14-16 March 2026 suggest it lasted to about 2026-03-15. `sql/07` shows
   how much the January event study depends on it ([docs/OPERATIONS.md](docs/OPERATIONS.md#known-limitations)).
 - **suqalmushir is often silent for days**: from 2026-12-06 17:26 UTC to 12-16 17:19 UTC (post 1570) it posted nothing, so the days 12-07 to
-  12-15 rest on lydollar alone and are `ok`, not `confirmed`. Before that it had been silent for more than 160 hours 17 times since 2023, the last time from 2026-11-21 to 12-05.
-  No day is missing or flagged, but nothing checks lydollar meanwhile. The health check warns over 72 h and fails only with no
+  12-15 have no price from it; since dollar_ly was added most of them are `confirmed` by that channel. Before that it had been silent for more than 160 hours 17 times since 2023, the last time from 2026-11-21 to 12-05.
+  Meanwhile only dollar_ly checks lydollar. The health check warns over 72 h and fails only with no
   post at all for 26 h or no price for 4 days.
 - **Cheque price thin before 2026-04**: 5 or 6 days a month, almost all lydollar; none before 2025-10.
 
@@ -185,7 +236,7 @@ prices («صُكـوك», written with marks).
 
 1. `git pull`, read this file, `feature_list.json`, `git log --oneline -10`; run `init.sh`.
 2. suqalmushir: it posted again on 2026-12-16 (open limits above); nothing to do.
-3. Power BI: after the user's refresh, compare the bold numbers of "Power BI Match" and replace the PNGs.
+3. Power BI: after the user's refresh, compare the bold numbers of "Power BI Match" and replace the PNGs (more urgent now: most numbers moved).
 4. After Monday 2026-12-21: read `reports/weekly/2026-W51.md`, the first one with rule 11 of the prompt: which model wrote it, on which
    attempt was it accepted, and does it keep to the rule?
 5. Dependabot opens its pull requests once a week: read them, merge the green ones (`docs/OPERATIONS.md`, The packages).
@@ -196,7 +247,8 @@ prices («صُكـوك», written with marks).
 
 - 2026-12-16 (the user's): the copy window is 45 minutes. The independence script is in `analysis/`, not in `sql/`, because it needs single
   prices: section 9 is the one part of findings whose numbers do not come from a file in `sql/`. W49 and W50 are not written again.
-- 2026-12-16 (the user's): dollar_ly is not added for now.
+- 2026-12-16 (the user's, later the same day): dollar_ly is added, with 60 minutes to lydollar and 45 to the others, and the three decisions about
+  its posts in "The third channel". It replaces "not added for now" of the same day.
 - 2026-12-15 (the user's): the weekly text says «استقرت» ("settled") only about a number that did not change; W50 said it of a premium
   that averaged 77.43% and ended at 80.04%. In the prompt only, as the rest of the wording: the check does not enforce it.
 - 2026-12-15 (the user's): a second Gemini model for when the first is busy, and the weekly report runs after the daily update.
@@ -211,8 +263,8 @@ prices («صُكـوك», written with marks).
 - 2026-12-12 (session 12), **the rule for numbers in README.md** (the user's): the numbers of the results come from SQL
   and are in `analysis/findings.md`; the numbers about the quality of the data come from a file in `data/`, with a link
   to that file next to the number. `tests/test_docs.py` (`unsourced`, `QUALITY`) refuses any other number. For this the
-  price audit moved from `tests/fixtures/audit.csv` to `data/ref/audit.csv`. Percentages have 2 decimals, except 23.4%
-  (the user's wording, and all the digits the query gives).
+  price audit moved from `tests/fixtures/audit.csv` to `data/ref/audit.csv`. Percentages have 2 decimals, except 19.0%
+  (all the digits the query gives; it was 23.4%, the user's wording, until 2026-12-16).
 - 2026-12-12 (session 12): README.md is for a reader with two minutes; how to run it and every rule are in
   `docs/OPERATIONS.md`, where the bot also refreshes the daily report (`build_daily.py --update-report`). Where its
   numbers may come from: the rule above.
