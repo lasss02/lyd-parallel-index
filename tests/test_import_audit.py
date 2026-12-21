@@ -100,6 +100,24 @@ def test_a_wrong_row_writes_nothing(audit_xlsx, tmp_path, capsys, cols, message)
     assert out.read_text(encoding="utf-8") == "older file\n"
 
 
+def test_another_audit_is_never_overwritten(audit_xlsx, tmp_path, capsys):
+    _fill(audit_xlsx, GOOD)
+    out = tmp_path / "audit.csv"
+    first = (imp.ROOT / "data" / "ref" / "audit.csv").read_bytes()
+    out.write_bytes(first)
+    assert _run(audit_xlsx, out) == 2
+    assert out.read_bytes() == first and "holds another audit" in capsys.readouterr().err
+
+
+def test_the_same_audit_can_be_imported_again(audit_xlsx, tmp_path):
+    _fill(audit_xlsx, GOOD)
+    out = tmp_path / "audit.csv"
+    assert _run(audit_xlsx, out) == 0
+    _fill(audit_xlsx, {4: {"correct": "yes", "correct_value": None}})
+    assert _run(audit_xlsx, out) == 0
+    assert [r["correct"] for r in csv.DictReader(out.open(encoding="utf-8"))] == ["no", "yes", "yes", "yes"]
+
+
 def test_a_missing_file_or_sheet_is_reported(tmp_path, capsys):
     assert _run(tmp_path / "nope.xlsx", tmp_path / "audit.csv") == 2
     assert "cannot open" in capsys.readouterr().err

@@ -1,7 +1,8 @@
 """Check the filled labeling/audit.xlsx, print the accuracy, and write data/ref/audit.csv.
 
 All-or-nothing: every row is checked first; if any row is wrong, each problem is printed
-with its row number and nothing is written (an older audit.csv stays as it was).
+with its row number and nothing is written (an older audit.csv stays as it was). A file that
+holds another audit (other prices) is never written over: a second audit needs its own --out.
 
 Accuracy = rows marked "yes" / all rows, with a 95% Wilson score interval, overall and
 per field and channel. The 50 rows are spread equally over channel and year, so this is
@@ -183,6 +184,14 @@ def summary(rows: list[dict]) -> list[str]:
     return lines
 
 
+def holds_another_audit(rows: list[dict], out: Path) -> bool:
+    if not out.exists():
+        return False
+    with out.open(encoding="utf-8", newline="") as fh:
+        there = {(r.get("channel"), r.get("message_id"), r.get("field")) for r in csv.DictReader(fh)}
+    return there != {(r["channel"], str(r["message_id"]), r["field"]) for r in rows}
+
+
 def write_csv(rows: list[dict], out: Path) -> None:
     """UTF-8, "\\n" line ends; written to a temp file then renamed into place."""
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -219,6 +228,10 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
         return 1
     try:
+        if holds_another_audit(rows, args.out):
+            print(f"ERROR: {args.out} holds another audit; nothing was written. Give this one its own file with --out.",
+                  file=sys.stderr)
+            return 2
         write_csv(rows, args.out)
     except OSError as exc:
         print(f"ERROR: cannot write {args.out}: {exc}", file=sys.stderr)

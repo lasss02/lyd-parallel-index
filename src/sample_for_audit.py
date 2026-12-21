@@ -17,8 +17,12 @@ How the 50 are chosen:
 The file holds the program's value for each price and nothing else: the reviewer's
 columns (correct, correct_value, notes) are empty.
 
+There are two rounds (ROUNDS). The text above is round 1, filled in December 2026. Round 2 draws from the three channels
+(5 per channel and year; dollar_ly began in 2025), on a later snapshot and with another seed, and leaves out every post of the
+first audit and of both label files. Its workbook is made outside the project.
+
 Usage:
-    python src/sample_for_audit.py [--force] [--out labeling/audit.xlsx]
+    python src/sample_for_audit.py [--round 2] [--force] [--out labeling/audit.xlsx]
 """
 
 from __future__ import annotations
@@ -28,6 +32,8 @@ import csv
 import random
 import sys
 from collections import Counter
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -78,6 +84,24 @@ DEFAULT_OUT = ROOT / "labeling" / "audit.xlsx"
 DEFAULT_LABELS = ROOT / "tests" / "fixtures" / "labels.csv"
 
 
+@dataclass(frozen=True)
+class Round:
+    seed: int
+    until: datetime                  # the archive as it was fetched up to then
+    channels: tuple[str, ...]
+    out: Path
+    labels: tuple[Path, ...]         # posts the parser was built on, or audited before: never picked
+    first_year: dict[str, int] = field(default_factory=dict)  # a channel that began after 2023
+
+
+ROUNDS = {
+    1: Round(SEED, SNAPSHOT_FETCHED_UNTIL, tuple(CHANNELS), DEFAULT_OUT, (DEFAULT_LABELS,)),
+    2: Round(20261221, datetime(2026, 12, 21, 9, 0, tzinfo=timezone.utc), (*CHANNELS, "dollar_ly"), ROOT.parent / "audit_2.xlsx",
+             (DEFAULT_LABELS, ROOT / "tests" / "fixtures" / "labels_dollar_ly.csv", ROOT / "data" / "ref" / "audit.csv"),
+             {"dollar_ly": 2025}),
+}
+
+
 class AuditRow(NamedTuple):
     row: int
     price: AcceptedPrice
@@ -93,6 +117,11 @@ def labeled_posts(labels_csv: Path) -> set[tuple[str, int]]:
             raise ValueError(f"{labels_csv}: needs channel and message_id columns ({exc})") from exc
 
 
+def left_out(audit: Round) -> set[tuple[str, int]]:
+    """The posts a round never picks."""
+    return {(ex.channel, ex.message_id) for ex in INSTRUCTION_EXAMPLES}.union(*map(labeled_posts, audit.labels))
+
+
 def stratum(price: AcceptedPrice, tz: ZoneInfo) -> tuple[str, int]:
     return (price.channel, price.time.astimezone(tz).year)
 
@@ -104,9 +133,10 @@ def select_audit(
     exclude: Iterable[tuple[str, int]] = (),
     seed: int = SEED,
     size: int = SAMPLE_SIZE,
+    first_year: dict[str, int] | None = None,
 ) -> list[AcceptedPrice]:
     # Year first, so the 2 rows left over after 6 per group go to one group of each channel.
-    strata = [(ch, year) for year in YEARS for ch in channels]
+    strata = [(ch, year) for year in YEARS for ch in channels if year >= (first_year or {}).get(ch, YEARS[0])]
     excluded = set(exclude)
     # Sorting first makes every random draw below independent of the input order.
     pool = sorted((p for p in prices if (p.channel, p.message_id) not in excluded and stratum(p, tz) in strata),
@@ -215,11 +245,34 @@ def _write_prices_sheet(ws, rows: list[AuditRow], tz: ZoneInfo) -> None:
     ws.protection.formatRows = False
 
 
-def _write_instructions_sheet(ws) -> None:
+def _second_instructions(out: Path) -> list[tuple[str, str, int]]:
+    return [
+        ("الفحص الثاني: 50 سعر", "", 14),
+        ("شن تدير", "كل سطر سعر واحد طلّعه البرنامج. اقرا النص في text، وشوف هل الرقم في value هو السعر الصح.", 0),
+        ("", "عبّي الخانات الصفراء بس. احفظ وكمّل وقت ما تبي.", 0),
+        ("", "", 0),
+        ("الخانات", "", 12),
+        ("field", "cash = سعر الكاش العام في طرابلس. cheque = سعر الصك العام (مش صك مصرف محدد، ومش شيك تركيا).", 0),
+        ("correct", "صح = yes، غلط = no. كل سطر لازمه جواب.", 0),
+        ("correct_value", "بس لو غلط: اكتب السعر الصح. خلّيها فاضية لو الرسالة ما فيهاش السعر هذا أصلاً.", 0),
+        ("notes", "ملاحظات: علاش غلط، أو أي شك. لو ساعدك AI في السطر، اكتب AI هني.", 0),
+        ("", "", 0),
+        ("قواعد", "", 12),
+        ("غلطة كتابة", "10:13 معناها 10.13.", 0),
+        ("مدينة ثانية", "سعر مدينة غير طرابلس مش cash.", 0),
+        ("dollar_ly", "«غرف طرابلس» تنحسب كاش. عروض وطلبات غرف الواتساب ما تنحسبش، و«الدولار 50» ما ينحسبش.", 0),
+        ("", "", 0),
+        ("بعد ما تكمل", "", 12),
+        ("", "احفظ الملف وسكّره، ومن مجلد المشروع شغّل الأمر هذا كامل (يكتب ملف جديد، وما يمسش الفحص الأول):", 0),
+        ("", rf".\.venv\Scripts\python.exe src\import_audit.py --xlsx {out} --out data\ref\audit_2.csv", 0),
+    ]
+
+
+def _write_instructions_sheet(ws, second: Path | None) -> None:
     ws.sheet_view.rightToLeft = True
     ws.column_dimensions["A"].width = 18
     ws.column_dimensions["B"].width = 95
-    lines = [
+    lines = _second_instructions(second) if second else [
         ("مراجعة 50 سعر", "", 14),
         ("", "كل سطر سعر واحد طلّعه البرنامج من رسالة وقبله في المؤشر. "
              "شوف النص، وقول هل الرقم في عمود value هو فعلاً السعر المطلوب في عمود field.", 0),
@@ -260,12 +313,13 @@ def _write_instructions_sheet(ws) -> None:
     ws.protection.formatRows = False
 
 
-def build_workbook(rows: list[AuditRow], tz: ZoneInfo) -> Workbook:
+def build_workbook(rows: list[AuditRow], tz: ZoneInfo, second: Path | None = None) -> Workbook:
+    """`second`: where the workbook of the second audit will be; its instructions name that file."""
     wb = Workbook()
     prices = wb.active
     prices.title = SHEET_PRICES
     _write_prices_sheet(prices, rows, tz)
-    _write_instructions_sheet(wb.create_sheet(SHEET_INSTRUCTIONS))
+    _write_instructions_sheet(wb.create_sheet(SHEET_INSTRUCTIONS), second)
     wb.active = 0
     return wb
 
@@ -280,11 +334,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", type=Path, default=ROOT / "config.yaml")
     parser.add_argument("--raw-dir", type=Path, default=ROOT / "data" / "raw")
-    parser.add_argument("--labels", type=Path, default=DEFAULT_LABELS)
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--round", type=int, choices=sorted(ROUNDS), default=1, help="which audit (default: the first)")
+    parser.add_argument("--out", type=Path, default=None, help="default: the workbook of the round")
     parser.add_argument("--force", action="store_true",
                         help="overwrite an existing audit file (its answers are lost)")
     args = parser.parse_args(argv)
+    audit = ROUNDS[args.round]
+    args.out = args.out or audit.out
 
     if args.out.exists() and not args.force:
         print(f"ERROR: {args.out} already exists and may hold your answers; "
@@ -293,13 +349,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         settings = build_daily.load_settings(args.config)
         tz = ZoneInfo(settings.timezone)
-        posts = load_posts(args.raw_dir, SNAPSHOT_FETCHED_UNTIL)
+        posts = load_posts(args.raw_dir, audit.until)
         # Regime events only change the official rate, never which prices are accepted.
         result = build_daily.build(posts.values(), settings, [])
-        exclude = labeled_posts(args.labels) | {(ex.channel, ex.message_id) for ex in INSTRUCTION_EXAMPLES}
-        picked = select_audit(result.accepted, CHANNELS, tz, exclude=exclude)
+        exclude = left_out(audit)
+        picked = select_audit(result.accepted, list(audit.channels), tz, exclude=exclude, seed=audit.seed, first_year=audit.first_year)
         rows = [AuditRow(i + 1, p, posts[(p.channel, p.message_id)]) for i, p in enumerate(picked)]
-        save_workbook(build_workbook(rows, tz), args.out)
+        save_workbook(build_workbook(rows, tz, args.out.resolve() if args.round == 2 else None), args.out)
     except SamplingError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
@@ -310,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
     groups = Counter(stratum(r.price, tz) for r in rows)
     fields = Counter(r.price.instrument for r in rows)
     print(f"wrote {args.out}: {len(rows)} prices from {len(result.accepted)} accepted "
-          f"({len(exclude)} labeled posts left out), seed {SEED}")
+          f"({len(exclude)} posts left out: labeled or audited before), seed {audit.seed}")
     print("per field: " + ", ".join(f"{f}: {n}" for f, n in sorted(fields.items())))
     print("per channel and year: " + ", ".join(f"{ch} {y}: {n}" for (ch, y), n in sorted(groups.items())))
     return 0

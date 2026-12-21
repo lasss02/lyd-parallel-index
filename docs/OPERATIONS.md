@@ -588,7 +588,18 @@ A hand check of prices the index actually uses, on posts the parser was not buil
   field and channel. Because the rows are spread equally over channel × year, this is the accuracy
   of that spread, not weighted by how many prices each group has.
 
-**Result** (`data/ref/audit.csv`): 50 of 50 prices correct = 100%, 95% Wilson interval
+A second round (`--round 2`, seed `20261221`, the archive as of 2026-12-21 09:00 UTC) draws 50 other prices, now with
+`dollar_ly`: 5 per channel and year (`dollar_ly` from 2025). It leaves out every post of the first audit and of both label
+files. Its workbook is made next to the project folder, not in it, and its result goes to a file of its own:
+
+```powershell
+.\.venv\Scripts\python.exe src\sample_for_audit.py --round 2
+.\.venv\Scripts\python.exe src\import_audit.py --xlsx ..\audit_2.xlsx --out data\ref\audit_2.csv
+```
+
+`import_audit.py` refuses to write over a file that holds another audit. The page and the index do not read `audit_2.csv`.
+
+**Result** of the first audit (`data/ref/audit.csv`): 50 of 50 prices correct = 100%, 95% Wilson interval
 92.9% – 100%.
 
 | group | correct | 95% Wilson |
