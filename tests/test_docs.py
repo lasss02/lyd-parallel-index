@@ -191,9 +191,11 @@ def test_the_readme_is_short_and_the_details_are_in_operations():
 
 def test_the_sources_tried_are_listed_with_a_reason_and_a_date():
     section = re.search(r"^## Sources considered and rejected\n(.+?)(?=^## )", read(OPERATIONS), re.MULTILINE | re.DOTALL).group(1)
-    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in section.splitlines() if line.startswith("| `")]
-    assert {re.match(r"`([^`]+)`", source).group(1): decision for source, _, decision, _ in rows} == {
-        "dollar_ly": "accepted", "prices.ly": "rejected", "eanlibya.com": "rejected", "asar.ly": "rejected"}
+    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in section.splitlines() if line.startswith("| ")][1:]
+    decisions = {source.partition(" (")[0].strip("`"): decision for source, _, decision, _ in rows}
+    assert decisions.pop("dollar_ly") == "accepted" and set(decisions.values()) == {"rejected"}
+    assert set(decisions) == {"prices.ly", "eanlibya.com", "asar.ly", "almashhadlibya.com", "libyaakhbar.com", "halga.ly", "dollarr_ly",
+                              "saafer.ly", "dollar2day.com", "blackmarketlive.org", "مكتب الأفق للوساطة"}
     assert all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", checked) and why for _, checked, _, why in rows)
     assert not re.search(r"https?://|www\.", section)                             # named, never linked, as the channels are
     data = read(README).partition("## The data")[2].partition("\n## ")[0]

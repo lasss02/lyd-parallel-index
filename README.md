@@ -17,7 +17,7 @@ on Telegram. How far apart are they, and what happens to the gap when the rules 
 
 - **Source:** the public posts of three Telegram channels, `suqalmushir`, `lydollar` and `dollar_ly`. Phone numbers and usernames
   are masked before anything is stored.
-- **Also tried:** more sources, rejected for their terms or for signs of copying
+- **Also tried:** more sources, rejected for their terms, likely copying or old prices
   ([why](docs/OPERATIONS.md#sources-considered-and-rejected)).
 - **Result:** [`data/clean/daily.csv`](data/clean/daily.csv), one row per day: parallel close, official rate with and
   without tax, premium, cheque price, and a status that says how far to trust the day.

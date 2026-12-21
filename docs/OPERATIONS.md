@@ -352,8 +352,19 @@ day. These are the ones that were checked, named and not linked, as the channels
 | `prices.ly` (website) | 2026-12-16 | rejected | Its terms do not allow automated bulk collection, nor republishing as a competing service without permission. |
 | `eanlibya.com` (news site with a table of rates) | 2026-12-16 | rejected | Its terms allow copying only for personal, non-commercial use; anything else needs written permission. |
 | `asar.ly` (website) | 2026-12-16 | rejected | It seems to repeat others: its six cash prices were those of `eanlibya.com`, and its cheque price was `lydollar`'s of the same minute. One evening was compared, so this is a strong sign, not proof. Its history is for subscribers only. |
+| `almashhadlibya.com` (news site) | 2026-12-16 | rejected | Probably repeats `lydollar`: the same numbers, items and times, and `lydollar` posts links to its articles. It also blocks robots. |
+| `libyaakhbar.com` (news site) | 2026-12-16 | rejected | Republishes `almashhadlibya.com`. Its address is in the description of the channel `lydollar`. |
+| `halga.ly` (website) | 2026-12-16 | rejected | Says its prices are taken from a public source. Probably `suqalmushir`: its cheque price stopped on 2026-12-06 at 19:27, about when `suqalmushir` went silent (its last post is from 19:26). |
+| `dollarr_ly` (Telegram channel) | 2026-12-16 | rejected | Silent (last price 8.675), and it uses the hashtag of `suqalmushir`. |
+| `saafer.ly` (website) | 2026-12-16 | rejected | Old prices, not updated. |
+| `dollar2day.com` (website) | 2026-12-16 | rejected | Old prices, not updated. |
+| `blackmarketlive.org` (website) | 2026-12-16 | rejected | Old prices, not updated. |
+| مكتب الأفق للوساطة (a broker's office) | 2026-12-16 | rejected | Posts on Facebook only, which needs a login. |
 
-The websites were read from GitHub, a few pages each, and no price of theirs was stored. A `robots.txt` that allows everything, as
+The first four rows were checked by the project; the others come from the author's own research of the same day. "Probably" means
+that the signs point there and nothing proves it.
+
+The websites of the first four rows were read from GitHub, a few pages each, and no price of theirs was stored. A `robots.txt` that allows everything, as
 those of `prices.ly` and `asar.ly` do, does not replace the terms of use.
 
 ## Manual labels
@@ -686,7 +697,9 @@ gh workflow run weekly.yml -f week=2026-W49 -f force=true   # write it again
   - a word of direction ("rose", "fell", "unchanged", ارتفع, انخفض, دون تغيير, ...) must be the direction the SQL
     gives for the week. The prompt keeps these words for the week's change, so "the premium rose" in a
     week when the dollar fell is refused too. "higher" or "أعلى من" in a sentence about the cheque, cash, the
-    premium or the official rate compares two prices and is left alone.
+    premium or the official rate compares two prices and is left alone;
+  - a number in a sentence with a word of direction has no sign: "fell by 1.79%" passes, "fell by -1.79%" (as 2026-W51 has
+    it, written before this rule of 2026-12-21) and "fell by +1.79%" are refused.
 - **If the text is rejected**, the model is asked once more with the reasons. Rejected again, the
   report has the table only, and says that the text was rejected and why.
 - **When it runs.** After every *Daily update* on `main` that ended green (`workflow_run`), because the index is new
