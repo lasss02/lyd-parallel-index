@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Only the script and the style of this file, and Chart.js, may run. After any change of the script or the style the
      sha256 here must change too: tests/test_page.py gives the new one. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gLEgMn1hDDPgUlKTCwVIC41mdylUmeLSgOZALF0PNgA=' https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js; style-src 'sha256-BBiraaFbaYOldzjQvyMwgme69gljh5PlX+qHtpfvqiY='; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BpavrriCxMFxOk9P99LSKqXOBo1KPHvGZqc96Qq6lK4=' https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js; style-src 'sha256-BBiraaFbaYOldzjQvyMwgme69gljh5PlX+qHtpfvqiY='; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Libyan Parallel Market USD/LYD Index</title>
 <meta name="description" content="Daily close of the Libyan dinar's parallel-market US dollar rate, from prices posted publicly. Complete days only.">
 <!-- Link preview (LinkedIn, X, chat apps). The image is drawn by src/og_image.py. -->
@@ -303,7 +303,7 @@
         </div>
       </div>
       <div>
-        <h3>Hand check of 50 random prices</h3>
+        <h3>Check of random prices</h3>
         <p class="big" id="audit-big">—</p>
         <p class="note" id="audit-sub"></p>
       </div>
@@ -363,7 +363,7 @@
   const $ = (id) => document.getElementById(id);
   const rateFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   const pctFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" });
-  const shareFmt = new Intl.NumberFormat("en-US", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const shareFmt = new Intl.NumberFormat("en-US", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const dayFmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const monthFmt = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -471,8 +471,11 @@
     const audit = meta.audit;
     if (audit) {
       $("audit-big").textContent = audit.correct + " / " + audit.total + " correct";
-      $("audit-sub").textContent = "Prices drawn at random from the ones the index uses, checked by hand against the post text. "
-        + "95% Wilson interval: " + shareFmt.format(audit.wilson_low) + "–" + shareFmt.format(audit.wilson_high) + ".";
+      const sum = (name) => audit.rounds.reduce((n, r) => n + r[name], 0);
+      $("audit-sub").textContent = "Prices drawn at random from the ones the index uses, compared with the text of their posts. "
+        + "At worst " + shareFmt.format(audit.wilson_low) + " are correct, with 95% confidence (Wilson). "
+        + audit.rounds.map((r, i) => "Check " + (i + 1) + ": " + r.by_hand + " by hand, " + r.with_ai + " with AI help. ").join("")
+        + "Few of them are cheque prices (" + sum("cheque") + ") or from dollar_ly (" + sum("dollar_ly") + "), so for these it proves little.";
     } else {
       $("audit-big").textContent = "Not done yet";
     }

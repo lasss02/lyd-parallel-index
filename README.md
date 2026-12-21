@@ -20,7 +20,7 @@ on Telegram. How far apart are they, and what happens to the gap when the rules 
 - **Also tried:** more sources, rejected for their terms, likely copying or old prices
   ([why](docs/OPERATIONS.md#sources-considered-and-rejected)).
 - **Result:** [`data/clean/daily.csv`](data/clean/daily.csv), one row per day: parallel close, official rate with and
-  without tax, premium, cheque price, and a status that says how far to trust the day.
+  without tax, premium, cheque price, and how far to trust the day.
 - **Coverage:** a price on 325 days of 2023, 363 of 2024 and 358 of 2025 ([`sql/01_yearly.sql`](sql/01_yearly.sql)).
   A day with no price stays empty.
 
@@ -29,9 +29,10 @@ on Telegram. How far apart are they, and what happens to the gap when the rules 
 1. **Collect:** a scheduled job adds new posts to a never-edited archive.
 2. **Extract:** written rules, not a language model, read prices out of the Arabic text. They were scored against
    hand- and AI-labeled posts.
-3. **Check:** a price that is not in its post, or is far from the days before it, is rejected or flagged, with the
-   reason in a log. The author checked random prices by hand, most with AI help
-   ([how](docs/OPERATIONS.md#price-audit-50-random-prices)): [50 of 50 were right](data/ref/audit.csv).
+3. **Check:** a price that is not in its post, or is far from the days before it, is rejected or flagged, and logged.
+   Random prices compared with posts in two rounds ([one](data/ref/audit.csv), [two](data/ref/audit_2.csv)):
+   100 of 100 right, at worst 96.30% (95% Wilson, [how](docs/OPERATIONS.md#price-audit-100-random-prices)). The author
+   checked 11 and 10 by hand, 39 and 40 with AI help. Only 4 were cheque prices, 10 from `dollar_ly`.
 4. **Build:** the day's rate is the median of the independent sources' last prices.
 5. **Analyse:** each question is a SQL file, and the tests recompute its result with pandas.
 
@@ -85,8 +86,7 @@ The same data, saved as text in [`powerbi/`](powerbi/). Some numbers changed aft
 ## Weekly report
 
 Every week ([all reports](reports/weekly/)) SQL gives the numbers, and an AI model (Google Gemini) writes a paragraph
-in English and one in Arabic from them. A program refuses the text if a number is not one of them, it claims a cause
-or says the rate went the wrong way.
+in English and Arabic. A program refuses other numbers, a claimed cause or the wrong direction.
 
 ## Known limits
 

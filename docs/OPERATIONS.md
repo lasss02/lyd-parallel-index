@@ -213,8 +213,8 @@ https://lasss02.github.io/lyd-parallel-index/ is served by GitHub Pages from `do
     `date`, `rate`, `cheque_rate`, `official_base`, `premium_pct`, `status`;
   - `daily.csv`: a copy of `data/clean/daily.csv` for the *Download* link (a browser downloads a file only
     from the page's own site). Like the original, its last row is usually today, not over yet;
-  - `meta.json`: time of the run, the last complete day with a price, days per status, the hand audit
-    (from `data/ref/audit.csv`), the comparison with news rates, and the regime events.
+  - `meta.json`: time of the run, the last complete day with a price, days per status, the two price audits
+    (from `data/ref/audit.csv` and `audit_2.csv`), the comparison with news rates, and the regime events.
 - The page shows: the last close (with "Single source, not confirmed" / «مصدر واحد، غير مؤكد» under it when only one
   independent source gave a price that day), premium, day status and official rate; a "Last updated" badge
   (red after 36 hours without new data: the scheduled runs may have stopped. Not the 26 hours of the health check, which
@@ -563,9 +563,10 @@ posted 922, carried 482, stale 39.
 - 2026-11-29 قرار تقليص الفجوة: first news post 2026-11-30 (lydollar:21746)
 <!-- daily-report:end -->
 
-## Price audit (50 random prices)
+## Price audit (100 random prices)
 
-A hand check of prices the index actually uses, on posts the parser was not built on.
+Two checks, of 50 prices each, of prices the index actually uses, on posts the parser was not built on.
+Some were checked by hand, most with AI help: the table below counts them.
 
 ```powershell
 # 1. already done once; makes labeling\audit.xlsx (refuses to overwrite it without --force)
@@ -597,22 +598,34 @@ files. Its workbook is made next to the project folder, not in it, and its resul
 .\.venv\Scripts\python.exe src\import_audit.py --xlsx ..\audit_2.xlsx --out data\ref\audit_2.csv
 ```
 
-`import_audit.py` refuses to write over a file that holds another audit. The page and the index do not read `audit_2.csv`.
+`import_audit.py` refuses to write over a file that holds another audit. The page shows both audits
+counted together (`load_audits` in `build_daily.py`); the index reads neither.
 
-**Result** of the first audit (`data/ref/audit.csv`): 50 of 50 prices correct = 100%, 95% Wilson interval
-92.9% – 100%.
+**Result:** 100 of 100 prices correct. With 95% confidence at least 96.30% of such prices are (the low end of the Wilson interval).
 
-| group | correct | 95% Wilson |
-|---|---:|---|
-| all | 50/50 | 92.9% – 100% |
-| field cash | 48/48 | 92.6% – 100% |
-| field cheque | 2/2 | 34.2% – 100% |
-| channel lydollar | 25/25 | 86.7% – 100% |
-| channel suqalmushir | 25/25 | 86.7% – 100% |
+| | first audit | second audit | together |
+|---|---:|---:|---:|
+| file | [`audit.csv`](../data/ref/audit.csv) | [`audit_2.csv`](../data/ref/audit_2.csv) | |
+| correct | 50 of 50 | 50 of 50 | 100 of 100 |
+| at worst (95% Wilson) | 92.87% | 92.87% | 96.30% |
+| checked by hand | 11 | 10 | 21 |
+| checked with AI help | 39 | 40 | 79 |
+| cheque prices | 2 | 2 | 4 |
+| `suqalmushir` | 25 | 20 | 45 |
+| `lydollar` | 25 | 20 | 45 |
+| `dollar_ly` | 0 | 10 | 10 |
 
-With only 2 cheque prices, the cheque figure says little.
+Who checked: in the second audit the rows with AI help start with "AI" in `notes`. The file of the first does not mark them; its
+count is the author's, who also went over those 39 rows afterwards.
 
-11 سعر راجعهم المؤلف، و39 بمساعدة AI وراجعهم المؤلف.
+Limits:
+
+- **Most of it is not a check by hand.** 79 of the 100 had AI help, and an AI can miss what the program missed.
+- **Cheque prices:** only 2 in the second audit, 4 in both. 4 of 4, at worst 51.01%: it says little about cheques.
+- **`dollar_ly`:** only 10 prices, all in the second audit. 10 of 10, at worst 72.25%.
+- The prices are spread equally over channel and year, not by how many each has, and the interval reads the two audits as one
+  random draw.
+- It checks the prices that were accepted. A price the program missed or refused is not in it.
 
 ## Analysis (SQL)
 
@@ -824,7 +837,7 @@ config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, 
                             and the weekly report's models, in order (weekly:)
 data/raw/                   the archive (committed)
 data/ref/                   official_rates.csv (built), regime_events.csv and published_rates.csv (by hand),
-                            audit.csv (the 50 prices checked by hand)
+                            audit.csv and audit_2.csv (the 100 prices checked, see Price audit)
 data/clean/daily.csv        the daily index (built)
 data/clean/status.json      last run, newest post per channel, last complete day, last day with a price (built)
 docs/index.html             the public page (GitHub Pages, from docs/ on main)
@@ -835,7 +848,7 @@ docs/powerbi/               one PNG per page of the Power BI report (the exporte
 powerbi/                    the Power BI report (PBIP: report and semantic model as text, see Power BI)
 data/logs/failure_log.csv   every rejected or flagged value (built)
 labeling/labels.xlsx        the labeling workbook
-labeling/audit.xlsx         the price audit workbook (50 prices, answers filled by hand)
+labeling/audit.xlsx         the workbook of the first price audit (the second stays outside the project)
 tests/                      offline pytest suite; tests/fixtures/ holds real saved pages; tests/test_docs.py checks
                             the links of every text and that each number in README.md has its source,
                             tests/test_page.py the page
@@ -847,4 +860,4 @@ tests/                      offline pytest suite; tests/fixtures/ holds real sav
 - **Computed data**, `data/clean/`, `data/ref/` and `docs/data/`:
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use it freely, and name "lasss02" and this repository.
 - **Texts of the Telegram posts** are not covered by either licence: they belong to their authors. They are in
-  `data/raw/`, `tests/fixtures/`, `labeling/` and the `text` column of `data/ref/audit.csv`.
+  `data/raw/`, `tests/fixtures/`, `labeling/` and the `text` column of `data/ref/audit.csv` and `data/ref/audit_2.csv`.

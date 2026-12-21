@@ -138,6 +138,15 @@ def test_the_badge_waits_longer_than_the_health_check():
     assert "red after 36 hours" in guide and "newer than 26 hours" in guide
 
 
+def test_the_check_of_the_prices_says_who_checked_and_how_few_cheques():
+    card = HTML[HTML.index("const audit = meta.audit;"):HTML.index("const news = ")]
+    for name in ("by_hand", "with_ai", "cheque", "dollar_ly"):
+        assert f"r.{name}" in card or f'sum("{name}")' in card
+    assert "At worst" in card and "with AI help" in card
+    assert "<h3>Check of random prices</h3>" in HTML and "Hand check" not in HTML    # most were checked with AI help
+    assert not re.search(r"\b(?:11|39|40|50|100)\b", card)                          # every count comes from the files
+
+
 def test_numbers_are_formatted_with_intl():
     assert "toFixed" not in HTML and "shareFmt.format(audit.wilson_low)" in HTML
 

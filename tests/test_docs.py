@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import re
 from datetime import date
 from decimal import Decimal
@@ -13,6 +14,7 @@ import pytest
 
 import build_daily as bd
 import run_sql as rs
+from import_audit import wilson
 
 ROOT = rs.ROOT
 README = ROOT / "README.md"
@@ -98,14 +100,19 @@ def numbers(markdown: str) -> set[str]:
     return set(NUMBER.findall(text.replace("−", "-")))
 
 
-def audit_numbers() -> set[str]:
-    audit = bd.load_audit(ROOT / "data" / "ref" / "audit.csv")
-    return {str(audit["correct"]), str(audit["total"])}
+def audit_numbers(paths: list[str]) -> set[str]:
+    """What the audits of these files say, counted together: 100 of 100 needs both files."""
+    if not paths:
+        return set()
+    audit = bd.load_audits([ROOT / path for path in paths])
+    counts = [audit["correct"], audit["total"], *(n for r in audit["rounds"] for n in r.values()),
+              *(sum(r[name] for r in audit["rounds"]) for name in ("by_hand", "with_ai", "cheque", "dollar_ly"))]
+    return {"95", f"{audit['wilson_low'] * 100:.2f}", *map(str, counts)}
 
 
 # The rule (progress.md, Decisions): a number of a result is in findings.md, from a file in sql/; a number about the
 # quality of the data is computed from a file in data/ and stands next to the link to that file.
-QUALITY = {"data/ref/audit.csv": audit_numbers}
+AUDITS = [path.relative_to(ROOT).as_posix() for path in bd.AUDITS]
 
 
 def same(found: set[str]) -> set:
@@ -116,7 +123,7 @@ def same(found: set[str]) -> set:
 def unsourced(readme: str, findings: str) -> list[str]:
     results, bad = same(numbers(findings)), []
     for block in re.split(r"\n\s*\n|\n(?=(?:\d+\.|-) )", readme):
-        linked = set().union(*(get() for path, get in QUALITY.items() if f"]({path})" in block))
+        linked = audit_numbers([path for path in AUDITS if f"]({path})" in block])
         bad += [n for n in numbers(block) if not same({n}) <= results | same(linked)]
     return bad
 
@@ -133,6 +140,12 @@ def test_every_number_in_the_readme_has_its_source():
     ("1. Build: 50 days.\n2. Check: [50 of 50](data/ref/audit.csv).", ["50"]),     # the link is in another step
     ("Check: [49 of 50](data/ref/audit.csv) were right.", ["49"]),                 # not what the file says
     ("Check: [50 of 50](data/ref/other.csv) were right.", ["50"]),
+    ("Check: 100 of 100 ([one](data/ref/audit.csv), [two](data/ref/audit_2.csv)), at worst 96.30%.", []),   # both files
+    ("Check: 100 of 100, at worst 96.30%.", ["100", "96.30"]),                                     # no file
+    ("Check: [100 of 100](data/ref/audit.csv), at worst 96.30%.", ["100", "96.30"]),               # one file is not enough
+    ("Check: [100 of 100](data/ref/audit_2.csv).", ["100"]),
+    ("Check: [50 of 50](data/ref/audit.csv), at worst 92.87%.", []),                               # the first alone
+    ("Check: 99 of 100 ([one](data/ref/audit.csv), [two](data/ref/audit_2.csv)), at worst 92.87%.", ["92.87", "99"]),
 ])
 def test_the_number_rule_itself(readme, bad):
     assert sorted(set(unsourced(readme, "In 2024 it was 19.6%."))) == bad
@@ -140,14 +153,37 @@ def test_the_number_rule_itself(readme, bad):
 
 def test_the_price_check_in_the_readme_is_the_one_in_the_file():
     step, = re.findall(r"^3\. \*\*Check:.*(?:\n   .*)*", read(README), re.MULTILINE)
-    audit = bd.load_audit(ROOT / "data" / "ref" / "audit.csv")
-    assert f"{audit['correct']} of {audit['total']}" in step and "](data/ref/audit.csv)" in step
+    step, audit = " ".join(step.split()), bd.load_audits(bd.AUDITS)
+    assert f"{audit['correct']} of {audit['total']}" in step and all(f"]({path})" in step for path in AUDITS)
+    assert f"at worst {audit['wilson_low'] * 100:.2f}%" in step
+    one, two = audit["rounds"]
+    assert f"{one['by_hand']} and {two['by_hand']} by hand, {one['with_ai']} and {two['with_ai']} with AI help" in step
+    assert f"{one['cheque'] + two['cheque']} were cheque prices, {two['dollar_ly']} from `dollar_ly`" in step
+
+
+def test_the_audit_table_in_operations_is_what_the_files_say():
+    section = re.search(r"^## Price audit \(100 random prices\)\n(.+?)(?=^## )", read(OPERATIONS), re.MULTILINE | re.DOTALL).group(1)
+    table = {cells[0].strip("` "): [c.strip() for c in cells[1:]] for cells in
+             (line.strip("|").split("|") for line in section.splitlines() if line.startswith("| "))}
+    groups = [bd.load_audits(paths) for paths in (bd.AUDITS[:1], bd.AUDITS[1:], bd.AUDITS)]
+    assert table["correct"] == [f"{a['correct']} of {a['total']}" for a in groups]
+    assert table["at worst (95% Wilson)"] == [f"{a['wilson_low'] * 100:.2f}%" for a in groups]
+    for row, name in (("checked by hand", "by_hand"), ("checked with AI help", "with_ai"), ("cheque prices", "cheque"), ("dollar_ly", "dollar_ly")):
+        assert table[row] == [str(sum(r[name] for r in a["rounds"])) for a in groups]
+    rows = [[r for r in csv.DictReader(path.open(encoding="utf-8", newline=""))] for path in bd.AUDITS]
+    for channel in ("suqalmushir", "lydollar"):
+        one, two = (sum(r["channel"] == channel for r in part) for part in rows)
+        assert table[channel] == [str(one), str(two), str(one + two)]
+    limits = " ".join(section.split())
+    for name in ("cheque", "dollar_ly"):                                  # a small group proves little, and it says how little
+        n = sum(r[name] for r in groups[2]["rounds"])
+        assert f"{n} of {n}, at worst {wilson(n, n)[0] * 100:.2f}%" in limits
 
 
 def test_percentages_have_two_decimals():
     # 19-23% is a range and the wording the user chose (findings.md, section 7, says why it is not one number).
     shown = set(re.findall(r"(\d+(?:\.\d+)?)%", read(README)))
-    assert {p for p in shown if not re.fullmatch(r"\d+\.\d\d", p)} == {"23"}
+    assert {p for p in shown if not re.fullmatch(r"\d+\.\d\d", p)} == {"23", "95"}      # 95%: how sure the interval is
 
 
 def query(name: str) -> list[dict]:
@@ -181,7 +217,7 @@ def test_the_readme_is_short_and_the_details_are_in_operations():
     assert len(re.findall(r"[^\W_][\w'.,%/-]*", prose)) < 700                    # what a reader reads: no link targets, no image texts
     moved = ["Run it (Windows / PowerShell)", "Backfill (older posts)", "Coverage stats", "Automation", "Public page", "Raw data",
              "Rule: raw is never edited", "The one change made to the text: masking", "Known limitations", "Data coverage", "Manual labels",
-             "Price extraction (rules, no LLM)", "Daily index", "Price audit (50 random prices)", "Analysis (SQL)", "Weekly report",
+             "Price extraction (rules, no LLM)", "Daily index", "Price audit (100 random prices)", "Analysis (SQL)", "Weekly report",
              "Power BI", "Layout"]
     headings = re.findall(r"^#+ (.+)$", without_code(read(OPERATIONS)), re.MULTILINE)
     assert [h for h in moved if h not in headings] == []
@@ -230,6 +266,6 @@ def test_the_readme_says_what_each_licence_covers_and_what_none_does():
     assert "](../LICENSE)" in code and "MIT" in code
     assert "https://creativecommons.org/licenses/by/4.0/" in data and "data/clean/" in data and "docs/data/" in data
     # Every place that holds the text of a post is named as not covered.
-    for place in ("data/raw/", "tests/fixtures/", "labeling/", "data/ref/audit.csv"):
+    for place in ("data/raw/", "tests/fixtures/", "labeling/", "data/ref/audit.csv", "data/ref/audit_2.csv"):
         assert place in posts and (ROOT / place).exists()
     assert "not covered" in posts and not any(place in data for place in ("data/raw/", "labeling/"))

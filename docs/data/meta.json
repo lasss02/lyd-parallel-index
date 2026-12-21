@@ -19,10 +19,28 @@
     "no_data": 56
   },
   "audit": {
-    "correct": 50,
-    "total": 50,
-    "wilson_low": 0.9287,
-    "wilson_high": 1.0
+    "correct": 100,
+    "total": 100,
+    "wilson_low": 0.963,
+    "wilson_high": 1.0,
+    "rounds": [
+      {
+        "correct": 50,
+        "total": 50,
+        "by_hand": 11,
+        "with_ai": 39,
+        "cheque": 2,
+        "dollar_ly": 0
+      },
+      {
+        "correct": 50,
+        "total": 50,
+        "by_hand": 10,
+        "with_ai": 40,
+        "cheque": 2,
+        "dollar_ly": 10
+      }
+    ]
   },
   "published": [
     {

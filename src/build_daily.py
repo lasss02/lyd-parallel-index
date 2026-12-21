@@ -43,6 +43,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from typing import Iterable
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
@@ -851,19 +852,39 @@ def complete_days(daily: list[dict], now: datetime, settings: Settings) -> list[
     return [r for r in daily if r["date"] < today]
 
 
-def load_audit(path: Path) -> dict | None:
-    """Result of the hand audit (data/ref/audit.csv), or None if there is none yet."""
+AUDITS = (ROOT / "data" / "ref" / "audit.csv", ROOT / "data" / "ref" / "audit_2.csv")
+# How many the author checked without help. The second audit says it in its notes ("AI ..."); the first does not, so
+# this is the author's own count.
+BY_HAND = {AUDITS[0]: 11}
+
+
+def load_audits(paths: Iterable[Path]) -> dict | None:
+    """The audits of random prices, counted together and one by one ("rounds"), or None if there is none yet."""
     from import_audit import wilson
-    try:
-        with Path(path).open(encoding="utf-8", newline="") as fh:
-            rows = list(csv.DictReader(fh))
-    except FileNotFoundError:
+    rounds, seen = [], set()
+    for path in map(Path, paths):
+        try:
+            with path.open(encoding="utf-8", newline="") as fh:
+                rows = list(csv.DictReader(fh))
+        except FileNotFoundError:
+            continue
+        if not rows:
+            continue
+        for r in rows:
+            price = f"{r['channel']}/{r['message_id']} {r['field']}"
+            if price in seen:
+                raise ValueError(f"{path}: the price {price} was audited twice")
+            seen.add(price)
+        by_hand = BY_HAND.get(path, sum(not r["notes"].startswith("AI") for r in rows))
+        rounds.append({"correct": sum(r["correct"] == "yes" for r in rows), "total": len(rows),
+                       "by_hand": by_hand, "with_ai": len(rows) - by_hand,
+                       "cheque": sum(r["field"] == "cheque" for r in rows),
+                       "dollar_ly": sum(r["channel"] == "dollar_ly" for r in rows)})
+    if not rounds:
         return None
-    if not rows:
-        return None
-    correct = sum(1 for r in rows if r["correct"] == "yes")
-    low, high = wilson(correct, len(rows))
-    return {"correct": correct, "total": len(rows), "wilson_low": round(low, 4), "wilson_high": round(high, 4)}
+    correct, total = (sum(r[name] for r in rounds) for name in ("correct", "total"))
+    low, high = wilson(correct, total)
+    return {"correct": correct, "total": total, "wilson_low": round(low, 4), "wilson_high": round(high, 4), "rounds": rounds}
 
 
 def page_data(daily: list[dict], now: datetime, settings: Settings, events: list[RegimeEvent],
@@ -955,7 +976,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="put the report between the daily-report markers of --report-file")
     parser.add_argument("--docs-dir", type=Path, default=None,
                         help="where the page's daily.json, meta.json and daily.csv go (default: docs/data next to --data-dir)")
-    parser.add_argument("--audit", type=Path, default=ROOT / "data" / "ref" / "audit.csv")
+    parser.add_argument("--audit", type=Path, nargs="+", default=AUDITS, help="the audits, counted together on the page")
     parser.add_argument("--now", type=datetime.fromisoformat, default=None,
                         help="time of this run for status.json, ISO with a timezone (default: the clock)")
     args = parser.parse_args(argv)
@@ -970,7 +991,7 @@ def main(argv: list[str] | None = None) -> int:
         events = load_events(ref / "regime_events.csv")
         published = load_published(ref / "published_rates.csv")
         posts = load_posts(args.raw_dir, datetime.max.replace(tzinfo=timezone.utc))
-        audit = load_audit(args.audit)
+        audit = load_audits(args.audit)
     except (ValueError, OSError, KeyError, yaml.YAMLError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

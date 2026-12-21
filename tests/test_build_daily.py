@@ -803,13 +803,28 @@ def test_the_published_daily_json_has_every_complete_day_and_not_the_run_day():
     assert days[0]["date"] == "2023-01-01"
 
 
-def test_audit_result_comes_from_audit_csv(tmp_path):
-    path = tmp_path / "audit.csv"
-    path.write_text("row,correct\n1,yes\n2,no\n", encoding="utf-8")
-    result = bd.load_audit(path)
-    assert (result["correct"], result["total"]) == (1, 2)
-    assert bd.load_audit(tmp_path / "missing.csv") is None
-    assert bd.load_audit(bd.ROOT / "data" / "ref" / "audit.csv")["wilson_low"] == 0.9287
+def test_the_audits_are_counted_together(tmp_path):
+    head = "row,channel,message_id,field,correct,notes\n"
+    one, two = tmp_path / "one.csv", tmp_path / "two.csv"
+    one.write_text(head + "1,lydollar,1,cash,yes,AI\n2,dollar_ly,2,cheque,no,AI | 7:86\n", encoding="utf-8")
+    two.write_text(head + "1,lydollar,3,cash,yes,\n", encoding="utf-8")
+    result = bd.load_audits([one, two])
+    assert (result["correct"], result["total"]) == (2, 3)
+    assert result["rounds"] == [{"correct": 1, "total": 2, "by_hand": 0, "with_ai": 2, "cheque": 1, "dollar_ly": 1},
+                                {"correct": 1, "total": 1, "by_hand": 1, "with_ai": 0, "cheque": 0, "dollar_ly": 0}]
+    assert bd.load_audits([one, tmp_path / "missing.csv"])["total"] == 2
+    assert bd.load_audits([tmp_path / "missing.csv"]) is None
+    with pytest.raises(ValueError, match="lydollar/1 cash"):              # one price is one check, not two
+        bd.load_audits([one, one])
+
+
+def test_the_two_audits_of_the_project():
+    result = bd.load_audits(bd.AUDITS)
+    assert (result["correct"], result["total"], result["wilson_low"], result["wilson_high"]) == (100, 100, 0.963, 1.0)
+    assert [(r["by_hand"], r["with_ai"], r["cheque"], r["dollar_ly"]) for r in result["rounds"]] == [(11, 39, 2, 0), (10, 40, 2, 10)]
+    assert bd.load_audits(bd.AUDITS[:1])["wilson_low"] == 0.9287
+    meta = json.loads((bd.ROOT / "docs" / "data" / "meta.json").read_text(encoding="utf-8"))
+    assert meta["audit"] == result                                       # what the page shows
 
 
 def test_status_leaves_out_today_and_takes_the_newest_post_per_channel():

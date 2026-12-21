@@ -8,7 +8,7 @@
 - Three channels since 2026-12-16: `dollar_ly` was added (section "The third channel"). The copy window is 60 minutes between it and
   lydollar, 45 between any other two.
 - Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax), batches 1 and 2 of the security review, and the
-  new schedule of the weekly report. 834 tests pass. The last weekly report is 2026-W51.
+  new schedule of the weekly report. 870 tests pass. The last weekly report is 2026-W51.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-15, rate 11.76, status confirmed.
@@ -38,6 +38,7 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 | Weekly report, second model (2026-12-15) | `weekly.models` is a list: a busy model (429, 5xx, a timeout) hands over to the next one in the same run; `weekly.yml` also starts after every green daily update of our `main` (`workflow_run`), the cron stays as a backup | 17 of 17 deliberate breakages caught, a fork with a branch named `main` among them; commit 5be24da, CI 49588887978 green (787 tests); weekly 49589192610, by hand: the second model was asked, and was busy too, so red and nothing written. Then daily 49598075884 (by hand) started weekly 49598451473 by itself (`workflow_run`, 4 seconds after it ended): gemini-3.8-flash failed (timeout, HTTP 503, timeout), gemini-3.6-flash wrote 2026-W50, accepted on the first attempt, pushed by the bot (ef11afa): close 11.77, +2.08%, premium 77.43% |
 | Copy window (2026-12-16) | `daily.copy_minutes` 30 to 45; `analysis/source_independence.py` and findings, section 9: are the two sources independent? | 11 days of `daily.csv` changed (7 `confirmed` to `ok`, 9 rates, largest 0.319%); README: one number; CV line: none |
 | Third channel (2026-12-16) | `dollar_ly` in `config.yaml`, 60 minutes to lydollar (`daily.copy_minutes_by_pair`), «صُكـوك» read (marks and stretching removed in `normalize.py`), 20 labels, `backfill` input in `daily.yml` | cheque in dev 0 of 3 to 3 of 3, cash 14 of 14; 1,610 posts from 2025-04-09 (run 49893992164); 217 days became `confirmed`, 361 days have another rate (largest 1.92%); CV line 20.92% / 42.31% |
+| Second price audit (2026-12-21) | `sample_for_audit.py --round 2`: 50 other prices, now with `dollar_ly`; `data/ref/audit_2.csv`; page, README and OPERATIONS show both audits | 100 of 100 correct, at worst 96.30% (95% Wilson); 21 by hand, 79 with AI help; 4 cheques, 10 from `dollar_ly` |
 
 ## CV line
 
@@ -246,6 +247,9 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
 
 ## Decisions
 
+- 2026-12-21 (the user's): the two price audits are shown together, 100 of 100, with the worst case (95% Wilson) and with how many were checked by
+  hand and how many with AI help. `tests/test_docs.py` (`audit_numbers`) accepts the number of both only next to the links to both files. The first
+  file does not mark the rows checked with AI help: 11 by hand is the author's count (`BY_HAND` in `build_daily.py`).
 - 2026-12-21 (the user's): the decision on sources is shown to the reader too: `docs/OPERATIONS.md`, "Sources considered and rejected"
   (`tests/test_docs.py` holds the list), one line in README, and in findings, section 9, what is known of `dollar_ly` and `lydollar`: `dollar_ly`
   leads only since June 2026 (first in 261 of 312 equal prices within 60 minutes; before that 166 of 328). The sites of the
