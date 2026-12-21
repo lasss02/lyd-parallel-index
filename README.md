@@ -11,20 +11,22 @@ GitHub Actions and Power BI.
 ## The question
 
 Libya has two dollar prices: the central bank's official rate, and the parallel-market rate, posted as plain text
-on Telegram. How far apart are they really, and what happens to the gap when the rules change?
+on Telegram. How far apart are they, and what happens to the gap when the rules change?
 
 ## The data
 
 - **Source:** the public posts of three Telegram channels, `suqalmushir`, `lydollar` and `dollar_ly`. Phone numbers and usernames
   are masked before anything is stored.
+- **Also tried:** more sources, rejected for their terms or for signs of copying
+  ([why](docs/OPERATIONS.md#sources-considered-and-rejected)).
 - **Result:** [`data/clean/daily.csv`](data/clean/daily.csv), one row per day: parallel close, official rate with and
-  without tax, premium, cheque price, and a status that says how far the day can be trusted.
+  without tax, premium, cheque price, and a status that says how far to trust the day.
 - **Coverage:** a price on 325 days of 2023, 363 of 2024 and 358 of 2025 ([`sql/01_yearly.sql`](sql/01_yearly.sql)).
   A day with no price stays empty.
 
 ## The method
 
-1. **Collect:** a scheduled job adds new posts to an archive that is never edited.
+1. **Collect:** a scheduled job adds new posts to a never-edited archive.
 2. **Extract:** written rules, not a language model, read prices out of the Arabic text. They were scored against
    hand- and AI-labeled posts.
 3. **Check:** a price that is not in its post, or is far from the days before it, is rejected or flagged, with the
@@ -60,7 +62,7 @@ Query: [`sql/08_injection_peak_trough.sql`](sql/08_injection_peak_trough.sql)
 
 ### Paying by cheque no longer costs much more
 
-A dollar paid with money in a bank account used to cost far more than one paid in cash.
+A dollar paid from a bank account used to cost far more than one paid in cash.
 
 | month | days with both prices | cheque price above cash |
 |---|---:|---:|
@@ -82,9 +84,9 @@ The same data, saved as text in [`powerbi/`](powerbi/). Some numbers changed aft
 
 ## Weekly report
 
-A scheduled job reports on each week ([all reports](reports/weekly/)). SQL gives the
-numbers, and an AI model (Google Gemini) writes a paragraph in English and one in Arabic from them. A program refuses
-the text if it has a number that is not one of them, claims a cause, or says the rate went the wrong way.
+Every week ([all reports](reports/weekly/)) SQL gives the numbers, and an AI model (Google Gemini) writes a paragraph
+in English and one in Arabic from them. A program refuses the text if a number is not one of them, it claims a cause
+or says the rate went the wrong way.
 
 ## Known limits
 

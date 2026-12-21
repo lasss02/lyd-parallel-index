@@ -16,7 +16,8 @@ build one rate per day (`data/clean/daily.csv`), several times a day on GitHub A
 > **Since the scheduled runs started: do not run `fetch.py` on your own machine, and always
 > `git pull` before any work.** GitHub fetches and commits `data/`, `docs/data/` and this file by itself.
 
-Sources (see `config.yaml`): the public Telegram channels `suqalmushir` and `lydollar`.
+Sources (see `config.yaml`): the public Telegram channels `suqalmushir`, `lydollar` and `dollar_ly`
+([sources that were rejected](#sources-considered-and-rejected)).
 
 ## Run it (Windows / PowerShell)
 
@@ -339,6 +340,21 @@ is the number of whole days with no post between the two dates shown.
 How far back the public preview goes (checked 2026-12-07): `suqalmushir` down to message 1
 (2022-11-09); `lydollar` at least down to message 1214 (2022-05-22), and 2023-01-01 is near message 1,950
 (message 1980 is from 2023-01-12, message 1680 from 2022-11-02).
+
+## Sources considered and rejected
+
+The index has three sources, `suqalmushir`, `lydollar` and, since 2026-12-16, `dollar_ly`. The question of sources was closed that
+day. These are the ones that were checked, named and not linked, as the channels are:
+
+| source | checked | decision | why |
+|---|---|---|---|
+| `dollar_ly` (Telegram channel) | 2026-12-16 | accepted | Public posts with a cash price since 2025-04-10 and a cheque price since 2026-06-01. It and `lydollar` follow each other, so the same value in both within 60 minutes counts as one source ([`analysis/findings.md`](../analysis/findings.md), section 9). |
+| `prices.ly` (website) | 2026-12-16 | rejected | Its terms do not allow automated bulk collection, nor republishing as a competing service without permission. |
+| `eanlibya.com` (news site with a table of rates) | 2026-12-16 | rejected | Its terms allow copying only for personal, non-commercial use; anything else needs written permission. |
+| `asar.ly` (website) | 2026-12-16 | rejected | It seems to repeat others: its six cash prices were those of `eanlibya.com`, and its cheque price was `lydollar`'s of the same minute. One evening was compared, so this is a strong sign, not proof. Its history is for subscribers only. |
+
+The websites were read from GitHub, a few pages each, and no price of theirs was stored. A `robots.txt` that allows everything, as
+those of `prices.ly` and `asar.ly` do, does not replace the terms of use.
 
 ## Manual labels
 

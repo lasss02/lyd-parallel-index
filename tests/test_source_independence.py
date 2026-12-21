@@ -110,6 +110,25 @@ def test_findings_holds_the_tables_the_script_prints(quotes):
         assert table in section
 
 
+def test_what_findings_says_of_dollar_ly_and_lydollar():
+    # dollar_ly was fetched after AS_OF, so its line has a moment of its own. The script compares suqalmushir with
+    # lydollar: dollar_ly takes the place of the first here.
+    quotes = si.load_quotes(datetime(2026, 12, 16, 21, 0, tzinfo=timezone.utc))
+    june = datetime(2026, 6, 1).date()
+
+    def first(since_june: bool) -> str:
+        pair = [("suqalmushir" if channel == "dollar_ly" else channel, source, day, second, value)
+                for channel, source, day, second, value in quotes
+                if channel in ("dollar_ly", "lydollar") and (day >= june) == since_june]
+        (_, _, same, dollar_ly_first, *_), = si.same_price(pair, (60,))
+        return f"{dollar_ly_first} of {same}" if since_june else f"{dollar_ly_first} of the {same}"
+
+    section = (ROOT / "analysis" / "findings.md").read_text(encoding="utf-8").partition("\n## 9. ")[2].partition("\n## ")[0]
+    line, = [" ".join(p.split()) for p in section.split("\n\n") if p.startswith("**`dollar_ly` and `lydollar`**")]
+    assert first(True) in line and first(False) in line
+    assert "probably" in line and "not proof" in line
+
+
 def test_the_window_of_the_index_is_where_the_sign_of_copying_ends(quotes):
     # findings.md, section 9: the last step whose interval is above 0 ends at 45 minutes, for all the posts and for those
     # the window decides on. For those, the step from 15 to 30 is not clear by itself.

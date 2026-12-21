@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-16
+**Last Updated:** 2026-12-21
 **Active Feature:** none. `feat-012` (README and CV line) is done; every feature in `feature_list.json` is done.
 
 - Three channels since 2026-12-16: `dollar_ly` was added (section "The third channel"). The copy window is 60 minutes between it and
@@ -246,6 +246,10 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
 
 ## Decisions
 
+- 2026-12-21 (the user's): the decision on sources is shown to the reader too: `docs/OPERATIONS.md`, "Sources considered and rejected"
+  (`tests/test_docs.py` holds the list), one line in README, and in findings, section 9, what is known of `dollar_ly` and `lydollar`: `dollar_ly`
+  leads only since June 2026 (first in 261 of 312 equal prices within 60 minutes; before that 166 of 328). **Missing:** the sites of
+  the user's research report that turned out to copy; the report is not in the project, so their names have to come from the user.
 - 2026-12-16 (the user's): **the question of sources is closed: lydollar, dollar_ly and suqalmushir.** No website is added (the next two entries).
 - 2026-12-16 (the user's): **asar.ly and the board of eanlibya.com are not taken as sources.** Read from GitHub on 2026-12-16, pages only, nothing stored.
   - eanlibya.com: article 3 of its terms of use allows copying and republishing only for personal, non-commercial use; anything else needs written permission.

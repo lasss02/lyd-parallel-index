@@ -571,6 +571,11 @@ About `suqalmushir` and `lydollar` only. `dollar_ly` was added after this was wr
 as one source within **60 minutes**, because they follow each other for longer (`progress.md`, *Copies between channels*), and
 in it and in `suqalmushir` within 45.
 
+**`dollar_ly` and `lydollar`**: since June 2026 `dollar_ly` is probably the channel `lydollar` takes many of its prices from. Of
+its cash prices that `lydollar` also has within 60 minutes, `dollar_ly` was first in 261 of 312; before June 2026 neither led (166 of the 328).
+Both may also take the price from the same traders. So a day that is `confirmed` by these two alone is not proof of two fully
+independent sources. (Posts fetched until 2026-12-16 21:00 UTC, whole days up to 2026-12-15; `tests/test_source_independence.py`.)
+
 **Script:** `analysis/source_independence.py`. It is not in `sql/` because it needs the single prices of `data/raw/`, and
 `daily.csv` has one row per day. To get exactly these numbers again (posts fetched until then, whole days up to 2026-12-15):
 

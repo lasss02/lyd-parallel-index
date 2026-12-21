@@ -189,6 +189,17 @@ def test_the_readme_is_short_and_the_details_are_in_operations():
     assert "A public page comes later" not in read(README) + read(OPERATIONS)
 
 
+def test_the_sources_tried_are_listed_with_a_reason_and_a_date():
+    section = re.search(r"^## Sources considered and rejected\n(.+?)(?=^## )", read(OPERATIONS), re.MULTILINE | re.DOTALL).group(1)
+    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in section.splitlines() if line.startswith("| `")]
+    assert {re.match(r"`([^`]+)`", source).group(1): decision for source, _, decision, _ in rows} == {
+        "dollar_ly": "accepted", "prices.ly": "rejected", "eanlibya.com": "rejected", "asar.ly": "rejected"}
+    assert all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", checked) and why for _, checked, _, why in rows)
+    assert not re.search(r"https?://|www\.", section)                             # named, never linked, as the channels are
+    data = read(README).partition("## The data")[2].partition("\n## ")[0]
+    assert "](docs/OPERATIONS.md#sources-considered-and-rejected)" in data
+
+
 def test_the_cv_line():
     section = read(ROOT / "progress.md").partition("## CV line")[2].partition("\n## ")[0]
     line, = [" ".join(q.replace("\n> ", " ")[2:].split()) for q in re.findall(r"^> .+(?:\n> .+)*", section, re.MULTILINE)]
