@@ -17,6 +17,7 @@ Direction. A word of RISE, FALL or SAME ("rose", "انخفض", "unchanged") must
 down or flat, from sql/11_weekly_facts.sql), whatever the sentence is about: the prompt keeps these
 words for the week's change. "higher", "lower", "أعلى من" and the like are left alone in a sentence about
 the cheque, cash, the premium or the official rate, where they compare two prices.
+The word is the sign: in a sentence with one, a number with + or - is refused ("fell by -1.86%"), right or wrong.
 
 What it cannot see: numbers written as words ("seven", "خمسة"), a true number used for the wrong
 thing (the week's high called its close), a direction said with a word that is not in the lists.
@@ -66,7 +67,7 @@ _BEFORE = [(PERCENT, re.compile(_PERCENT_SIGN + r"\s*$")),
 # Digits with what may join them: "11.53", but also "12:30" and "1/2", which are no plain number.
 _RUN = re.compile(r"\d+(?:[.,:/]\d+)*")
 # A sign touches its number and nothing touches the sign: the dash of "11.32-11.60" is not one.
-_SIGN = re.compile(r"(?:^|[\s(])([+\-−–])$")
+_SIGN = re.compile(r"(?:^|[\s(])([+\-−–\u2010\u2011])$")
 
 
 def find_numbers(text: str) -> list[Number]:
@@ -150,16 +151,20 @@ _TWO_PRICES = re.compile(r"\b(?:cheques?|checks?|cash|premium|official)\b|صك|�
 
 
 def check_direction(text: str, direction: str | None) -> list[str]:
-    """One reason per word that says another direction than the week's: "up", "down", "flat" or None (not known)."""
+    """One reason per word that says another direction than the week's: "up", "down", "flat" or None (not known);
+    and one per number with a sign in a sentence with such a word."""
     reasons = []
     for sentence in re.split(r"(?<=[.!?؟])\s+", _plain(text)):
         comparing = _TWO_PRICES.search(sentence)
+        words = []
         for said, patterns in (("up", [RISE, _HIGHER]), ("down", [FALL, _LOWER]), ("flat", [SAME])):
-            if said == direction:
-                continue
-            for pattern in patterns[:1] if comparing else patterns:
-                reasons += [f'"{m.group()}" is the wrong direction (this week: {direction or "not known"})'
-                            for m in pattern.finditer(sentence)]
+            found = [m.group() for pattern in (patterns[:1] if comparing else patterns) for m in pattern.finditer(sentence)]
+            words += found
+            if said != direction:
+                reasons += [f'"{word}" is the wrong direction (this week: {direction or "not known"})' for word in found]
+        if words:
+            reasons += [f'the number {_written(n)} has a sign in a sentence with "{words[0]}": write {_written(n)[1:]}'
+                        for n in find_numbers(sentence) if n.sign]
     return list(dict.fromkeys(reasons))
 
 

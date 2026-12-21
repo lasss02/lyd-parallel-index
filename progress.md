@@ -8,7 +8,7 @@
 - Three channels since 2026-12-16: `dollar_ly` was added (section "The third channel"). The copy window is 60 minutes between it and
   lydollar, 45 between any other two.
 - Sessions 1-12 are done, plus two follow-ups to session 7 (the citizen's tax), batches 1 and 2 of the security review, and the
-  new schedule of the weekly report. 834 tests pass. The last weekly report is 2026-W50.
+  new schedule of the weekly report. 834 tests pass. The last weekly report is 2026-W51.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-15, rate 11.76, status confirmed.
@@ -238,8 +238,8 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
 1. `git pull`, read this file, `feature_list.json`, `git log --oneline -10`; run `init.sh`.
 2. suqalmushir: it posted again on 2026-12-16 (open limits above); nothing to do.
 3. Power BI: after the user's refresh, compare the bold numbers of "Power BI Match" and replace the PNGs (more urgent now: most numbers moved).
-4. After Monday 2026-12-21: read `reports/weekly/2026-W51.md`, the first one with rule 11 of the prompt: which model wrote it, on which
-   attempt was it accepted, and does it keep to the rule?
+4. After Monday 2026-12-28: read `reports/weekly/2026-W52.md`, the first one with rule 12 of the prompt (no sign next to "fell" / "rose"). W51 was
+   written by gemini-3.8-flash and accepted on the first attempt (run 50706330557), and kept to rule 11.
 5. Dependabot opens its pull requests once a week: read them, merge the green ones (`docs/OPERATIONS.md`, The packages).
 6. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
    (it stays local), then each page becomes a PNG again. Power BI is opened by the user only.
@@ -248,8 +248,11 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
 
 - 2026-12-21 (the user's): the decision on sources is shown to the reader too: `docs/OPERATIONS.md`, "Sources considered and rejected"
   (`tests/test_docs.py` holds the list), one line in README, and in findings, section 9, what is known of `dollar_ly` and `lydollar`: `dollar_ly`
-  leads only since June 2026 (first in 261 of 312 equal prices within 60 minutes; before that 166 of 328). **Missing:** the sites of
-  the user's research report that turned out to copy; the report is not in the project, so their names have to come from the user.
+  leads only since June 2026 (first in 261 of 312 equal prices within 60 minutes; before that 166 of 328). The sites of the
+  user's research report came later that day: eight more rows, with "probably" where nothing is proved.
+- 2026-12-21 (the user's): next to a word of direction a number has no sign. 2026-W51 said "fell by -1.79%" and «انخفض بنسبة -1.79%», because
+  rule 2 of the prompt asked for "a percentage as it is given". Rule 12 of the prompt asks for the number alone, and `report_check.py` refuses a sign
+  in a sentence with such a word (the number without it was accepted before too). W51 is not written again.
 - 2026-12-16 (the user's): **the question of sources is closed: lydollar, dollar_ly and suqalmushir.** No website is added (the next two entries).
 - 2026-12-16 (the user's): **asar.ly and the board of eanlibya.com are not taken as sources.** Read from GitHub on 2026-12-16, pages only, nothing stored.
   - eanlibya.com: article 3 of its terms of use allows copying and republishing only for personal, non-commercial use; anything else needs written permission.

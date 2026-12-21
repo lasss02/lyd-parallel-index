@@ -141,6 +141,34 @@ def test_words_that_are_no_direction_pass_in_every_week(text):
     assert [d for d in ("up", "down", "flat", None) if report_check.check_direction(clean(text), d)] == []
 
 
+# 2026-W51 said "fell by -1.79%" and "انخفض بنسبة -1.79%": the word is the sign already.
+@pytest.mark.parametrize("direction, text, number", [
+    ("down", "The dollar fell by -1.86% to 11.53 LYD.", "-1.86%"),
+    ("down", "It closed at 11.53 LYD, down −1.86%.", "-1.86%"),                # the minus sign of mathematics
+    ("down", "The dollar fell by \u20111.86%.", "-1.86%"),                       # a hyphen that does not break
+    ("down", "It closed the week lower (-1.86%).", "-1.86%"),
+    ("down", "انخفض الدولار بنسبة -1.86% إلى 11.53 دينار.", "-1.86%"),
+    ("down", "أغلق منخفضًا بنسبة -١٫٨٦٪.", "-1.86%"),
+    ("up", "The dollar rose by +1.86%.", "+1.86%"),
+    ("up", "The dollar rose by -1.86%.", "-1.86%"),
+    ("up", "ارتفع الدولار بنسبة +1.86%.", "+1.86%"),
+    ("flat", "The rate was unchanged, at +0.00%.", "+0.00%"),
+])
+def test_a_number_has_no_sign_next_to_a_word_of_direction(direction, text, number):
+    reasons = report_check.check_direction(clean(text), direction)
+    assert len(reasons) == 1 and reasons[0].startswith(f"the number {number} has a sign ")
+    assert report_check.check_direction(clean(text).translate(dict.fromkeys(map(ord, "+-−\u2011"))), direction) == []
+
+
+@pytest.mark.parametrize("text", [
+    "A change of -1.86% over 7 days.", "بلغ التغيير -1.86% خلال 7 أيام.",                 # no word: the sign says it
+    "The dollar fell by 1.86%. A dollar cost -0.50% more by cheque.",                   # a sign in another sentence
+    "The dollar was in a range of 11.29-11.60 LYD and fell by 1.86%.",                  # a dash between two numbers
+])
+def test_a_sign_without_a_word_of_direction_stays(text):
+    assert report_check.check_direction(clean(text), "down") == []
+
+
 def test_no_event_name_reads_as_a_direction():
     with wr.DEFAULT_EVENTS.open(encoding="utf-8") as fh:
         names = [r["event"] for r in csv.DictReader(fh)]
@@ -251,6 +279,17 @@ def test_in_a_falling_week_rose_is_refused(project):
     assert 'English: "rose" is the wrong direction (this week: down)' in model.prompts[1]
     assert 'Arabic: "ارتفع" is the wrong direction (this week: down)' in model.prompts[1]
     assert fell["english"] in report(project, "2026-W15") and "rose" not in report(project, "2026-W15")
+
+
+def test_a_sign_after_fell_is_asked_again_and_the_number_alone_is_published(project):
+    signed = {"english": "The dollar fell by -11.69% to 7.745 LYD.", "arabic": "انخفض الدولار بنسبة -11.69% إلى 7.745 دينار."}
+    plain = {name: text.replace("-", "") for name, text in signed.items()}
+    model = Model(signed, plain)
+    assert run(project, model, "--week", "2026-W15") == 0
+    assert 'English: the number -11.69% has a sign in a sentence with "fell": write 11.69%' in model.prompts[1]
+    assert 'Arabic: the number -11.69% has a sign in a sentence with "انخفض": write 11.69%' in model.prompts[1]
+    text = report(project, "2026-W15")
+    assert plain["english"] in text and plain["arabic"] in text and "| Change | -11.69% |" in text      # the table keeps it
 
 
 def test_only_numbers_and_event_names_are_sent(project):
@@ -716,7 +755,9 @@ def test_the_prompt_asks_for_what_the_check_wants():
     # 2026-W50 said "استقرت أخيراً عند 80.04%" of a premium whose average was 77.43%.
     (['Write "استقر" or "استقرت" (in English "settled" or "stabilised") only about a number that did not change',
       '"ended at" / "بلغت في آخر يوم"'], []),
-], ids=["daily high and low", "zero days left out", "two decimals", "short sentences", "direction", "settled"])
+    (["change_pct is written without its sign", '"fell by 1.86%" / "انخفض بنسبة 1.86%"', 'never "fell by -1.86%"'],
+     ["and a percentage as it is given. Never"]),
+], ids=["daily high and low", "zero days left out", "two decimals", "short sentences", "direction", "settled", "no sign"])
 def test_the_prompt_asks_for_the_agreed_wording(asked, gone):
     prompt = " ".join(wr.SYSTEM.split())  # a line break is not a difference
     assert [words for words in asked if words not in prompt] == []

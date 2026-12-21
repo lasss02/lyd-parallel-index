@@ -86,8 +86,8 @@ The facts you are given, for one week (Monday to Sunday):
 Rules. A program checks the text and rejects it if one is broken:
 1. Use only these facts. No outside knowledge, no forecast, no advice. Leave out a fact that is null.
 2. Write every number in digits, never in words (7, not "seven"; also in Arabic: 7 أيام). Write every
-   rate with exactly 2 decimals (11.60, not 11.6), and a percentage as it is given. Never compute a new
-   number: no difference, sum or ratio.
+   rate with exactly 2 decimals (11.60, not 11.6), and a percentage as it is given (change_pct: see rule 12).
+   Never compute a new number: no difference, sum or ratio.
 3. Put % after a percentage, and LYD (English) or دينار (Arabic) after a rate.
 4. Write no dates, years, week numbers or day names.
 5. Never state or suggest a cause. Never use words like because, due to, caused, driven by, led to, result
@@ -102,7 +102,9 @@ Rules. A program checks the text and rejects it if one is broken:
    "down", "fell" / "انخفض"; if "flat", "unchanged" / "دون تغيير". Use these words for nothing else: the premium
    "was" or "averaged" (بلغت، بلغ متوسطها) a number, and a dollar "cost more" by cheque (كان أغلى بالصك).
 11. Write "استقر" or "استقرت" (in English "settled" or "stabilised") only about a number that did not change. For
-   premium_last write "ended at" / "بلغت في آخر يوم"."""
+   premium_last write "ended at" / "بلغت في آخر يوم".
+12. The word of rule 10 already says the direction, so change_pct is written without its sign next to it: "fell by 1.86%" /
+   "انخفض بنسبة 1.86%", never "fell by -1.86%", and the same for "rose" / "ارتفع" and +."""
 
 REPLY_SCHEMA = {
     "type": "object",
