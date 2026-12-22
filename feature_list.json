@@ -66,7 +66,7 @@
       "name": "Big move alert",
       "description": "A GitHub issue when the last complete day is 2% or more, up or down, from the last day before it with a price.",
       "dependencies": [],
-      "status": "in_progress",
+      "status": "done",
       "done_criteria": [
         "The limit is big_move_alert_pct in config.yaml; today is left out; the last 3 complete days are looked at, no older one.",
         "The issue is in English, then Arabic: dates, old and new rate, the change without a sign next to the word of direction, status, sources, days with no price between, and 'not confirmed, may be an error' for a flagged day. No cause, no text of a post.",
@@ -77,7 +77,7 @@
         "sql/12_big_moves.sql equals pandas; 30 days in 2026 up to 2026-12-21, the user's count.",
         "pytest -q passes; the workflow on the pushed commit is green, once with alert_preview; OPERATIONS.md and progress.md are updated."
       ],
-      "evidence": ""
+      "evidence": "Done 2026-12-22. (1) sql/12_big_moves.sql equals pandas and src/big_move_alert.py (tests/test_run_sql.py, tests/test_big_move_alert.py): 30 days in 2026 up to 2026-12-21, 5 of them flagged, the user's count; 89 since 2023. (2) Job alert in daily.yml: the log of run 51109674772 shows Contents read, Issues write for it, and the rights of build and push as before (tests/test_alert_job.py). (3) Preview of 2026-12-17 on GitHub, run 51109674772, green: 11.77 to 11.495, fell 2.34%, in both languages, no issue opened. (4) A normal run, 51111032829, green: no move of 2% or more from 2026-12-19 to 2026-12-21, no issue opened. (5) 977 tests pass on GitHub (CI 51109673192); 24 of 24 deliberate breakages of the code, the query and the workflow caught. Not seen yet: a real issue opened by the bot, and found again by the next run (only in tests against a made-up GitHub). README not changed: it has 699 words, the limit is under 700."
     }
   ]
 }
