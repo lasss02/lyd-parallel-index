@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 from datetime import date
+from fractions import Fraction
 from pathlib import Path
 
 import pandas as pd
@@ -43,7 +44,7 @@ def test_the_queries_are_these():
                                            "08_injection_rebound.sql", "08_injection_weekly.sql",
                                            "09_cheque_monthly.sql", "09_cheque_periods.sql", "09_weekday_moves.sql",
                                            "10_cheque_all_days.sql", "10_latest_day.sql", "11_weekly_facts.sql",
-                                           "12_big_moves.sql"]
+                                           "12_big_moves.sql", "13_event_moves.sql"]
 
 
 @pytest.mark.parametrize("sql_file", SQL_FILES, ids=lambda p: p.name)
@@ -865,3 +866,135 @@ def test_a_limit_that_is_not_a_number_above_zero_is_refused(tmp_path, line):
     config.write_text(line + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="big_move_alert_pct"):
         rs.run(ROOT / "sql" / "12_big_moves.sql", DAILY, TODAY, config=config)
+
+
+# --------------------------------------------------------------------------- 13: is the move around an event unusual?
+
+
+def event_moves(today: date, daily: Path = DAILY, events: Path = rs.DEFAULT_EVENTS) -> pd.DataFrame:
+    columns, rows = rs.run(ROOT / "sql" / "13_event_moves.sql", daily, today, events)
+    return pd.DataFrame(rows, columns=columns)
+
+
+def moves_with_pandas(today: date, window: int, least: int) -> pd.Series:
+    """Every day whose two windows lie inside the data and hold enough prices: the exact change in percent."""
+    df = pd.read_csv(DAILY, parse_dates=["date"], dtype={"rate": str})
+    df = df[df["date"] < pd.Timestamp(today)].set_index("date")
+    rates, one, out = df["rate"].dropna().map(Fraction), pd.Timedelta(days=1), {}
+    for day in pd.date_range(df.index.min() + window * one, df.index.max() - window * one):
+        before, after = rates[day - window * one:day - one], rates[day + one:day + window * one]
+        if min(len(before), len(after)) >= least:
+            out[day] = (sum(after) / len(after) / (sum(before) / len(before)) - 1) * 100
+    return pd.Series(out)
+
+
+@pytest.mark.parametrize("today", [date(2025, 6, 1), date(2026, 12, 22)])
+@pytest.mark.parametrize(("window", "least"), [(14, 10), (30, 22)])
+def test_event_moves_match_pandas(today, window, least):
+    moves = moves_with_pandas(today, window, least)
+    events = pd.to_datetime(pd.read_csv(rs.DEFAULT_EVENTS)["date"])
+    away = moves[[min(abs((day - e).days) for e in events) > window for day in moves.index]]
+    got = event_moves(today)
+    got = got[got["window_days"] == window]
+    assert [str(d) for d in got["event_date"]] == [str(e.date()) for e in events]           # none is dropped
+    assert set(got["compared_days"]) == {len(moves)} and set(got["away_days"]) == {len(away)}
+    for event, row in zip(events, got.to_dict("records"), strict=True):
+        if event not in moves.index:
+            assert row["result"] == "not enough days"
+            assert all(pd.isna(row[c]) for c in ("change_pct", "as_big_days", "as_big_pct", "as_big_mar_apr_2026",
+                                                 "away_as_big_days", "away_as_big_pct"))
+            continue
+        as_big = moves[moves.abs() >= abs(moves[event])]
+        away_as_big = away[away.abs() >= abs(moves[event])]
+        assert row["result"] == "ok" and row["change_pct"] == rounded(float(moves[event]), 2)
+        assert (row["as_big_days"], row["away_as_big_days"]) == (len(as_big), len(away_as_big))
+        assert row["as_big_mar_apr_2026"] == sum(d.strftime("%Y-%m") in ("2026-03", "2026-04") for d in as_big.index)
+        assert row["as_big_pct"] == rounded(len(as_big) / len(moves) * 100, 1)
+        assert row["away_as_big_pct"] == rounded(len(away_as_big) / len(away) * 100, 1)
+
+
+def test_the_two_events_the_user_counted():
+    got = event_moves(date(2026, 12, 22)).set_index(["window_days", "event_date"])
+    columns = ["change_pct", "as_big_pct", "compared_days"]
+    assert got.loc[(14, "2026-03-25"), columns].tolist() == [-13.84, 1.3, 1373]
+    assert got.loc[(14, "2026-01-18"), columns].tolist() == [2.41, 43.5, 1373]
+    assert got.loc[(30, "2026-11-29"), "result"] == "not enough days"
+
+
+def made_up_events(tmp_path, *days: str) -> Path:
+    path = tmp_path / "events.csv"
+    path.write_text("date,event,tax_pct,devaluation_pct,keyword,source\n" + "".join(f"{d},x,,,,\n" for d in days), encoding="utf-8")
+    return path
+
+
+def days_from(start: str, rates: list) -> list[tuple]:
+    """One row for each day from start; None is a day with no price."""
+    return [(str(d.date()), "" if r is None else f"{r:.4f}", "no_data" if r is None else "ok")
+            for d, r in zip(pd.date_range(start, periods=len(rates)), rates, strict=True)]
+
+
+def test_an_event_by_hand_without_the_day_itself_and_without_today(tmp_path):
+    # 14 days at 10, the event at 50, 14 days at 11, then today at 99.
+    daily = made_up_daily(tmp_path, days_from("2026-01-01", [10] * 14 + [50] + [11] * 14 + [99]))
+    short, long = event_moves(date(2026, 1, 30), daily, made_up_events(tmp_path, "2026-01-15")).to_dict("records")
+    assert (short["change_pct"], short["compared_days"], short["as_big_days"], short["as_big_pct"]) == (10.0, 1, 1, 100.0)
+    assert short["away_days"] == short["away_as_big_days"] == 0 and pd.isna(short["away_as_big_pct"])   # nothing left: no share
+    assert (long["window_days"], long["result"], long["compared_days"]) == (30, "not enough days", 0)
+
+
+@pytest.mark.parametrize(("missing", "result"), [(4, "ok"), (5, "not enough days")])
+def test_ten_days_with_a_price_are_enough_and_nine_are_not(tmp_path, missing, result):
+    daily = made_up_daily(tmp_path, days_from("2026-01-01", [10] * 15 + [None] * missing + [11] * (14 - missing)))
+    row = event_moves(date(2026, 1, 30), daily, made_up_events(tmp_path, "2026-01-15")).iloc[0]
+    assert (row["result"], row["days_before"], row["days_after"]) == (result, 14, 14 - missing)
+
+
+def test_a_window_that_leaves_the_data_is_not_compared(tmp_path):
+    # 13 prices before the first event and 14 after it, but its window starts a day before the data.
+    daily = made_up_daily(tmp_path, days_from("2026-01-01", [10] * 30))
+    got = event_moves(date(2026, 1, 31), daily, made_up_events(tmp_path, "2026-01-14", "2026-01-15"))
+    assert got["result"].tolist()[:2] == ["not enough days", "ok"]
+
+
+def test_a_rise_and_a_fall_of_the_same_size_count_for_each_other(tmp_path):
+    # 5 to 6 is +20% and 10 to 8 is -20%. Five days have a move that big: the first event and the day after it,
+    # and the second event with the day before it and the day after it.
+    rates = [5] * 14 + [None] + [6] * 14 + [None] * 40 + [10] * 14 + [None] + [8] * 14
+    daily = made_up_daily(tmp_path, days_from("2026-01-01", rates))
+    second = str((pd.Timestamp("2026-01-01") + pd.Timedelta(days=83)).date())
+    got = event_moves(date(2026, 6, 1), daily, made_up_events(tmp_path, "2026-01-15", second)).iloc[:2]
+    assert got["change_pct"].tolist() == [20.0, -20.0]
+    assert got["as_big_days"].nunique() == 1 and got["as_big_days"].iloc[0] > got["as_big_mar_apr_2026"].iloc[0] > 0
+
+
+def test_an_event_with_only_a_month_is_still_listed(tmp_path):
+    daily = made_up_daily(tmp_path, days_from("2026-01-01", [10] * 30))
+    got = event_moves(date(2026, 1, 31), daily, made_up_events(tmp_path, "2026-01"))
+    assert got["event_date"].tolist() == ["2026-01"] * 2 and got["result"].tolist() == ["no exact day"] * 2
+
+
+def test_findings_section_10_holds_what_the_query_gives():
+    text = (ROOT / "analysis" / "findings.md").read_text(encoding="utf-8")
+    section = text.split("\n## 10. ")[1].split("\n## ")[0]
+    table = [[c.strip() for c in line.strip("|").split("|")] for line in section.splitlines() if line.startswith("|")][2:]
+
+    def share(part, whole, pct):
+        return f"{part:,.0f} of {whole:,}" + (f" ({pct}%)" if part else "")     # none: "0 of N", with no percent
+
+    want = []
+    for r in event_moves(date(2026, 12, 22)).to_dict("records"):
+        if r["result"] != "ok":
+            want.append([str(r["window_days"]), r["event_date"], r["result"], "", "", ""])
+            continue
+        want.append([str(r["window_days"]), r["event_date"], f"{r['change_pct']:+.2f}%".replace("-", "−"),
+                     share(r["as_big_days"], r["compared_days"], r["as_big_pct"]), f"{r['as_big_mar_apr_2026']:.0f}",
+                     share(r["away_as_big_days"], r["away_days"], r["away_as_big_pct"])])
+    assert [row[:2] + row[3:] for row in table] == want                          # row[2]: the event in English
+
+
+def test_the_days_like_2026_03_25_outside_that_fall_are_in_february_2024():
+    # findings.md, section 10
+    moves = moves_with_pandas(date(2026, 12, 22), 14, 10)
+    days = [str(d.date()) for d in moves[moves.abs() >= abs(moves[pd.Timestamp("2026-03-25")])].index]
+    assert days[:4] == ["2024-02-11", "2024-02-12", "2024-02-13", "2024-02-14"]
+    assert (len(days), days[4], days[-1]) == (18, "2026-03-25", "2026-04-07")

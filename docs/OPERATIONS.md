@@ -706,11 +706,13 @@ python src/run_sql.py sql/01_yearly.sql --today 2026-12-09  # as if run that day
   `10_cheque_all_days.sql` the cheque-cash gap over all days with both rates (the Total row of the
   Power BI months table) ·
   `11_weekly_facts.sql` every number of the weekly report, for the last complete week ·
-  `12_big_moves.sql` every day that moved by `big_move_alert_pct` (`config.yaml`) or more ([Big move alert](#big-move-alert)).
+  `12_big_moves.sql` every day that moved by `big_move_alert_pct` (`config.yaml`) or more ([Big move alert](#big-move-alert)) ·
+  `13_event_moves.sql` the move around each regime event (14 and 30 days on each side), and how many of all the days moved as
+  much, with and without the days near an event.
   Each file says at the top which days it keeps (flagged, no_data) and why.
 - `analysis/source_independence.py` is the one script outside `sql/`: it compares the single prices of the two channels, which
   daily.csv does not have. `--as-of` gives the numbers of findings, section 9, again; `tests/test_source_independence.py` checks them.
-- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–12
+- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–13
   with pandas.
 
 **Exercise.** In `sql/02_volatility.sql`, change the line `      AND rate IS NOT NULL` (in `days`)

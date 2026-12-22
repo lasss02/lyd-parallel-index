@@ -1,7 +1,8 @@
 # Findings from daily.csv
 
 Every number below (section 9 aside, which has its own script) comes from a query in `sql/`, run with `src/run_sql.py` on
-`data/clean/daily.csv` with the days **before 2026-12-09** (today, not over yet, is left out).
+`data/clean/daily.csv` with the days **before 2026-12-09** (today, not over yet, is left out); section 10 alone uses the days
+before 2026-12-22.
 To get exactly these numbers again:
 
 ```powershell
@@ -633,6 +634,73 @@ all the `lydollar` posts and then only for those that do not name `suqalmushir`:
 - The numbers are for the whole period together; the habits of a channel may have changed. Only one of the posts that name
   `suqalmushir` is from after 2024.
 - So `confirmed` means two or three channels agree and no copy was detected, not that two independent sources were proved.
+
+## 10. Is the move around each event bigger than usual?
+
+**Query:** `sql/13_event_moves.sql`, run with `--today 2026-12-22`, not the 2026-12-09 of the other sections: the last event
+needs the days after it.
+
+**Definition.** The move of a day is the average rate of the 14 days after it against the average of the 14 days before it, the
+day itself left out (and the same with 30 days). It is computed for every day since 2023, then each event is placed among them.
+A day is compared only if both windows lie inside the data (2023-01-01 to 2026-12-21) and each has a rate on at least 10 of its 14
+days, or 22 of its 30 (the same share, 71%, rounded up). Flagged days are kept.
+
+**Answer: around most events, no; around the injection of 2026, yes, but that is one fall and not three.** The three dates of
+March-April 2026 (announced, started, spending agreement) are among the biggest moves in the data, with both windows. The two tax
+cuts and the two devaluations do not stand together: the cut to 20% is near the top 5%, while the devaluation of 2026-01-18
+(+2.41%) is ordinary, as 597 of the 1,373 days moved as much or more.
+
+- *as big, all days*: how many of the compared days moved as much as the event or more, up or down. The event's day is one of them.
+- *of them in Mar-Apr 2026*: how many of those days are in March and April 2026. Neighbouring days share most of their prices, so
+  they are one movement counted many times.
+- *as big, away from events*: the same count over the days more than 14 (or 30) days from every event, so that no window holds an
+  event day. The event's own day is not among them, so the count can be 0: none of those days, not "impossible".
+
+| window | event | what | change | as big, all days | of them in Mar-Apr 2026 | as big, away from events |
+|---:|---|---|---:|---:|---:|---:|
+| 14 | 2024-03-24 | 27% tax | +0.60% | 1,070 of 1,373 (77.9%) | 53 | 843 of 1,133 (74.4%) |
+| 14 | 2024-10-07 | tax cut to 20% | −8.79% | 68 of 1,373 (5.0%) | 23 | 21 of 1,133 (1.9%) |
+| 14 | 2024-11-21 | tax cut to 15% | +2.43% | 592 of 1,373 (43.1%) | 44 | 427 of 1,133 (37.7%) |
+| 14 | 2025-04-06 | devaluation, 12.9% | +5.43% | 159 of 1,373 (11.6%) | 33 | 55 of 1,133 (4.9%) |
+| 14 | 2026-01-18 | devaluation, 14.7% | +2.41% | 597 of 1,373 (43.5%) | 44 | 429 of 1,133 (37.9%) |
+| 14 | 2026-02-27 | end of the personal-purposes tax | +6.40% | 116 of 1,373 (8.4%) | 29 | 33 of 1,133 (2.9%) |
+| 14 | 2026-03-14 | decision on that tax and the rate | −4.17% | 283 of 1,373 (20.6%) | 38 | 163 of 1,133 (14.4%) |
+| 14 | 2026-03-25 | injection announced | −13.84% | 18 of 1,373 (1.3%) | 14 | 4 of 1,133 (0.4%) |
+| 14 | 2026-04-01 | injection started | −15.98% | 4 of 1,373 (0.3%) | 4 | 0 of 1,133 |
+| 14 | 2026-04-11 | public spending agreement | −9.75% | 49 of 1,373 (3.6%) | 21 | 17 of 1,133 (1.5%) |
+| 14 | 2026-11-29 | decision to narrow the gap | +5.79% | 139 of 1,373 (10.1%) | 31 | 40 of 1,133 (3.5%) |
+| 30 | 2024-03-24 | 27% tax | −0.37% | 1,212 of 1,363 (88.9%) | 59 | 834 of 968 (86.2%) |
+| 30 | 2024-10-07 | tax cut to 20% | −14.56% | 46 of 1,363 (3.4%) | 26 | 12 of 968 (1.2%) |
+| 30 | 2024-11-21 | tax cut to 15% | +2.96% | 729 of 1,363 (53.5%) | 52 | 473 of 968 (48.9%) |
+| 30 | 2025-04-06 | devaluation, 12.9% | +6.02% | 352 of 1,363 (25.8%) | 44 | 161 of 968 (16.6%) |
+| 30 | 2026-01-18 | devaluation, 14.7% | +5.78% | 379 of 1,363 (27.8%) | 44 | 182 of 968 (18.8%) |
+| 30 | 2026-02-27 | end of the personal-purposes tax | +9.07% | 145 of 1,363 (10.6%) | 36 | 27 of 968 (2.8%) |
+| 30 | 2026-03-14 | decision on that tax and the rate | −9.76% | 128 of 1,363 (9.4%) | 35 | 25 of 968 (2.6%) |
+| 30 | 2026-03-25 | injection announced | −19.12% | 15 of 1,363 (1.1%) | 15 | 0 of 968 |
+| 30 | 2026-04-01 | injection started | −21.30% | 3 of 1,363 (0.2%) | 3 | 0 of 968 |
+| 30 | 2026-04-11 | public spending agreement | −16.87% | 20 of 1,363 (1.5%) | 20 | 0 of 968 |
+| 30 | 2026-11-29 | decision to narrow the gap | not enough days | | | |
+
+**The announcement of the injection (2026-03-25), 14 days.** 18 of 1,373 days moved as much, but 14 of the 18 are the days from
+2026-03-25 to 2026-04-07: the same fall. The other 4 are neighbours too (2024-02-11 to 02-14, a rise). So a move of this size
+was seen in two episodes since 2023, not in 18 separate cases.
+
+**Not enough days.** The 30 days after 2026-11-29 end on 2026-12-29, after the data used here: 21 of them had a rate. The row
+stays in the table, and the query gives its answer from 2026-12-30 on.
+
+**Limits**
+
+- **The share is not a formal p-value.** The windows overlap: two days next to each other have almost the same move, so 1,373 days
+  are far fewer independent cases.
+- **The events were chosen after the data was seen**, so an event with a big move had more chance to be in the list. And with eleven
+  events, about one in the biggest 10% is expected by luck alone.
+- **Events close to each other cannot be separated.** 2026-03-14, 03-25, 04-01 and 04-11 are inside each other's windows: their
+  rows describe the same fall, and none of them can be given a part of it. 2026-02-27 is also close to 03-14.
+- **Rare does not mean caused.** The rate was already falling before 2026-03-25 (section 7), and other news fell in the same days.
+- **An ordinary move does not mean no effect.** The average of 14 days hides a short jump, and a change expected by the market may
+  be in the price before the day.
+- Leaving out the days near events also leaves out many of the most troubled weeks, so the last column makes every event look rarer.
+  Its days can still share some prices with the weeks around an event.
 
 ## Definitions change the answer
 
