@@ -24,7 +24,8 @@ on:
 permissions:
   contents: read
 
-# One run at a time; a run that starts while another is going waits for it.
+# One run at a time; a run that starts while another is going waits for it, and then starts from what that one pushed:
+# the jobs check out the newest commit of the branch, not the one the run was asked for on.
 concurrency:
   group: daily-update
   cancel-in-progress: false
@@ -34,13 +35,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
+      commit: ${{ steps.checkout.outputs.commit }}
       fetch: ${{ steps.fetch.outputs.exit_code }}
       backfill: ${{ steps.backfill.outputs.exit_code }}
       health: ${{ steps.health.outputs.exit_code }}
     steps:
       - name: Check out
+        id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.ref }}  # the branch as it is now; main, unless the run was started on another one
           persist-credentials: false
 
       - name: Set up Python 3.12
@@ -110,11 +114,14 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    outputs:
+      commit: ${{ steps.base.outputs.commit }}
     # Nothing is installed here, and no cache is read: git and the shell of the machine only.
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.ref }}
           fetch-depth: 0  # full history, so "git pull --rebase" always finds the common commit
           persist-credentials: false  # only the push below gets the token
 
@@ -123,6 +130,21 @@ jobs:
         with:
           name: data
           path: ${{ runner.temp }}/new
+
+      # The files were made from this commit, so they are committed on top of it. What was pushed since then comes in with
+      # "git pull --rebase" below; copied over it, the older files would undo it without a word.
+      - name: Go back to the commit of the build job
+        id: base
+        env:
+          BASE: ${{ needs.build.outputs.commit }}
+        run: |
+          # The word of a job that ran code from outside: only a commit that is already in this branch will do.
+          if [[ ! "$BASE" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$BASE" HEAD; then
+            echo "::error::The commit of the build job is not in this branch. Nothing is pushed."
+            exit 1
+          fi
+          git reset -q --hard "$BASE"
+          echo "commit=$BASE" >> "$GITHUB_OUTPUT"
 
       - name: Commit if anything changed
         id: commit
@@ -198,6 +220,8 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The code that made the files; the push job found this commit in the branch. Empty if it stopped before that.
+          ref: ${{ needs.push.outputs.commit || github.ref }}
           persist-credentials: false
 
       - name: Get the files of the build job

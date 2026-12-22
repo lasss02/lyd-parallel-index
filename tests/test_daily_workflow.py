@@ -22,6 +22,22 @@ def test_it_is_asked_for_every_two_hours_one_run_at_a_time():
     assert FLOW["concurrency"] == {"group": "daily-update", "cancel-in-progress": False}
 
 
+def test_the_jobs_start_from_the_newest_commit_of_the_branch_and_use_the_same_one():
+    """A run that waited was asked for on an older commit. github.ref, not main: a run on another branch stays there."""
+    jobs = FLOW["jobs"]
+    first = {name: job["steps"][0] for name, job in jobs.items()}
+    assert all(s["uses"].startswith("actions/checkout@") for s in first.values())
+    assert first["build"]["with"].get("ref") == first["push"]["with"].get("ref") == "${{ github.ref }}"
+    # The commit is noted by the checkout itself, before anything is installed; the push job checks it and hands it on.
+    assert first["build"]["id"] == "checkout" and jobs["build"]["outputs"]["commit"] == "${{ steps.checkout.outputs.commit }}"
+    base, = [s for s in PUSH if s.get("id") == "base"]
+    assert base["env"] == {"BASE": "${{ needs.build.outputs.commit }}"}
+    names = [s["name"] for s in PUSH]
+    assert names.index(base["name"]) < names.index("Commit if anything changed")
+    assert jobs["push"]["outputs"] == {"commit": "${{ steps.base.outputs.commit }}"}
+    assert first["alert"]["with"]["ref"] == "${{ needs.push.outputs.commit || github.ref }}"
+
+
 @pytest.fixture
 def repo(tmp_path):
     def git(*args):
@@ -92,7 +108,8 @@ def test_the_run_fails_after_the_push_if_the_fetch_or_the_health_check_failed(fe
     assert last["if"] == "${{ !cancelled() }}"
     assert last["env"] == {"FETCH": "${{ needs.build.outputs.fetch }}", "HEALTH": "${{ needs.build.outputs.health }}",
                            "BACKFILL": "${{ needs.build.outputs.backfill }}"}
-    assert FLOW["jobs"]["build"]["outputs"] == {name: f"${{{{ steps.{name}.outputs.exit_code }}}}" for name in ("fetch", "backfill", "health")}
+    codes = {name: code for name, code in FLOW["jobs"]["build"]["outputs"].items() if name != "commit"}
+    assert codes == {name: f"${{{{ steps.{name}.outputs.exit_code }}}}" for name in ("fetch", "backfill", "health")}
     assert all('exit_code=$' in s["run"] for s in BUILD if s.get("id") in ("fetch", "backfill", "health"))
     done = subprocess.run([bash(), "-e", "-c", last["run"]], env={**os.environ, "FETCH": fetch, "HEALTH": health, "BACKFILL": backfill}, capture_output=True, text=True)
     assert done.returncode == code and ("::error::" in done.stdout) is bool(code)

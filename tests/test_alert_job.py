@@ -32,7 +32,8 @@ def test_only_this_job_may_write_issues_and_the_others_keep_their_rights():
 def test_nothing_from_outside_is_installed_and_no_other_key_is_used():
     assert [s["uses"].split("@")[0] for s in JOB["steps"] if "uses" in s] == ["actions/checkout", "actions/download-artifact"]
     checkout, = [s for s in JOB["steps"] if s.get("uses", "").startswith("actions/checkout@")]
-    assert checkout["with"] == {"persist-credentials": False}
+    # The commit the push job found in the branch, never the word of the build job, which ran code from outside.
+    assert checkout["with"] == {"ref": "${{ needs.push.outputs.commit || github.ref }}", "persist-credentials": False}
     scripts = "\n".join(s["run"] for s in JOB["steps"] if "run" in s)
     assert not any(word in scripts for word in ("pip", "npm", "curl", "git ", "${{"))
     assert "secrets." not in json.dumps(JOB)

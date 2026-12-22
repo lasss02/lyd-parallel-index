@@ -78,6 +78,23 @@
         "pytest -q passes; the workflow on the pushed commit is green, once with alert_preview; OPERATIONS.md and progress.md are updated."
       ],
       "evidence": "Done 2026-12-22. (1) sql/12_big_moves.sql equals pandas and src/big_move_alert.py (tests/test_run_sql.py, tests/test_big_move_alert.py): 30 days in 2026 up to 2026-12-21, 5 of them flagged, the user's count; 89 since 2023. (2) Job alert in daily.yml: the log of run 51109674772 shows Contents read, Issues write for it, and the rights of build and push as before (tests/test_alert_job.py). (3) Preview of 2026-12-17 on GitHub, run 51109674772, green: 11.77 to 11.495, fell 2.34%, in both languages, no issue opened. (4) A normal run, 51111032829, green: no move of 2% or more from 2026-12-19 to 2026-12-21, no issue opened. (5) 977 tests pass on GitHub (CI 51109673192); 24 of 24 deliberate breakages of the code, the query and the workflow caught. Not seen yet: a real issue opened by the bot, and found again by the next run (only in tests against a made-up GitHub). README not changed: it has 699 words, the limit is under 700."
+    },
+    {
+      "id": "feat-014",
+      "session": 14,
+      "name": "Daily runs close together",
+      "description": "A daily run that waited behind another starts from what that one pushed, so it does not fetch the same posts again and stop at a conflict.",
+      "dependencies": [],
+      "status": "in_progress",
+      "done_criteria": [
+        "build checks out the newest commit of its branch; push and alert use the commit that build worked on.",
+        "A run on another branch reads and pushes that branch only.",
+        "A push made during a run is never undone without a word; every post is stored once and data/raw stays append-only.",
+        "The rights of the jobs do not change; the commit named by build is checked before it is used.",
+        "The tests fail before the change and pass after it; pytest -q passes.",
+        "Two daily runs started one right after the other on GitHub are both green; OPERATIONS.md says how it works."
+      ],
+      "evidence": ""
     }
   ]
 }

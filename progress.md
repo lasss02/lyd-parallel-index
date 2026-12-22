@@ -3,7 +3,7 @@
 ## Current State
 
 **Last Updated:** 2026-12-22
-**Active Feature:** none. `feat-013` (big move alert) is done; every feature in `feature_list.json` is done.
+**Active Feature:** `feat-014` (daily runs close together).
 
 - Three channels since 2026-12-16: `dollar_ly` was added (section "The third channel"). The copy window is 60 minutes between it and
   lydollar, 45 between any other two.

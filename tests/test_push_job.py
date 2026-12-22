@@ -13,6 +13,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = "fake-write-token"
+BASE_STEP = "Go back to the commit of the build job"    # in daily.yml only
 HOOKS = ("pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "pre-rebase", "post-rewrite", "post-checkout",
          "post-index-change", "reference-transaction", "pre-push")
 
@@ -110,13 +111,14 @@ def attack(request, tmp_path):
         output = tmp_path / "output"
         output.write_text("", encoding="utf-8")
         for step in jobs(name)["push"]["steps"]:
-            if step["name"] not in ("Commit if anything changed", "Push"):
+            if step["name"] not in (BASE_STEP, "Commit if anything changed", "Push"):
                 continue
             if "if" in step:
                 assert step["if"] == "steps.commit.outputs.new == 'true'"
                 if "new=true" not in output.read_text(encoding="utf-8"):
                     continue
-            env = {**os.environ, "GITHUB_OUTPUT": output.as_posix(), "NEW": new.as_posix()}
+            env = {**os.environ, "GITHUB_OUTPUT": output.as_posix(), "NEW": new.as_posix(),
+                   "BASE": git(tmp_path / where, "rev-parse", "HEAD").strip()}
             if "PUSH_TOKEN" in step.get("env", {}):
                 env["PUSH_TOKEN"] = TOKEN
             done = subprocess.run([bash(), "-e", "-c", step["run"]], cwd=tmp_path / where, env=env, capture_output=True,
@@ -167,3 +169,131 @@ def test_nothing_new_is_no_commit(attack):
     done = attack()
     assert done.returncode == 0 and "Nothing new to commit." in done.stdout
     assert len(git(attack.origin, "log", "--format=%h", "main").split()) == 2
+
+
+# ------------------------------------------------------------- daily runs one after the other, and a push during a run
+
+RAW = "data/raw/2026-12-22.jsonl"
+
+
+@pytest.fixture
+def daily(tmp_path):
+    """Whole daily runs against a local GitHub: the checkouts as daily.yml asks for them, a made-up fetch that adds the
+    posts it does not have yet, and the scripts of the push job."""
+    start = tmp_path / "start"
+    put(start, [RAW], "post 0\n")
+    put(start, ["data/clean/status.json", "docs/data/meta.json"], "clock 0\n")
+    put(start, ["data/ref/events.csv", "docs/OPERATIONS.md", "src/fetch.py"], "old\n")
+    git(start, "init", "-q")
+    git(start, "symbolic-ref", "HEAD", "refs/heads/main")
+    git(start, "config", "core.autocrlf", "false")
+    git(start, "add", "-A")
+    git(start, "commit", "-q", "-m", "start")
+    git(tmp_path, "clone", "-q", "--bare", "start", "origin.git")
+    origin, count = tmp_path / "origin.git", iter(range(1, 100))
+
+    def clone(branch: str) -> Path:
+        where = f"machine{next(count)}"
+        git(tmp_path, "clone", "-q", "-c", "core.autocrlf=false", "-b", branch, "origin.git", where)
+        return tmp_path / where
+
+    def checkout(job: str, branch: str, asked_on: str) -> Path:
+        """actions/checkout: with no "ref" the commit the run was asked for on, with a branch its newest commit."""
+        step, = [s for s in jobs("daily")[job]["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+        ref, where = step["with"].get("ref"), clone(branch)
+        assert ref in (None, "${{ github.ref }}")
+        if ref is None:
+            git(where, "reset", "-q", "--hard", asked_on)
+        return where
+
+    def push(files: dict[str, str], branch: str = "main") -> None:
+        where = clone(branch)
+        for name, text in files.items():
+            put(where, [name], text)
+        git(where, "add", "-A")
+        git(where, "commit", "-q", "-m", "by hand")
+        git(where, "push", "-q")
+
+    def run(posts: list[str], asked_on: str, branch: str = "main", meanwhile=None, base: str | None = None):
+        build = checkout("build", branch, asked_on)
+        commit = git(build, "rev-parse", "HEAD").strip()
+        have = (build / RAW).read_text(encoding="utf-8").splitlines()
+        put(build, [RAW], "".join(f"{post}\n" for post in have + [p for p in posts if p not in have]))
+        put(build, ["data/clean/status.json", "docs/data/meta.json"], f"clock {next(count)}\n")
+        new = tmp_path / f"new{next(count)}"
+        for part in ("data", "docs/data"):
+            shutil.copytree(build / part, new / part)
+        shutil.copy(build / "docs/OPERATIONS.md", new / "docs/OPERATIONS.md")
+        if meanwhile:
+            push(meanwhile, branch)
+
+        machine, output = checkout("push", branch, asked_on), tmp_path / f"output{next(count)}"
+        output.write_text("", encoding="utf-8")
+        for step in jobs("daily")["push"]["steps"]:
+            if "run" not in step or step["name"].startswith("Fail if"):
+                continue
+            if "if" in step and "new=true" not in output.read_text(encoding="utf-8"):
+                continue
+            done = subprocess.run([bash(), "-e", "-c", step["run"]], cwd=machine, capture_output=True, text=True, encoding="utf-8",
+                                  env={**os.environ, "GITHUB_OUTPUT": output.as_posix(), "NEW": new.as_posix(),
+                                       "PUSH_TOKEN": TOKEN, "BASE": commit if base is None else base})
+            if done.returncode:
+                break
+        done.commit, done.output = commit, output.read_text(encoding="utf-8").splitlines()
+        return done
+
+    run.push, run.origin = push, origin
+    run.tip = lambda branch="main": git(origin, "rev-parse", branch).strip()
+    run.read = lambda name, branch="main": git(origin, "show", f"{branch}:{name}")
+    return run
+
+
+@pytest.mark.parametrize("later, commits", [([], 2), (["post 3"], 3)])
+def test_a_run_that_waited_goes_on_from_what_the_first_one_pushed(daily, later, commits):
+    """Both were asked for on the same commit (runs 51109674772 and 51109745181, 2026-12-22: the second ended red)."""
+    asked_on = daily.tip()
+    first = daily(["post 1", "post 2"], asked_on)
+    assert first.returncode == 0, first.stderr
+    second = daily(["post 1", "post 2", *later], asked_on)
+    assert second.returncode == 0, second.stdout + second.stderr
+    assert daily.read(RAW).splitlines() == ["post 0", "post 1", "post 2", *later]    # every post, once, in its order
+    assert len(git(daily.origin, "log", "--format=%h", "main").split()) == commits
+
+
+def test_a_run_on_another_branch_stays_on_it(daily):
+    asked_on = daily.tip()
+    git(daily.origin, "branch", "try", "main")
+    daily.push({"src/fetch.py": "main\n"})
+    main = daily.tip()
+    done = daily(["post 1"], asked_on, branch="try")
+    assert done.returncode == 0, done.stderr
+    assert daily.tip() == main and daily.read(RAW, "try") == "post 0\npost 1\n"
+    assert daily.read("src/fetch.py", "try") == "old\n"
+
+
+def test_what_is_pushed_during_a_run_is_kept(daily):
+    """The files of the build job are older than this push: copied over it, they would undo it without a word."""
+    done = daily(["post 1"], daily.tip(), meanwhile={"data/ref/events.csv": "by hand\n", "src/fetch.py": "by hand\n"})
+    assert done.returncode == 0, done.stderr
+    assert daily.read(RAW) == "post 0\npost 1\n"
+    assert daily.read("data/ref/events.csv") == daily.read("src/fetch.py") == "by hand\n"
+    assert f"commit={done.commit}" in done.output    # what the alert job checks out: the code that made the files
+
+
+def test_two_changes_of_the_same_lines_are_red_and_nothing_is_overwritten(daily):
+    done = daily(["post 1"], daily.tip(), meanwhile={RAW: "post 0\npost 9\n"})
+    assert done.returncode != 0 and "CONFLICT" in done.stdout + done.stderr
+    assert daily.read(RAW) == "post 0\npost 9\n"
+
+
+@pytest.mark.parametrize("base", ["", "main", "--help", "0" * 40, "other branch"])
+def test_a_commit_that_is_not_in_the_branch_is_refused(daily, base):
+    """The commit comes from the job that ran code from outside: it must not bring other code to the push."""
+    if base == "other branch":
+        git(daily.origin, "branch", "other", "main")
+        daily.push({"src/fetch.py": "bad\n"}, "other")
+        base = daily.tip("other")
+    before = daily.tip()
+    done = daily(["post 1"], before, base=base)
+    assert done.returncode == 1 and "::error::" in done.stdout
+    assert daily.tip() == before and not any(line.startswith("commit=") for line in done.output)

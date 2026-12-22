@@ -100,7 +100,7 @@ up), but the page is older meanwhile.
 
 Each run:
 
-1. checks out the repository, sets up Python 3.12 (pip cache) and installs `requirements.txt` (see [The packages](#the-packages));
+1. checks out the newest commit of the branch, sets up Python 3.12 (pip cache) and installs `requirements.txt` (see [The packages](#the-packages));
 2. runs the tests (a failure stops the run before anything is fetched);
 3. runs `src/fetch.py`. If it fails, the exit code is kept and the run goes on, so the posts it did
    store are not lost;
@@ -124,6 +124,18 @@ Each run:
    `status.json` or `meta.json` alone is not committed), then `git pull --rebase` and `git push`;
 7. fails (red), after the push, if `fetch.py`, the backfill or the health check failed;
 8. the third job, `alert`, opens a GitHub issue if a day moved by 2% or more ([Big move alert](#big-move-alert)).
+
+**Two runs close together.** The second waits for the first. GitHub ties a run to the commit it was asked for on, so until
+2026-12-22 the second did not see what the first had pushed, fetched the same posts again and ended red at a conflict. Now:
+
+- `build` checks out the branch as it is when the job *starts* (`ref: ${{ github.ref }}`), so the second run goes on from the
+  posts of the first. If there is nothing newer it commits nothing, and is green.
+- `push` goes back to the commit `build` worked on, commits there, and brings in what was pushed meanwhile with
+  `git pull --rebase`. A push made by hand during a run is kept; if both changed the same lines the run is red, nothing is
+  overwritten, and the next run fetches the posts again. The commit must already be in the branch, or nothing is pushed.
+- `alert` checks out the commit that `push` found good, so its program is of the same version as the files it reads.
+- A run started on another branch reads and pushes that branch, never `main`. (`weekly.yml` always uses `main`.)
+- The steps themselves are those of `daily.yml` on the commit the run was asked for on; GitHub gives no way to change that.
 
 **Old posts of a new channel.** Add it to `channels` in `config.yaml`, push, then
 `gh workflow run daily.yml -f backfill=<channel>`: after step 3 the same run walks back with `src/backfill.py --channel`.
