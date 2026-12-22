@@ -85,7 +85,7 @@
       "name": "Daily runs close together",
       "description": "A daily run that waited behind another starts from what that one pushed, so it does not fetch the same posts again and stop at a conflict.",
       "dependencies": [],
-      "status": "in_progress",
+      "status": "done",
       "done_criteria": [
         "build checks out the newest commit of its branch; push and alert use the commit that build worked on.",
         "A run on another branch reads and pushes that branch only.",
@@ -94,7 +94,7 @@
         "The tests fail before the change and pass after it; pytest -q passes.",
         "Two daily runs started one right after the other on GitHub are both green; OPERATIONS.md says how it works."
       ],
-      "evidence": ""
+      "evidence": "Done 2026-12-22. (1) tests/test_push_job.py runs whole daily runs against a local repository; before the change the second run stopped at the conflict of run 51109745181, in the same three files. (2) Also tested: another branch, a push during a run (kept; red if the same lines changed), a commit that is not in the branch (refused). 988 tests, the rights of the jobs unchanged (tests/test_alert_job.py). (3) On GitHub, main at 8c75e52: runs 51114702384 and 51114711475, asked for 2 seconds apart, both green, but there was no new post, so they do not prove the fix alone. (4) So the incident was repeated on a trial branch (deleted since) from the same old commit, d456b0b: run 51115874413 stored 10 posts and pushed; run 51115881607, asked for 2 seconds later on the same commit, found 0 new and committed nothing; both green; 10 lines added to data/raw, none removed, 12 posts, each once. CI 51114701654 green."
     }
   ]
 }

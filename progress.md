@@ -3,12 +3,12 @@
 ## Current State
 
 **Last Updated:** 2026-12-22
-**Active Feature:** `feat-014` (daily runs close together).
+**Active Feature:** none. `feat-014` (daily runs close together) is done; every feature in `feature_list.json` is done.
 
 - Three channels since 2026-12-16: `dollar_ly` was added (section "The third channel"). The copy window is 60 minutes between it and
   lydollar, 45 between any other two.
 - Sessions 1-13 are done, plus two follow-ups to session 7 (the citizen's tax), batches 1 and 2 of the security review, and the
-  new schedule of the weekly report. 977 tests pass. The last weekly report is 2026-W51.
+  new schedule of the weekly report. 988 tests pass. The last weekly report is 2026-W51.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-21, rate 11.59, status confirmed.
@@ -41,6 +41,7 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 | Second price audit (2026-12-21) | `sample_for_audit.py --round 2`: 50 other prices, now with `dollar_ly`; `data/ref/audit_2.csv`; page, README and OPERATIONS show both audits | 100 of 100 correct, at worst 96.30% (95% Wilson); 21 by hand, 79 with AI help; 4 cheques, 10 from `dollar_ly` |
 
 | 13 | Big move alert (2026-12-22): `src/big_move_alert.py`, job `alert` in `daily.yml` (`issues: write`, nothing installed), `sql/12_big_moves.sql`, `alert_preview` | 30 days of 2% or more in 2026 up to 2026-12-21 (5 `flagged`), the user's count; 89 since 2023; 24 of 24 deliberate breakages caught; commit d456b0b, CI 51109673192, preview of 2026-12-17 in run 51109674772, normal run 51111032829, all green |
+| 14 | Daily runs close together (2026-12-22): `build` checks out the newest commit of its branch, `push` commits on the one `build` used and `alert` reads the same one | the incident of run 51109745181 repeated on a trial branch from the same commit: run 51115874413 stored 10 posts and pushed, run 51115881607, asked for 2 seconds later on the same commit, found 0 new; both green, 12 posts, each once. On `main`, commit 8c75e52: 51114702384 and 51114711475 green (no new post in either), CI 51114701654 green |
 
 ## CV line
 
@@ -177,9 +178,6 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
 
 - **The big move alert has not opened a real issue yet**: no day of the last 3 was over the limit when it was added. The text was seen on
   GitHub through `alert_preview`; opening, and finding the alert again, only in tests against a made-up GitHub. Look at the first real one.
-- **Two daily runs started close together can end red**: the second checks out the commit it was started on, not the one the first pushed, fetches the
-  same posts and stops at a conflict in `git pull --rebase` (run 51109745181, 2026-12-22, started by hand 3 minutes after another). Nothing is lost:
-  the first run pushed them. Not from the alert. Until it is changed, wait for a run to end before starting another.
 - **An alert is not corrected**: if the rate of its day changes later, or falls under 2%, the issue stays as it was opened (the user's rule: one for each day).
 - **`confirmed` is not proof of two independent sources**: a copy later than 45 minutes counts as a second source, and a
   price that did not move looks like a copy (findings, section 9). 217 of the `confirmed` days rest on dollar_ly, which often gives lydollar's price
