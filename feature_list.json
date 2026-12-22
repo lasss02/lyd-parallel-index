@@ -59,6 +59,25 @@
         "The og:image is drawn from the project's data and names lasss02 only."
       ],
       "evidence": "Done 2026-12-12. (1) README.md: question, data, method, three results (sql/03_premium, sql/08_injection_peak_trough, sql/09_cheque_monthly), page, Power BI images, weekly report, limits; under 700 words. tests/test_docs.py: the three results equal their queries; every number is in findings.md, or comes from a file in data/ linked next to it (the 50-price check, data/ref/audit.csv: 50 of 50); every link and anchor in the project works; no t.me in a Markdown file or docs/; no contact of anyone. (2) docs/OPERATIONS.md: the old README compared line by line, only moved references and channel links changed. (3) Page: og-image.png 1200x627 from daily.json with width, height, alt and summary_large_image; data/daily.csv served by the page (written by build_daily.py); hover states, theme-color, preconnect, Intl percent (tests/test_page.py; looked at in a browser, light, dark and 375 px; the live page, image and download checked). (4) Direction in sql/11_weekly_facts.sql equal to pandas on 206 weeks; tests for up, down, flat and no week before, seen failing first; 2026-W49 not written again. (5) CV line chosen by the user, in progress.md; its numbers checked against sql/03_premium.sql. 613 tests pass; daily workflow green on 210d2cf (run 48971149371). Not seen: the card inside LinkedIn, and the new prompt with the real model (first on 2026-12-14)."
+    },
+    {
+      "id": "feat-013",
+      "session": 13,
+      "name": "Big move alert",
+      "description": "A GitHub issue when the last complete day is 2% or more, up or down, from the last day before it with a price.",
+      "dependencies": [],
+      "status": "in_progress",
+      "done_criteria": [
+        "The limit is big_move_alert_pct in config.yaml; today is left out; the last 3 complete days are looked at, no older one.",
+        "The issue is in English, then Arabic: dates, old and new rate, the change without a sign next to the word of direction, status, sources, days with no price between, and 'not confirmed, may be an error' for a flagged day. No cause, no text of a post.",
+        "One alert for each day, whatever the number of runs and whatever the rate becomes; only issues opened by the bot count.",
+        "issues: write in a job of its own with nothing installed; the rights of the other jobs do not change; no service outside GitHub, no new key.",
+        "If the alert fails, the data is pushed all the same and the run is red. After a failed fetch the alert waits for the next run.",
+        "alert_preview (YYYY-MM-DD, a day of daily.csv, through env) prints an alert in the log and opens nothing; anything else fails with a clear message.",
+        "sql/12_big_moves.sql equals pandas; 30 days in 2026 up to 2026-12-21, the user's count.",
+        "pytest -q passes; the workflow on the pushed commit is green, once with alert_preview; OPERATIONS.md and progress.md are updated."
+      ],
+      "evidence": ""
     }
   ]
 }

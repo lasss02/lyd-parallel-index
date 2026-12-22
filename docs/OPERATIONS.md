@@ -122,13 +122,14 @@ Each run:
 6. hands the files to the second job, `push`, which commits `data/`, `docs/data/` and `docs/OPERATIONS.md` as
    `github-actions[bot]` with the message `Scheduled update <date and time UTC>`, **only if something changed** (a new
    `status.json` or `meta.json` alone is not committed), then `git pull --rebase` and `git push`;
-7. fails (red), after the push, if `fetch.py`, the backfill or the health check failed.
+7. fails (red), after the push, if `fetch.py`, the backfill or the health check failed;
+8. the third job, `alert`, opens a GitHub issue if a day moved by 2% or more ([Big move alert](#big-move-alert)).
 
 **Old posts of a new channel.** Add it to `channels` in `config.yaml`, push, then
 `gh workflow run daily.yml -f backfill=<channel>`: after step 3 the same run walks back with `src/backfill.py --channel`.
 It stops at the first post of the channel; if it stopped early, run it again and it goes on from the oldest stored post.
 
-**Two jobs, so that the packages never meet the write token.** A package that somebody has taken over could leave a git
+**Separate jobs, so that the packages never meet the write token.** A package that somebody has taken over could leave a git
 hook or a changed program behind, and wait for the push. So the first job (`build`; `report` in `weekly.yml`) installs the
 packages with read access only, and `push` runs on a machine of its own where nothing is installed and no cache is read.
 `push` takes from the first job only the files in the places named in step 6, and stops if one is a link or hidden.
@@ -153,6 +154,37 @@ gh run watch
 **Rule: since the scheduled runs started, do not run `fetch.py` on your own machine, and always
 `git pull` before any work.** Two machines writing `data/raw` would give two copies of new posts in
 different commits and merge conflicts.
+
+### Big move alert
+
+When the last complete day is `big_move_alert_pct` (`config.yaml`, 2.0) percent or more, up or down, from the last day before
+it with a price, the bot opens a GitHub issue in this repository (`src/big_move_alert.py`): in English, then in Arabic, with the
+two dates and rates, the change without a sign next to the word of direction, the status of the day and the number of
+independent sources. It says so if there are days with no price between the two, or if one of the two days is `flagged`
+("not confirmed, may be an error"). It never names a cause, and nothing of a post is in it.
+
+- **Which days**: the last 3 complete days, so a run that GitHub skipped is made up for and the old history opens nothing. A
+  day is complete if the index was built after midnight in Libya, not if the job runs after it. The comparison is on the exact decimals:
+  a fall of 1.996% is written 2.00% and is not an alert. `sql/12_big_moves.sql` lists every such day since 2023.
+- **One alert for each day**: a hidden mark in the text holds the day. An issue with that mark, open or closed, means the day is
+  done, also if its rate changed later (the alert is not corrected). Only issues opened by `github-actions[bot]` count, because
+  anybody can open an issue here. Close an alert when you have read it; if you *delete* it within 3 days, the next run opens it again.
+- **After a failed fetch** no alert is opened: the last day may not be whole. The next run looks again.
+- **Rights**: `alert` is the only job with `issues: write`, and it can read the code and nothing more. It installs nothing: the machine's own
+  Python and a program that imports nothing else. The files of `build` are not trusted: links and hidden files are refused,
+  and a row of `daily.csv` that is not plain dates and numbers stops it.
+- **If it fails**, the data is already pushed (it runs after `push`) and the run is red. The weekly report does not start after a red run;
+  its own schedule (every three hours) makes up for it.
+
+**Preview**: print the alert of any day in the log and open nothing. The step that prints has no token.
+
+```powershell
+gh workflow run daily.yml -f alert_preview=2026-12-17
+```
+
+The value must be a date written YYYY-MM-DD and a day of `daily.csv`; anything else fails with a message. The rest of the run is a
+normal one (it fetches and pushes), except that no alert is opened. On this machine:
+`python src/big_move_alert.py --preview 2026-12-17`.
 
 ### Checks on every push
 
@@ -661,11 +693,12 @@ python src/run_sql.py sql/01_yearly.sql --today 2026-12-09  # as if run that day
   `10_latest_day.sql` the last complete day: its rate and premium (the Power BI cards) ·
   `10_cheque_all_days.sql` the cheque-cash gap over all days with both rates (the Total row of the
   Power BI months table) ·
-  `11_weekly_facts.sql` every number of the weekly report, for the last complete week.
+  `11_weekly_facts.sql` every number of the weekly report, for the last complete week ·
+  `12_big_moves.sql` every day that moved by `big_move_alert_pct` (`config.yaml`) or more ([Big move alert](#big-move-alert)).
   Each file says at the top which days it keeps (flagged, no_data) and why.
 - `analysis/source_independence.py` is the one script outside `sql/`: it compares the single prices of the two channels, which
   daily.csv does not have. `--as-of` gives the numbers of findings, section 9, again; `tests/test_source_independence.py` checks them.
-- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–11
+- `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–12
   with pandas.
 
 **Exercise.** In `sql/02_volatility.sql`, change the line `      AND rate IS NOT NULL` (in `days`)
@@ -817,6 +850,7 @@ src/sample_for_audit.py     pick 50 accepted prices and write labeling/audit.xls
 src/import_audit.py         check the filled audit.xlsx, print the accuracy, write data/ref/audit.csv
 src/audit_sheet.py          sheet names, columns and allowed values shared by the two above
 src/check_health.py         fail on no new post (26 h) or no price (4 days); warn on one silent channel (72 h)
+src/big_move_alert.py       one GitHub issue for a day that moved by 2% or more (see Big move alert)
 src/run_sql.py              run one sql/*.sql file on daily.csv (DuckDB in memory, read-only), print a table
 sql/                        the analysis queries (see Analysis); sql/practice/ the practice copies
 src/check_practice.py       check a filled-in practice query against the original
@@ -833,7 +867,7 @@ reports/weekly/             one report per ISO week, YYYY-Www.md (written by the
 requirements*.in            the packages, by hand; requirements*.txt is their lock (see The packages)
 LICENSE                     MIT, for the code (see Licence)
 config.yaml                 channels, URLs, delay, timezone, catchup_max_pages, backfill_since, max_pages,
-                            the health check limits (health_*), every limit of the daily index (daily:),
+                            the health check limits (health_*), big_move_alert_pct, every limit of the daily index (daily:),
                             and the weekly report's models, in order (weekly:)
 data/raw/                   the archive (committed)
 data/ref/                   official_rates.csv (built), regime_events.csv and published_rates.csv (by hand),

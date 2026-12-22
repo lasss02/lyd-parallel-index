@@ -34,7 +34,8 @@ def test_the_job_with_the_write_token_runs_no_code_from_outside(name):
     text = (ROOT / ".github" / "workflows" / f"{name}.yml").read_text(encoding="utf-8")
     flow, make = yaml.safe_load(text), FLOWS[name][0]
     assert flow["permissions"] == {"contents": "read"} and "env" not in flow
-    assert set(flow["jobs"]) == {make, "push"} and flow["jobs"]["push"]["needs"] == make
+    alert = {"alert"} if name == "daily" else set()    # its own rules: tests/test_alert_job.py
+    assert set(flow["jobs"]) == {make, "push"} | alert and flow["jobs"]["push"]["needs"] == make
     assert "permissions" not in flow["jobs"][make] and flow["jobs"]["push"]["permissions"] == {"contents": "write"}
     assert "github.token" not in json.dumps(flow["jobs"][make]) and "secrets.GITHUB_TOKEN" not in text
 

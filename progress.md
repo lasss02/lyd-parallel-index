@@ -2,8 +2,8 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-21
-**Active Feature:** none. `feat-012` (README and CV line) is done; every feature in `feature_list.json` is done.
+**Last Updated:** 2026-12-22
+**Active Feature:** `feat-013` (big move alert).
 
 - Three channels since 2026-12-16: `dollar_ly` was added (section "The third channel"). The copy window is 60 minutes between it and
   lydollar, 45 between any other two.
@@ -39,6 +39,8 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 | Copy window (2026-12-16) | `daily.copy_minutes` 30 to 45; `analysis/source_independence.py` and findings, section 9: are the two sources independent? | 11 days of `daily.csv` changed (7 `confirmed` to `ok`, 9 rates, largest 0.319%); README: one number; CV line: none |
 | Third channel (2026-12-16) | `dollar_ly` in `config.yaml`, 60 minutes to lydollar (`daily.copy_minutes_by_pair`), «صُكـوك» read (marks and stretching removed in `normalize.py`), 20 labels, `backfill` input in `daily.yml` | cheque in dev 0 of 3 to 3 of 3, cash 14 of 14; 1,610 posts from 2025-04-09 (run 49893992164); 217 days became `confirmed`, 361 days have another rate (largest 1.92%); CV line 20.92% / 42.31% |
 | Second price audit (2026-12-21) | `sample_for_audit.py --round 2`: 50 other prices, now with `dollar_ly`; `data/ref/audit_2.csv`; page, README and OPERATIONS show both audits | 100 of 100 correct, at worst 96.30% (95% Wilson); 21 by hand, 79 with AI help; 4 cheques, 10 from `dollar_ly` |
+
+| 13 | Big move alert (2026-12-22): `src/big_move_alert.py`, job `alert` in `daily.yml` (`issues: write`, nothing installed), `sql/12_big_moves.sql`, `alert_preview` | 30 days of 2% or more in 2026 up to 2026-12-21 (5 `flagged`), the user's count; 89 since 2023; 24 of 24 deliberate breakages caught |
 
 ## CV line
 
@@ -173,6 +175,9 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
 
 ## Known Open Limits (Blockers / Risks)
 
+- **The big move alert has not opened a real issue yet**: no day of the last 3 was over the limit when it was added. The text was seen on
+  GitHub through `alert_preview`; opening, and finding the alert again, only in tests against a made-up GitHub. Look at the first real one.
+- **An alert is not corrected**: if the rate of its day changes later, or falls under 2%, the issue stays as it was opened (the user's rule: one for each day).
 - **`confirmed` is not proof of two independent sources**: a copy later than 45 minutes counts as a second source, and a
   price that did not move looks like a copy (findings, section 9). 217 of the `confirmed` days rest on dollar_ly, which often gives lydollar's price
   first or after it: a copy later than 60 minutes is possible and would not be seen.
@@ -247,6 +252,9 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
 
 ## Decisions
 
+- 2026-12-22 (the user's): the big move alert is a GitHub issue, one for each day, for the last 3 complete days, with no cause named. Only issues of
+  `github-actions[bot]` count as alerts. After a failed fetch it waits for the next run, and a `flagged` old day is said too. README does not
+  mention it: 699 words, and the limit is under 700.
 - 2026-12-21 (the user's): the two price audits are shown together, 100 of 100, with the worst case (95% Wilson) and with how many were checked by
   hand and how many with AI help. `tests/test_docs.py` (`audit_numbers`) accepts the number of both only next to the links to both files. The first
   file does not mark the rows checked with AI help: 11 by hand is the author's count (`BY_HAND` in `build_daily.py`).

@@ -11,7 +11,7 @@ USES = re.compile(r"^\s*(?:- )?uses: (.+)$", re.MULTILINE)
 
 def test_every_action_is_one_commit_with_its_version_next_to_it():
     used = [(path.name, line) for path in sorted(GITHUB.glob("workflows/*.yml")) for line in USES.findall(path.read_text(encoding="utf-8"))]
-    assert {name for name, _ in used} == {"ci.yml", "daily.yml", "weekly.yml"} and len(used) == 12
+    assert {name for name, _ in used} == {"ci.yml", "daily.yml", "weekly.yml"} and len(used) == 14
     assert [u for u in used if not re.fullmatch(r"actions/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+", u[1])] == []
     commits = {}
     for _, line in used:

@@ -58,7 +58,7 @@ def test_a_commit_only_when_data_changed(repo, changed, commits):
 
 def test_a_backfill_runs_only_when_asked_for_by_hand():
     asked = FLOW[True]["workflow_dispatch"]["inputs"]
-    assert set(asked) == {"backfill"} and asked["backfill"]["type"] == "string" and asked["backfill"]["default"] == ""
+    assert set(asked) == {"backfill", "alert_preview"} and asked["backfill"]["type"] == "string" and asked["backfill"]["default"] == ""
     names = [s.get("name") for s in BUILD]
     step, = [s for s in BUILD if s.get("id") == "backfill"]
     assert step["if"] == "${{ inputs.backfill != '' }}"

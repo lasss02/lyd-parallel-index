@@ -13,9 +13,14 @@ on:
         description: "Also fetch the old posts of this channel (it must be in config.yaml). Empty: no backfill"
         type: string
         default: ""
+      alert_preview:
+        description: "Print the big move alert of this day (YYYY-MM-DD) in the log and open no issue. Empty: a normal run"
+        type: string
+        default: ""
 
-# Two jobs, so that the code from outside (the packages) and the right to write never meet: "build" installs, tests,
-# fetches and builds with read access; "push", on a machine of its own, copies the files, commits and pushes.
+# Three jobs, so that the code from outside (the packages) and the right to write never meet: "build" installs, tests,
+# fetches and builds with read access; "push", on a machine of its own, copies the files, commits and pushes; "alert",
+# on another, may write issues and nothing else.
 permissions:
   contents: read
 
@@ -177,3 +182,52 @@ jobs:
             failed=1
           fi
           exit "$failed"
+
+  # One issue for a day that moved by big_move_alert_pct (config.yaml) or more. After the push, so that the data is out
+  # whatever happens here; also when "push" is red (it is, after its push, if the health check failed).
+  alert:
+    needs: [build, push]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    # Nothing is installed here, and no cache is read: the machine's own Python, and a program that imports nothing else.
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get the files of the build job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: data
+          path: ${{ runner.temp }}/new
+
+      # As in "push": the files come from a job that ran code from outside. The program checks what is in them.
+      - name: Refuse links and hidden files
+        env:
+          NEW: ${{ runner.temp }}/new
+        run: |
+          if [ -n "$(find "$NEW" -mindepth 1 \( -type l -o -name '.*' \) -print -quit)" ]; then
+            echo "::error::The files of the other job hold a link or a hidden file. No alert is opened."
+            exit 1
+          fi
+
+      # This step gets no token, so it cannot open an issue. The day goes through the environment, not into the script.
+      - name: Print the alert of one day (preview)
+        if: ${{ inputs.alert_preview != '' }}
+        env:
+          NEW: ${{ runner.temp }}/new
+          DAY: ${{ inputs.alert_preview }}
+        run: python3 -I src/big_move_alert.py --data "$NEW/data" --preview="$DAY"
+
+      - name: Open the alerts
+        if: ${{ inputs.alert_preview == '' }}
+        env:
+          NEW: ${{ runner.temp }}/new
+          FETCH: ${{ needs.build.outputs.fetch }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I src/big_move_alert.py --data "$NEW/data"
