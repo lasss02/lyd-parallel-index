@@ -253,12 +253,13 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
 6. Dependabot opens its pull requests once a week: read them, merge the green ones (`docs/OPERATIONS.md`, The packages).
 7. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
    (it stays local), then each page becomes a PNG again. Power BI is opened by the user only.
-8. README and section 10: a sentence was proposed to the user on 2026-12-22 (the limit "Timing, not cause"); change it only after a yes.
+8. README and section 10: decided on 2026-12-22, README stays as it is; nothing to do.
 9. From 2026-12-30: `sql/13_event_moves.sql` gives the 30-day move of 2026-11-29. Findings, section 10, is written with `--today 2026-12-22`.
 
 ## Decisions
 
 - 2026-12-22 (the user's): in `sql/13` a day is compared only if both windows lie inside the data (1,373 days with 14, not 1,380), and a 30-day window needs 22 days with a rate. Next to each share: the count, the number of days, and how many are in March-April 2026; none is "0 of N".
+  README keeps its sentence "Timing, not cause": it is clearer for a reader who does not know the project.
 - 2026-12-22 (the user's): the big move alert is a GitHub issue, one for each day, for the last 3 complete days, with no cause named. Only issues of
   `github-actions[bot]` count as alerts. After a failed fetch it waits for the next run, and a `flagged` old day is said too. README does not
   mention it: 699 words, and the limit is under 700.
