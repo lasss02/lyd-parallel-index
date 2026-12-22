@@ -3,12 +3,12 @@
 ## Current State
 
 **Last Updated:** 2026-12-22
-**Active Feature:** `feat-015` (is the move around each event bigger than usual?).
+**Active Feature:** none. `feat-015` (is the move around each event bigger than usual?) is done; every feature in `feature_list.json` is done.
 
 - Three channels since 2026-12-16: `dollar_ly` was added (section "The third channel"). The copy window is 60 minutes between it and
   lydollar, 45 between any other two.
-- Sessions 1-13 are done, plus two follow-ups to session 7 (the citizen's tax), batches 1 and 2 of the security review, and the
-  new schedule of the weekly report. 988 tests pass. The last weekly report is 2026-W51.
+- Sessions 1-15 are done, plus two follow-ups to session 7 (the citizen's tax), batches 1 and 2 of the security review, and the
+  new schedule of the weekly report. 1,003 tests pass. The last weekly report is 2026-W51.
 - The daily workflow fetches, rebuilds `data/clean/daily.csv`, runs the tests, and commits
   "Scheduled update ..."; the public page is https://lasss02.github.io/lyd-parallel-index/
 - Last complete day when this was written: 2026-12-21, rate 11.59, status confirmed.
@@ -42,6 +42,7 @@ Sessions 1-6 are reconstructed from `git log`; the key number is the one the wor
 
 | 13 | Big move alert (2026-12-22): `src/big_move_alert.py`, job `alert` in `daily.yml` (`issues: write`, nothing installed), `sql/12_big_moves.sql`, `alert_preview` | 30 days of 2% or more in 2026 up to 2026-12-21 (5 `flagged`), the user's count; 89 since 2023; 24 of 24 deliberate breakages caught; commit d456b0b, CI 51109673192, preview of 2026-12-17 in run 51109674772, normal run 51111032829, all green |
 | 14 | Daily runs close together (2026-12-22): `build` checks out the newest commit of its branch, `push` commits on the one `build` used and `alert` reads the same one | the incident of run 51109745181 repeated on a trial branch from the same commit: run 51115874413 stored 10 posts and pushed, run 51115881607, asked for 2 seconds later on the same commit, found 0 new; both green, 12 posts, each once. On `main`, commit 8c75e52: 51114702384 and 51114711475 green (no new post in either), CI 51114701654 green |
+| 15 | Is the move around each event bigger than usual? (2026-12-22): `sql/13_event_moves.sql`, findings, section 10 | 14 days: 2026-03-25 -13.84%, as big on 18 of 1,373 days (14 of them the same fall), 4 of 1,133 away from events; 2026-01-18 +2.41%, 597 of 1,373. 14 of 14 deliberate breakages caught; commit 4fb6a0e, CI 51158563966 and daily 51158564451 green |
 
 ## CV line
 
@@ -231,6 +232,7 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
   Meanwhile only dollar_ly checks lydollar. The health check warns over 72 h and fails only with no
   post at all for 26 h or no price for 4 days.
 - **Cheque price thin before 2026-04**: 5 or 6 days a month, almost all lydollar; none before 2025-10.
+- **The shares of findings, section 10, are not p-values**: windows overlap, the events were chosen after the data was seen, and the dates of March-April 2026 cannot be told apart. The 30-day row of 2026-11-29 has not enough days until 2026-12-30.
 
 ## Files
 
@@ -251,9 +253,12 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
 6. Dependabot opens its pull requests once a week: read them, merge the green ones (`docs/OPERATIONS.md`, The packages).
 7. If the Power BI report changes: the user refreshes and exports `docs/powerbi/lyd_index.pdf`
    (it stays local), then each page becomes a PNG again. Power BI is opened by the user only.
+8. README and section 10: a sentence was proposed to the user on 2026-12-22 (the limit "Timing, not cause"); change it only after a yes.
+9. From 2026-12-30: `sql/13_event_moves.sql` gives the 30-day move of 2026-11-29. Findings, section 10, is written with `--today 2026-12-22`.
 
 ## Decisions
 
+- 2026-12-22 (the user's): in `sql/13` a day is compared only if both windows lie inside the data (1,373 days with 14, not 1,380), and a 30-day window needs 22 days with a rate. Next to each share: the count, the number of days, and how many are in March-April 2026; none is "0 of N".
 - 2026-12-22 (the user's): the big move alert is a GitHub issue, one for each day, for the last 3 complete days, with no cause named. Only issues of
   `github-actions[bot]` count as alerts. After a failed fetch it waits for the next run, and a `flagged` old day is said too. README does not
   mention it: 699 words, and the limit is under 700.

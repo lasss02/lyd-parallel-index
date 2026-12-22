@@ -102,7 +102,7 @@
       "name": "Is the move around each event bigger than usual?",
       "description": "The average rate 14 (and 30) days after a day against the same before it, for every day since 2023, and where each event of regime_events.csv stands among all the days.",
       "dependencies": [],
-      "status": "in_progress",
+      "status": "done",
       "done_criteria": [
         "The day itself is left out; both windows lie inside the data; at least 10 of 14 days, or 22 of 30, have a rate on each side.",
         "Every event is listed; one without the days says 'not enough days'.",
@@ -113,7 +113,7 @@
         "README changes only after the user has seen the old and the new sentence, and stays under 700 words.",
         "pytest -q passes; the daily workflow on the pushed commit is green; OPERATIONS.md and progress.md are updated."
       ],
-      "evidence": ""
+      "evidence": "Done 2026-12-22. (1) sql/13_event_moves.sql equals pandas (exact fractions) for both windows and two dates (tests/test_run_sql.py); the tests were seen failing first; 14 of 14 deliberate breakages of the query caught. (2) The user's numbers: 1,373 days compared with 14 days, 2026-03-25 -13.84% (18 of 1,373, 1.3%), 2026-01-18 +2.41% (597 of 1,373, 43.5%). With 30 days 1,363. The price count alone gives 1,380: 7 days at the two ends have windows that leave the data. (3) Without the days near an event: 4 of 1,133 and 429 of 1,133; 0 is written '0 of N'. (4) 14 of the 18 days are 2026-03-25 to 04-07, the same fall; the other 4 are 2024-02-11 to 02-14. (5) 2026-11-29 with 30 days: not enough days until 2026-12-30. (6) findings.md, section 10, one table equal to the query (tested), and the limits. (7) Commit 4fb6a0e: 1,003 tests pass on GitHub (CI 51158563966), daily run 51158564451 green. README not changed: a sentence is proposed to the user."
     }
   ]
 }
