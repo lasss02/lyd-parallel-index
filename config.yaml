@@ -28,6 +28,11 @@ health_max_price_gap_days: 4
 # Warn (do not fail) when one channel has no post newer than this many hours.
 health_channel_warn_hours: 72
 
+# Big move alert (python src/big_move_alert.py, sql/12_big_moves.sql): a GitHub issue when the last complete day is
+# this many percent or more, up or down, from the last day before it with a price. Not daily.big_move_pct, which
+# decides whether a price is flagged. The alert reads this line without a YAML parser: a plain number, not indented.
+big_move_alert_pct: 2.0
+
 # Daily index (python src/build_daily.py). Every limit the checks use.
 daily:
   hard_range: [3, 30]          # dinars per dollar; a usd_cash value outside is rejected

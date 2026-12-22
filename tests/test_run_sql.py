@@ -42,7 +42,8 @@ def test_the_queries_are_these():
                                            "08_injection_event.sql", "08_injection_peak_trough.sql",
                                            "08_injection_rebound.sql", "08_injection_weekly.sql",
                                            "09_cheque_monthly.sql", "09_cheque_periods.sql", "09_weekday_moves.sql",
-                                           "10_cheque_all_days.sql", "10_latest_day.sql", "11_weekly_facts.sql"]
+                                           "10_cheque_all_days.sql", "10_latest_day.sql", "11_weekly_facts.sql",
+                                           "12_big_moves.sql"]
 
 
 @pytest.mark.parametrize("sql_file", SQL_FILES, ids=lambda p: p.name)
@@ -789,3 +790,78 @@ def test_weekly_facts_by_hand(small_daily, tmp_path):
     assert (got["high"], got["low"], got["no_data_days"], got["flagged_days"]) == (8.4, 8.0, 2, 1)
     assert (got["cheque_days"], got["cheque_gap_pct"]) == (5, 6.08)             # 0.5 above an average of 8.22
     assert (got["event_days"], got["events"]) == (["2025-12-29", "2026-01-04"], ["first", "second"])
+
+
+# --------------------------------------------------------------------------- 12: big moves
+
+
+def big_moves(today: date, daily: Path = DAILY) -> pd.DataFrame:
+    return run("12_big_moves.sql", daily, today)
+
+
+@pytest.mark.parametrize("today", [date(2024, 6, 1), TODAY, date(2026, 12, 22)])
+def test_big_moves_match_pandas(today):
+    df = pd.read_csv(DAILY, parse_dates=["date"])
+    df = df[(df["date"] < pd.Timestamp(today)) & df["rate"].notna()].sort_values("date")
+    df["prev_date"], df["prev_rate"], df["prev_status"] = df["date"].shift(), df["rate"].shift(), df["status"].shift()
+    df["change"] = (df["rate"] / df["prev_rate"] - 1) * 100
+    want = df[df["change"].abs() >= 2 - 1e-9]    # 1e-9: exactly 2% counts, whatever the last bit of the division says
+    got = big_moves(today)
+    assert len(got) == len(want) > 0
+    for column in ("date", "prev_date"):
+        assert list(pd.to_datetime(got[column])) == list(want[column]), column
+    for column in ("rate", "prev_rate", "status", "prev_status", "sources_independent"):
+        assert list(got[column]) == list(want[column]), column
+    assert list(got["days_without_price"]) == list((want["date"] - want["prev_date"]).dt.days - 1)
+    assert list(got["direction"]) == ["up" if c > 0 else "down" for c in want["change"]]
+    for mine, theirs in zip(got["change_pct"], want["change"], strict=True):
+        assert mine == rounded(theirs, 2)
+
+
+def test_big_moves_of_2026_are_the_30_the_user_counted():
+    got = big_moves(date(2026, 12, 22))
+    days = got[pd.to_datetime(got["date"]).dt.year == 2026]
+    assert len(days) == 30 and (days["status"] == "flagged").sum() == 5
+    # Not rounded before the comparison: 2026-03-29 fell by 1.996%, which is written 2.00% and is not 2%.
+    assert "2026-03-29" not in {str(d)[:10] for d in days["date"]}
+
+
+def made_up_daily(tmp_path, days: list[tuple]) -> Path:
+    path = tmp_path / "daily.csv"
+    with path.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, bd.DAILY_COLUMNS, restval="")
+        writer.writeheader()
+        for day, rate, status in days:
+            writer.writerow({"date": day, "rate": rate, "status": status, "sources_independent": "1" if rate else "0"})
+    return path
+
+
+def test_exactly_the_limit_is_a_big_move_both_ways(tmp_path):
+    daily = made_up_daily(tmp_path, [("2026-01-01", "10.0000", "ok"), ("2026-01-02", "9.8000", "ok"),
+                                     ("2026-01-03", "10.0000", "ok"), ("2026-01-04", "10.2000", "ok"),
+                                     ("2026-01-05", "10.0000", "ok"), ("2026-01-06", "10.1999", "ok")])
+    got = big_moves(date(2026, 1, 7), daily)
+    assert [str(d)[:10] for d in got["date"]] == ["2026-01-02", "2026-01-03", "2026-01-04"]
+
+
+def test_big_moves_skip_days_with_no_price_and_leave_out_today(tmp_path):
+    daily = made_up_daily(tmp_path, [("2026-01-01", "10.0000", "ok"), ("2026-01-02", "", "no_data"), ("2026-01-03", "", "no_data"),
+                                     ("2026-01-04", "11.0000", "flagged"), ("2026-01-05", "20.0000", "ok")])
+    got, = big_moves(date(2026, 1, 5), daily).to_dict("records")
+    assert (str(got["prev_date"])[:10], got["days_without_price"], got["status"]) == ("2026-01-01", 2, "flagged")
+
+
+def test_the_limit_of_12_comes_from_the_config(tmp_path):
+    config = tmp_path / "config.yaml"
+    config.write_text("big_move_alert_pct: 6.5\n", encoding="utf-8")
+    _, rows = rs.run(ROOT / "sql" / "12_big_moves.sql", DAILY, date(2026, 12, 22), config=config)
+    assert [str(r[0])[:10] for r in rows if r[0].year == 2026] == ["2026-04-06"]
+
+
+@pytest.mark.parametrize("line", ["", "big_move_alert_pct: 0", "big_move_alert_pct: -2", "big_move_alert_pct: two",
+                                  "big_move_alert_pct: true", "big_move_alert_pct: .nan"])
+def test_a_limit_that_is_not_a_number_above_zero_is_refused(tmp_path, line):
+    config = tmp_path / "config.yaml"
+    config.write_text(line + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="big_move_alert_pct"):
+        rs.run(ROOT / "sql" / "12_big_moves.sql", DAILY, TODAY, config=config)
