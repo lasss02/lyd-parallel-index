@@ -140,7 +140,7 @@
       "name": "Can the rate be forecast from its own past?",
       "description": "A study only: simple forecasts and one autoregressive model against 'tomorrow = today', 1 and 7 days ahead, from 2024-01-01 to the last complete day. No forecast goes to the page, the API or the weekly report.",
       "dependencies": [],
-      "status": "in_progress",
+      "status": "done",
       "settings_fixed_before_the_first_run": [
         "Data: the logarithm of rate in data/clean/daily.csv from 2023-01-01; an empty day takes the last rate before it; a comparison counts only if the day of the forecast (from 2024-01-01) and the day forecast (up to 2026-12-22) both have a real rate. Flagged days are kept.",
         "Base: the rate of the day. Average: mean logarithm of the day and the 6 before it. Trend of k = 7 or 30 days: the day + h * (the day - k days before) / k, for h days ahead.",
@@ -163,7 +163,7 @@
         "Nothing in docs/ made for the page or the API, and nothing in the weekly report, changes.",
         "pytest -q passes; the daily workflow on the pushed commit is green; progress.md is updated."
       ],
-      "evidence": ""
+      "evidence": "Done 2026-12-23. (1) Settings committed and pushed in aa85e2f, before the script existed; none changed after the first run. (2) analysis/forecast_study.py, with numpy and duckdb, already in requirements.txt; tests/test_forecast_study.py, 18 tests, seen failing first. (3) Rates after 2025-06-30 replaced by made-up ones: every forecast and range up to that day is the same. (4) The user's numbers, all eight and the fifth method, matched to 3 decimals with the user's measure. (5) Result up to 2026-12-22: base 0.709% (1 day, 1,063 comparisons) and 2.215% (7 days, 1,049); average and trend of 7 days worse at both; trend of 30 days and the model: no clear difference (model 0.723% and 2.192%). Range of 90%: 935 of 1,063 inside, 88.0% (84.5% to 92.1%). (6) findings.md, section 11, table and range equal to the script (tested). (7) 20 of 20 deliberate breakages caught. (8) commit 1c6c7cc, CI 51324761278 and daily 51324762474 green, 1,042 tests. Nothing changed by hand in docs/, the API or the weekly report; README not touched."
     }
   ]
 }
