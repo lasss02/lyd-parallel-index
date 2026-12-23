@@ -182,7 +182,6 @@ now +2.17% and the premium 74.75% is 74.63%; W50 closed at 11.77 (+2.08%, premiu
 
 - **The API page says that the two official rates are equal now**: a new tax, or another end date of the 15%, needs that paragraph changed by hand (a test sees another end date, not a new tax).
 - **"No clear difference" in findings, section 11, is not "equal"**: a small gain of the model could exist and not be seen. Trying more models on the same days would find luck; a new try needs days after 2026-12-22, or other data (news, economy).
-- **`docs/OPERATIONS.md` still calls `analysis/source_independence.py` the one script outside `sql/`** and does not list `analysis/forecast_study.py`: the plan of feat-017 left `docs/` alone.
 - **An alert is not corrected**: if the rate of its day changes later, or falls under 2%, the issue stays as it was opened (the user's rule: one for each day).
 - **`confirmed` is not proof of two independent sources**: a copy later than 45 minutes counts as a second source, and a
   price that did not move looks like a copy (findings, section 9). 217 of the `confirmed` days rest on dollar_ly, which often gives lydollar's price

@@ -732,8 +732,10 @@ python src/run_sql.py sql/01_yearly.sql --today 2026-12-09  # as if run that day
   `13_event_moves.sql` the move around each regime event (14 and 30 days on each side), and how many of all the days moved as
   much, with and without the days near an event.
   Each file says at the top which days it keeps (flagged, no_data) and why.
-- `analysis/source_independence.py` is the one script outside `sql/`: it compares the single prices of the two channels, which
+- Two scripts of the analysis are outside `sql/`. `analysis/source_independence.py` compares the single prices of the two channels, which
   daily.csv does not have. `--as-of` gives the numbers of findings, section 9, again; `tests/test_source_independence.py` checks them.
+  `analysis/forecast_study.py` asks if the rate can be forecast from its own past, with a model fitted again for every day. `--last 2026-12-22`
+  gives the table of findings, section 11, again; `tests/test_forecast_study.py` checks it. A study only: no forecast is published.
 - `tests/test_run_sql.py` runs every query, checks that today never shows, and recomputes 01–13
   with pandas.
 
@@ -892,6 +894,7 @@ sql/                        the analysis queries (see Analysis); sql/practice/ t
 src/check_practice.py       check a filled-in practice query against the original
 analysis/findings.md        the answers, with the query each number comes from
 analysis/source_independence.py  do the two channels copy each other? The tables of findings, section 9 (read-only)
+analysis/forecast_study.py  can the rate be forecast from its own past? The table of findings, section 11 (read-only)
 .github/workflows/daily.yml the scheduled run on GitHub Actions (see Automation)
 .github/dependabot.yml      weekly pull requests with newer packages and actions (see The packages)
 .github/workflows/ci.yml    ruff and the tests on every push (see Checks on every push)
