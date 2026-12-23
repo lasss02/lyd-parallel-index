@@ -1,8 +1,8 @@
 # Findings from daily.csv
 
-Every number below (section 9 aside, which has its own script) comes from a query in `sql/`, run with `src/run_sql.py` on
-`data/clean/daily.csv` with the days **before 2026-12-09** (today, not over yet, is left out); section 10 alone uses the days
-before 2026-12-22.
+Every number below (sections 9 and 11 aside, which have their own scripts) comes from a query in `sql/`, run with `src/run_sql.py` on
+`data/clean/daily.csv` with the days **before 2026-12-09** (today, not over yet, is left out); section 10 uses the days
+before 2026-12-22, and section 11 those up to 2026-12-22.
 To get exactly these numbers again:
 
 ```powershell
@@ -701,6 +701,57 @@ stays in the table, and the query gives its answer from 2026-12-30 on.
   be in the price before the day.
 - Leaving out the days near events also leaves out many of the most troubled weeks, so the last column makes every event look rarer.
   Its days can still share some prices with the weeks around an event.
+
+## 11. Can the rate be forecast from its own past?
+
+**Script:** `analysis/forecast_study.py --last 2026-12-22`. Like section 9, its numbers do not come from `sql/`: the model is
+fitted again for every day. A study only: no forecast is published on the page, in the API or in the weekly report.
+
+**Question.** Does any simple method, knowing only the old rates, come closer to the real rate than "tomorrow = today"?
+
+**Definition.** A forecast is made on every day from 2024-01-01, 1 and 7 days ahead, from the rates up to that day only. A
+comparison counts only if both days have a real rate; in the past a method learns from, an empty day takes the rate before it.
+The error is the average of |forecast / real − 1|. The model learns the change of a day from the changes of the 7 days before it, and is fitted again every
+day on all the past since 2023. The interval of the difference comes from 10,000 draws of blocks of 30 comparisons in a row,
+because neighbouring days are alike, and is 95% corrected for the 8 comparisons (99.375%). All the settings were committed before
+the first run (`feature_list.json`, feat-017) and none was changed after it.
+
+| days ahead | method | comparisons | average error | minus the base (points) | 99.375% interval | against the base |
+|---:|---|---:|---:|---:|---|---|
+| 1 | tomorrow = today (the base) | 1,063 | 0.709% | | | |
+| 1 | average of 7 days | 1,063 | 1.359% | +0.649 | +0.458 to +0.899 | worse |
+| 1 | trend of 7 days | 1,063 | 0.758% | +0.048 | +0.022 to +0.073 | worse |
+| 1 | trend of 30 days | 1,063 | 0.733% | +0.024 | −0.000 to +0.053 | no clear difference |
+| 1 | autoregressive model | 1,063 | 0.723% | +0.014 | −0.007 to +0.037 | no clear difference |
+| 7 | tomorrow = today (the base) | 1,049 | 2.215% | | | |
+| 7 | average of 7 days | 1,049 | 2.659% | +0.444 | +0.225 to +0.723 | worse |
+| 7 | trend of 7 days | 1,049 | 2.901% | +0.686 | +0.324 to +1.048 | worse |
+| 7 | trend of 30 days | 1,049 | 2.463% | +0.248 | −0.004 to +0.570 | no clear difference |
+| 7 | autoregressive model | 1,049 | 2.192% | −0.023 | −0.105 to +0.080 | no clear difference |
+
+**Answer: no. Nothing tried here beats "tomorrow = today".** Four of the eight are worse: the average and the trend of 7 days,
+at both horizons. The other four, the trend of 30 days and the model, cannot be told apart from the base (for the trend at 1 day only
+just: its interval starts a hair under 0). The model has the smallest error 7 days ahead, but its lead is 0.023 points on an
+error of 2.215%, and the interval goes from better to worse: luck alone can give that.
+
+**A range instead of a number.** For the next day: today's rate with the 5th and 95th percentiles of the one-day changes of the last
+365 days. 935 of 1,063 (88.0%) of the real rates fell inside the 90% range (95% interval: 84.5% to 92.1%). That is a little
+under what it promises, and the interval holds 90%, so the shortfall may be chance. It says how much the rate usually moves in a day, not in which direction.
+
+**Limits**
+
+- **The answer is "old prices alone are not enough", not "forecasting is impossible".** There is one series of prices for the market, and
+  no news and no economic data (reserves, oil, decisions of the central bank).
+- **"No clear difference" is not "equal".** A small gain could exist and not be seen with this much data.
+- **Most of the table was known before the settings were fixed.** The base, the average and the two trends had been computed before, at both
+  horizons, with another measure, |log(forecast) − log(real)|: 0.709%, 1.359%, 0.757% (trend of 7 days) and 0.732% (30 days) for 1 day, and
+  2.214%, 2.658%, 2.895% and 2.453% for 7 days. The script gives the same numbers with that measure (tested). Only the model and the
+  range were unknown.
+- **A fifth method was tried before the settings were fixed** and is not in the table: today + 0.3 × the move of the day before. With that same
+  measure it gave 0.745% for 1 day, worse than the base, and 2.209% for 7 days, 0.005 points under it. No interval was computed for it.
+- **One model, with one setting.** Others were not tried, on purpose: trying until one wins finds luck.
+- **The 7-day forecasts overlap**, so 1,049 comparisons are far fewer independent cases. The blocks allow for it, not perfectly.
+- The rate of a day is a median of last prices, not a price at which one could surely buy or sell.
 
 ## Definitions change the answer
 
