@@ -133,6 +133,37 @@
         "README is not touched; OPERATIONS.md and progress.md are updated; pytest -q passes; the daily workflow on the pushed commit is green."
       ],
       "evidence": "Done 2026-12-23. (1) src/api.py, called by build_daily.py, makes both files from the rows of daily.csv; tests/test_api.py holds the names, their order and the types, and compares every value with daily.csv; the tests were seen failing first; 15 of 15 deliberate breakages of the code, the files and the workflow caught. (2) The push job copies and adds the two files by name; the rights of the jobs are unchanged; another file of docs/api/ and a folder in place of a file are refused (tests/test_push_job.py). (3) Commit d78f8bf: 1,024 tests pass on GitHub (CI 51318555453), daily run 51318556304 green, and the bot pushed both files itself (0bb43fa). (4) The live site, read by a script that imports nothing of src/: both addresses 200, application/json, access-control-allow-origin: *; 1,452 days, 13,068 values, 0 different from daily.csv; 56 days with no price are null. (5) The JavaScript example of the live page, unchanged, run in a browser on another origin (localhost); the Python example is run by a test. (6) README not touched."
+    },
+    {
+      "id": "feat-017",
+      "session": 17,
+      "name": "Can the rate be forecast from its own past?",
+      "description": "A study only: simple forecasts and one autoregressive model against 'tomorrow = today', 1 and 7 days ahead, from 2024-01-01 to the last complete day. No forecast goes to the page, the API or the weekly report.",
+      "dependencies": [],
+      "status": "in_progress",
+      "settings_fixed_before_the_first_run": [
+        "Data: the logarithm of rate in data/clean/daily.csv from 2023-01-01; an empty day takes the last rate before it; a comparison counts only if the day of the forecast (from 2024-01-01) and the day forecast (up to 2026-12-22) both have a real rate. Flagged days are kept.",
+        "Base: the rate of the day. Average: mean logarithm of the day and the 6 before it. Trend of k = 7 or 30 days: the day + h * (the day - k days before) / k, for h days ahead.",
+        "Model: AR(7) with a constant on the daily change of the logarithm, least squares, fitted again every day on all the past since 2023; 7 days ahead step by step. One model, no other order is tried.",
+        "Official measure: the mean of |forecast / real - 1| * 100.",
+        "Chance: moving blocks of 30 comparisons in a row, 10,000 draws, seed 1, on the difference of the error with the base, for the 8 comparisons (4 methods, 2 horizons). A method wins only if its whole 99.375% interval (95% corrected for 8) is on its side. All 8 are published.",
+        "90% range for the next day: the rate of the day with the 5th and 95th percentiles of the real one-day changes of the last 365 days, known by that day. The share of days inside is published as it comes, with its 95% interval from the same blocks."
+      ],
+      "known_before_the_first_run": [
+        "The user had computed, with |log(forecast) - log(real)| * 100: 1 day, 1,063 comparisons: base 0.709, average 1.359, trend of 30 days 0.732, trend of 7 days 0.757; 7 days, 1,049 comparisons: base 2.214, average 2.658, trend of 30 days 2.453, trend of 7 days 2.895. They are matched once, with that measure, in a test. So only the AR model and the range were unknown.",
+        "The user had also tried a fifth method, the day + 0.3 * the move of the day before: 1 day 0.745, 7 days 2.209 (0.005 under the base). It is not one of the 8; findings.md says that it was tried before the settings were fixed."
+      ],
+      "done_criteria": [
+        "The settings above are in a commit made before the first run, and are not changed after it.",
+        "A test changes the rates of the future and sees that no earlier forecast or range moves.",
+        "Tests work out a small example by hand for each method and for the range; the user's numbers are matched or the difference is explained.",
+        "analysis/forecast_study.py uses only packages already in requirements.txt.",
+        "findings.md, section 11: the question, one table (tested against the script), the answer, the limits: one market price series, no news or economic data, so 'old prices alone are not enough', not 'impossible'. Its numbers come from the script, an exception to the sql/ rule like section 9 (the user's yes, 2026-12-23).",
+        "README changes only if the result deserves it and after the user has seen the old and the new; under 700 words.",
+        "Nothing in docs/ made for the page or the API, and nothing in the weekly report, changes.",
+        "pytest -q passes; the daily workflow on the pushed commit is green; progress.md is updated."
+      ],
+      "evidence": ""
     }
   ]
 }
