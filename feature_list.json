@@ -121,7 +121,7 @@
       "name": "A fixed JSON API",
       "description": "Two JSON files on GitHub Pages for other people's programs, with a shape that does not change: docs/api/v1/latest.json and docs/api/v1/history.json.",
       "dependencies": [],
-      "status": "in_progress",
+      "status": "done",
       "done_criteria": [
         "latest.json is the last complete day with a price; history.json has every complete day since 2023, a day with no price as null; today is in neither.",
         "Both carry generated_at, unit, license (CC BY 4.0) and source (the address of the public page).",
@@ -132,7 +132,7 @@
         "After the push, on the live site: both addresses open, another site can read them (CORS), and the values equal daily.csv.",
         "README is not touched; OPERATIONS.md and progress.md are updated; pytest -q passes; the daily workflow on the pushed commit is green."
       ],
-      "evidence": ""
+      "evidence": "Done 2026-12-23. (1) src/api.py, called by build_daily.py, makes both files from the rows of daily.csv; tests/test_api.py holds the names, their order and the types, and compares every value with daily.csv; the tests were seen failing first; 15 of 15 deliberate breakages of the code, the files and the workflow caught. (2) The push job copies and adds the two files by name; the rights of the jobs are unchanged; another file of docs/api/ and a folder in place of a file are refused (tests/test_push_job.py). (3) Commit d78f8bf: 1,024 tests pass on GitHub (CI 51318555453), daily run 51318556304 green, and the bot pushed both files itself (0bb43fa). (4) The live site, read by a script that imports nothing of src/: both addresses 200, application/json, access-control-allow-origin: *; 1,452 days, 13,068 values, 0 different from daily.csv; 56 days with no price are null. (5) The JavaScript example of the live page, unchanged, run in a browser on another origin (localhost); the Python example is run by a test. (6) README not touched."
     }
   ]
 }
