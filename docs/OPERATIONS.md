@@ -14,7 +14,8 @@ build one rate per day (`data/clean/daily.csv`), several times a day on GitHub A
 [Power BI report](#power-bi) on top.
 
 > **Since the scheduled runs started: do not run `fetch.py` on your own machine, and always
-> `git pull` before any work.** GitHub fetches and commits `data/`, `docs/data/` and this file by itself.
+> `git pull` before any work.** GitHub fetches and commits `data/`, `docs/data/`, the two files of `docs/api/v1/` and this
+> file by itself.
 
 Sources (see `config.yaml`): the public Telegram channels `suqalmushir`, `lydollar` and `dollar_ly`
 ([sources that were rejected](#sources-considered-and-rejected)).
@@ -105,7 +106,7 @@ Each run:
 3. runs `src/fetch.py`. If it fails, the exit code is kept and the run goes on, so the posts it did
    store are not lost;
 4. runs `src/build_daily.py --update-report` (daily index, official rates, failure log,
-   `data/clean/status.json`, the public page's `docs/data/*.json`, and the report in this file);
+   `data/clean/status.json`, the public page's `docs/data/*.json`, the [JSON API](#json-api), and the report in this file);
 5. health check, `src/check_health.py` (limits in `config.yaml`), with a message naming each
    channel's newest post and the last day with a price:
    - fails if **no** channel has a post newer than 26 hours (`health_max_silence_hours`);
@@ -119,9 +120,10 @@ Each run:
    - fails if the newest official rate was refused because it jumped (see *The official rate* under *Daily index*);
    - warns, without failing, if one channel has no post newer than 72 hours
      (`health_channel_warn_hours`); the warning shows on the run's page;
-6. hands the files to the second job, `push`, which commits `data/`, `docs/data/` and `docs/OPERATIONS.md` as
+6. hands the files to the second job, `push`, which commits `data/`, `docs/data/`, `docs/OPERATIONS.md`,
+   `docs/api/v1/latest.json` and `docs/api/v1/history.json` as
    `github-actions[bot]` with the message `Scheduled update <date and time UTC>`, **only if something changed** (a new
-   `status.json` or `meta.json` alone is not committed), then `git pull --rebase` and `git push`;
+   `status.json` or `meta.json`, or a new `generated_at` in the API, alone is not committed), then `git pull --rebase` and `git push`;
 7. fails (red), after the push, if `fetch.py`, the backfill or the health check failed;
 8. the third job, `alert`, opens a GitHub issue if a day moved by 2% or more ([Big move alert](#big-move-alert)).
 
@@ -280,6 +282,26 @@ To look at it locally (it needs a web server, `file://` cannot load the JSON):
 ```
 
 then open http://localhost:8765/.
+
+### JSON API
+
+Two files for other people's programs, explained in English at https://lasss02.github.io/lyd-parallel-index/api/
+(`docs/api/index.html`: fields, statuses, examples, limits, the sentence for the attribution):
+
+- `docs/api/v1/latest.json`: the last complete day with a price, also if it is `flagged` (`status` says so);
+- `docs/api/v1/history.json`: every complete day since 2023-01-01, one per line; a day with no price is `null`, never left out.
+
+`src/api.py` makes both from the rows of `daily.csv`, in the same run of `build_daily.py`, so the values are the same; today is left
+out. `official_rate` is the column `official_base`. They repeat a part of `docs/data/` on purpose: those files belong to the
+page and change with it, these do not change their shape.
+
+- **The shape of v1 is fixed.** `tests/test_api.py` holds the names, their order and their types, written by hand. A renamed or
+  removed field, or another type, is a v2: a new folder `docs/api/v2/`, with v1 still written.
+- No NaN and no Infinity: the build stops instead of writing one.
+- `push` takes the two files by name and nothing else of `docs/api/`: the page there is changed by hand only.
+- Any website can read them: GitHub Pages sends `access-control-allow-origin: *`. It keeps a copy for 10 minutes.
+- If the end date of the 15% tax changes in `data/ref/regime_events.csv`, change the paragraph about it on that page too (a test
+  compares the two).
 
 ## Raw data
 
@@ -890,6 +912,9 @@ data/clean/daily.csv        the daily index (built)
 data/clean/status.json      last run, newest post per channel, last complete day, last day with a price (built)
 docs/index.html             the public page (GitHub Pages, from docs/ on main)
 docs/data/                  daily.json, meta.json and daily.csv for the page (built)
+docs/api/index.html         the page that explains the JSON API (by hand)
+docs/api/v1/                latest.json and history.json (built)
+src/api.py                  makes them from the rows of daily.csv (see JSON API)
 docs/og-image.png           the picture a shared link shows
 src/og_image.py             draws it from docs/data/daily.json (by hand, needs Edge or Chrome)
 docs/powerbi/               one PNG per page of the Power BI report (the exported PDF stays local)
@@ -905,7 +930,7 @@ tests/                      offline pytest suite; tests/fixtures/ holds real sav
 ## Licence
 
 - **Code:** [MIT](../LICENSE).
-- **Computed data**, `data/clean/`, `data/ref/` and `docs/data/`:
+- **Computed data**, `data/clean/`, `data/ref/`, `docs/data/` and `docs/api/`:
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use it freely, and name "lasss02" and this repository.
 - **Texts of the Telegram posts** are not covered by either licence: they belong to their authors. They are in
   `data/raw/`, `tests/fixtures/`, `labeling/` and the `text` column of `data/ref/audit.csv` and `data/ref/audit_2.csv`.

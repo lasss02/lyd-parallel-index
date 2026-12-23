@@ -105,6 +105,8 @@ jobs:
             data
             docs/data
             docs/OPERATIONS.md
+            docs/api/v1/latest.json
+            docs/api/v1/history.json
           if-no-files-found: error
           retention-days: 1
 
@@ -160,12 +162,14 @@ jobs:
           cp -r "$NEW/data/." data/
           cp -r "$NEW/docs/data/." docs/data/
           cp "$NEW/docs/OPERATIONS.md" docs/OPERATIONS.md
+          cp "$NEW/docs/api/v1/latest.json" docs/api/v1/latest.json
+          cp "$NEW/docs/api/v1/history.json" docs/api/v1/history.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A data docs/data docs/OPERATIONS.md
-          # status.json and the page's meta.json change on every run (their clock); alone they
-          # are not worth a commit.
-          if git diff --cached --quiet -- . ':(exclude)data/clean/status.json' ':(exclude)docs/data/meta.json'; then
+          git add -A data docs/data docs/OPERATIONS.md docs/api/v1/latest.json docs/api/v1/history.json
+          # status.json, the page's meta.json and the two files of the API change on every run (their clock); alone they
+          # are not worth a commit. What else is in the API comes from daily.csv, and daily.json changes when a day ends.
+          if git diff --cached --quiet -- . ':(exclude)data/clean/status.json' ':(exclude)docs/data/meta.json' ':(exclude)docs/api/v1/latest.json' ':(exclude)docs/api/v1/history.json'; then
             echo "Nothing new to commit."
             exit 0
           fi

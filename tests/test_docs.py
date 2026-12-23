@@ -20,6 +20,7 @@ ROOT = rs.ROOT
 README = ROOT / "README.md"
 OPERATIONS = ROOT / "docs" / "OPERATIONS.md"
 PAGE = ROOT / "docs" / "index.html"
+API_PAGE = ROOT / "docs" / "api" / "index.html"
 MARKDOWN = sorted(p for p in ROOT.rglob("*.md") if not {".venv", ".git", ".pytest_cache"} & set(p.parts))
 REPO_URL = "https://github.com/lasss02/lyd-parallel-index"
 PAGE_URL = "https://lasss02.github.io/lyd-parallel-index/"
@@ -66,7 +67,7 @@ def broken(path: Path, link: str) -> bool:
     return anchor not in (anchors(target) if target.suffix == ".md" else set(re.findall(r'\bid="([^"]+)"', read(target))))
 
 
-@pytest.mark.parametrize("path", [*MARKDOWN, PAGE], ids=lambda p: p.relative_to(ROOT).as_posix())
+@pytest.mark.parametrize("path", [*MARKDOWN, PAGE, API_PAGE], ids=lambda p: p.relative_to(ROOT).as_posix())
 def test_every_link_inside_the_project_works(path):
     assert [link for link in links(path) if broken(path, link)] == []
 
@@ -85,7 +86,7 @@ def test_no_published_text_links_to_the_channels():
 
 
 def test_no_contact_of_anyone():
-    for path in (README, OPERATIONS, PAGE):
+    for path in (README, OPERATIONS, PAGE, API_PAGE):
         assert re.findall(r"[\w.+-]+@[\w-]+\.[A-Za-z]{2,}|mailto:|wa\.me/\d{9}", read(path)) == []
 
 
@@ -264,7 +265,7 @@ def test_the_readme_says_what_each_licence_covers_and_what_none_does():
     section = re.search(r"^## Licence\n(.+?)(?=^## |\Z)", read(OPERATIONS), re.MULTILINE | re.DOTALL).group(1)
     code, data, posts = re.findall(r"^- .+(?:\n  .+)*", section, re.MULTILINE)
     assert "](../LICENSE)" in code and "MIT" in code
-    assert "https://creativecommons.org/licenses/by/4.0/" in data and "data/clean/" in data and "docs/data/" in data
+    assert "https://creativecommons.org/licenses/by/4.0/" in data and "data/clean/" in data and "docs/data/" in data and "docs/api/" in data
     # Every place that holds the text of a post is named as not covered.
     for place in ("data/raw/", "tests/fixtures/", "labeling/", "data/ref/audit.csv", "data/ref/audit_2.csv"):
         assert place in posts and (ROOT / place).exists()

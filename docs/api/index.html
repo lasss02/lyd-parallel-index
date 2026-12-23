@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-ALt9YutB8zMKT9LRXCdWFQ7eBnFYsrzHJqMWQUtKg3E='; base-uri 'none'; form-action 'none'">
+<title>JSON API: Libyan Parallel Market USD/LYD Index</title>
+<meta name="description" content="Two JSON files with the daily parallel-market US dollar rate in Libyan dinars since 2023. Free to use with attribution (CC BY 4.0).">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11, 11, 11, 0.10); --link: #1757ac;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255, 255, 255, 0.10); --link: #84b9f3;
+    }
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Tahoma, sans-serif;
+  }
+  main { max-width: 800px; margin: 0 auto; padding: 28px 16px 40px; }
+  a { color: var(--link); text-underline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 4px; }
+  h1 { font-size: clamp(1.35rem, 1rem + 1.6vw, 1.9rem); line-height: 1.2; margin: 12px 0 8px; }
+  h2 { font-size: 1.15rem; margin: 32px 0 8px; }
+  p, ul { margin: 8px 0; }
+  ul { padding-left: 22px; }
+  li + li { margin-top: 6px; }
+  code { font-family: ui-monospace, Consolas, Menlo, monospace; font-size: 0.9em; overflow-wrap: anywhere; }
+  pre {
+    margin: 10px 0; padding: 14px 16px; overflow-x: auto; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 10px; line-height: 1.45;
+  }
+  pre code { overflow-wrap: normal; }
+  #attribution { white-space: pre-wrap; }
+  .table-scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--grid); text-align: left; vertical-align: top; }
+  thead th { color: var(--ink-2); font-size: 0.8125rem; border-bottom-color: var(--axis); }
+  tbody th { font-weight: 500; white-space: nowrap; }
+  td.type { white-space: nowrap; color: var(--ink-2); }
+  @media (max-width: 560px) {
+    thead { display: none; }
+    tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--grid); }
+    th, td { display: block; padding: 0; border: 0; }
+    td.type { font-size: 0.8125rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <a href="../">Libyan Parallel Market USD/LYD Index</a>
+  <h1>JSON API, version 1</h1>
+  <p>The daily parallel-market rate of the US dollar in Libyan dinars, as two plain JSON files. No key, no sign-up, and any website may read them (CORS is open).</p>
+  <ul>
+    <li><a href="v1/latest.json"><code>https://lasss02.github.io/lyd-parallel-index/api/v1/latest.json</code></a><br>The last complete day that has a price.</li>
+    <li><a href="v1/history.json"><code>https://lasss02.github.io/lyd-parallel-index/api/v1/history.json</code></a><br>Every complete day since 2023-01-01, oldest first, in <code>days</code>.</li>
+  </ul>
+  <p>Days are calendar days in Libya (Africa/Tripoli). Today is never in the files, because its rate still moves.</p>
+
+  <h2>Fields</h2>
+  <div class="table-scroll" role="region" aria-label="Fields" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr id="field-date"><th scope="row"><code>date</code></th><td class="type">string</td><td>The day, <code>YYYY-MM-DD</code>.</td></tr>
+        <tr id="field-rate"><th scope="row"><code>rate</code></th><td class="type">number or null</td><td>Parallel-market close, cash: the median of the last price of each source.</td></tr>
+        <tr id="field-cheque_rate"><th scope="row"><code>cheque_rate</code></th><td class="type">number or null</td><td>The same dollar paid for by cheque. The first one is from 2025-10-08, and there are few before April 2026.</td></tr>
+        <tr id="field-official_rate"><th scope="row"><code>official_rate</code></th><td class="type">number or null</td><td>Official rate without tax (<code>official_base</code> in daily.csv). Null if no recent one was posted.</td></tr>
+        <tr id="field-official_with_tax"><th scope="row"><code>official_with_tax</code></th><td class="type">number or null</td><td>Official rate plus the tax on dollars bought for personal purposes. See <a href="#tax">why it equals <code>official_rate</code> now</a>.</td></tr>
+        <tr id="field-premium_pct"><th scope="row"><code>premium_pct</code></th><td class="type">number or null</td><td>How far <code>rate</code> is above <code>official_rate</code>, in percent: 76.53 means 76.53%.</td></tr>
+        <tr id="field-premium_with_tax_pct"><th scope="row"><code>premium_with_tax_pct</code></th><td class="type">number or null</td><td>The same against <code>official_with_tax</code>.</td></tr>
+        <tr id="field-status"><th scope="row"><code>status</code></th><td class="type">string</td><td>How well the day is supported, see below.</td></tr>
+        <tr id="field-sources_independent"><th scope="row"><code>sources_independent</code></th><td class="type">integer</td><td>Number of independent sources with a price that day; 0 if none.</td></tr>
+        <tr id="field-generated_at"><th scope="row"><code>generated_at</code></th><td class="type">string</td><td>When the file was made, in UTC. A run that finds nothing new does not publish a new file.</td></tr>
+        <tr id="field-unit"><th scope="row"><code>unit</code></th><td class="type">string</td><td>Unit of the four rates: <code>LYD per 1 USD</code>.</td></tr>
+        <tr id="field-license"><th scope="row"><code>license</code></th><td class="type">string</td><td><code>CC BY 4.0</code>.</td></tr>
+        <tr id="field-source"><th scope="row"><code>source</code></th><td class="type">string</td><td>Address of the public page, to name as the source.</td></tr>
+        <tr id="field-days"><th scope="row"><code>days</code></th><td class="type">array</td><td>Only in history.json: one object per day, with the fields from <code>date</code> to <code>sources_independent</code>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>A day with no price stays in history.json with <code>null</code>. Nothing is filled in; its official rate is still given if there is one.</p>
+
+  <h2>Status</h2>
+  <div class="table-scroll" role="region" aria-label="Status values" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Value</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr id="status-confirmed"><th scope="row"><code>confirmed</code></th><td>Two or more independent sources, within 2% of each other.</td></tr>
+        <tr id="status-ok"><th scope="row"><code>ok</code></th><td>One source, and no check found a problem. Not confirmed by a second one.</td></tr>
+        <tr id="status-flagged"><th scope="row"><code>flagged</code></th><td>A check marked a price, or the sources disagree. Use it with care.</td></tr>
+        <tr id="status-no_data"><th scope="row"><code>no_data</code></th><td>No price that day.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="tax">Why official_rate and official_with_tax are equal now</h2>
+  <p>This is not an error. The tax was 27% from 2024-03-24, 20% from 2024-10-07 and 15% from 2024-11-21. In this data it ends on 2026-02-27, and with no tax the two rates, and the two premiums, are the same.</p>
+  <p>That end date is not certain. The last proof of the 15% is from 2026-02-26, and news headlines suggest that it probably lasted until about 2026-03-15. If so, <code>official_with_tax</code> is too low, and <code>premium_with_tax_pct</code> too high, between the two dates.</p>
+
+  <h2>Python</h2>
+  <pre id="python" tabindex="0"><code>import json
+from urllib.request import urlopen
+
+URL = "https://lasss02.github.io/lyd-parallel-index/api/v1/"
+
+with urlopen(URL + "latest.json", timeout=30) as response:
+    latest = json.load(response)
+print(latest["date"], latest["rate"], latest["unit"], latest["status"])
+
+with urlopen(URL + "history.json", timeout=30) as response:
+    days = json.load(response)["days"]
+prices = [day for day in days if day["rate"] is not None]
+print(len(prices), "days with a price, of", len(days))</code></pre>
+
+  <h2>JavaScript</h2>
+  <pre id="javascript" tabindex="0"><code>const URL_V1 = "https://lasss02.github.io/lyd-parallel-index/api/v1/";
+
+async function getJSON(name) {
+  const response = await fetch(URL_V1 + name);
+  if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+  return response.json();
+}
+
+async function main() {
+  const latest = await getJSON("latest.json");
+  console.log(latest.date, latest.rate, latest.unit, latest.status);
+
+  const { days } = await getJSON("history.json");
+  const prices = days.filter((day) =&gt; day.rate !== null);
+  console.log(`${prices.length} days with a price, of ${days.length}`);
+}
+
+main().catch(console.error);</code></pre>
+
+  <h2>Limits</h2>
+  <ul>
+    <li>The files are updated a few times a day, with no promised time. Read <code>date</code>: the last day with a price may not be yesterday.</li>
+    <li>A rate can be corrected later, also for an old day. Read history.json again instead of keeping an old copy.</li>
+    <li>GitHub keeps a copy of each file for 10 minutes, so asking more often brings nothing new.</li>
+    <li>This is a free research record with no guarantee. It is not financial advice.</li>
+  </ul>
+
+  <h2>Licence and attribution</h2>
+  <p>The data is under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>: use it for anything, also commercially, and name the source. Ready to copy:</p>
+  <pre id="attribution" tabindex="0"><code>Data: Libyan Parallel Market USD/LYD Index by lasss02, https://lasss02.github.io/lyd-parallel-index/, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).</code></pre>
+  <p>If you changed the data, add "Modified from the original."</p>
+
+  <h2>Versions</h2>
+  <p>In v1 no field is renamed or removed, and none changes its type. A change like that would be a v2 at a new address.</p>
+  <p>How the rate is made: <a href="https://github.com/lasss02/lyd-parallel-index/blob/main/docs/OPERATIONS.md#daily-index">method</a>.</p>
+</main>
+</body>
+</html>

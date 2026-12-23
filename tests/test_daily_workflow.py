@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from test_push_job import bash
+from test_push_job import API, bash
 
 ROOT = Path(__file__).resolve().parents[1]
 FLOW = yaml.safe_load((ROOT / ".github" / "workflows" / "daily.yml").read_text(encoding="utf-8"))
@@ -44,7 +44,7 @@ def repo(tmp_path):
         return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=tmp_path,
                               check=True, capture_output=True)
     for name in ("data/clean/status.json", "data/clean/daily.csv", "data/raw/2026-12-13.jsonl", "data/logs/failure_log.csv",
-                 "docs/data/meta.json", "docs/data/daily.json", "docs/OPERATIONS.md"):
+                 "docs/data/meta.json", "docs/data/daily.json", "docs/OPERATIONS.md", *API):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text("old\n", encoding="utf-8")
     git("init", "-q")
@@ -55,7 +55,7 @@ def repo(tmp_path):
 
 @pytest.mark.parametrize("changed, commits", [
     ([], False),
-    (["data/clean/status.json", "docs/data/meta.json"], False),              # the clock of the run, nothing else
+    (["data/clean/status.json", "docs/data/meta.json", *API], False),        # the clock of the run, nothing else
     (["data/clean/status.json", "docs/data/meta.json", "data/raw/2026-12-13.jsonl"], True),
     (["data/raw/2026-12-14.jsonl"], True),                                   # a new file
     (["data/clean/daily.csv"], True),

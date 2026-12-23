@@ -17,11 +17,13 @@ BASE_STEP = "Go back to the commit of the build job"    # in daily.yml only
 HOOKS = ("pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "pre-rebase", "post-rewrite", "post-checkout",
          "post-index-change", "reference-transaction", "pre-push")
 
+API = ["docs/api/v1/latest.json", "docs/api/v1/history.json"]    # by name: nothing else of docs/api/
+
 # workflow: (job that makes the files, its files, files that job may change, files it may not)
 FLOWS = {
-    "daily": ("build", ["data", "docs/data", "docs/OPERATIONS.md"],
-              ["data/raw/2026-12-13.jsonl", "data/clean/daily.csv", "docs/data/daily.json", "docs/OPERATIONS.md"],
-              ["docs/index.html", "src/fetch.py", "README.md"]),
+    "daily": ("build", ["data", "docs/data", "docs/OPERATIONS.md", *API],
+              ["data/raw/2026-12-13.jsonl", "data/clean/daily.csv", "docs/data/daily.json", "docs/OPERATIONS.md", *API],
+              ["docs/index.html", "src/fetch.py", "README.md", "docs/api/index.html", "docs/api/v1/extra.json"]),
     "weekly": ("report", ["reports/weekly"], ["reports/weekly/2026-W50.md"], ["reports/weekly/README.md", "docs/index.html"]),
 }
 
@@ -79,7 +81,7 @@ def attack(request, tmp_path):
     make, artifact, allowed, forbidden = FLOWS[name]
     start = tmp_path / "start"
     put(start, ["data/raw/.gitkeep", "data/clean/daily.csv", "docs/data/daily.json", "docs/OPERATIONS.md", "docs/index.html",
-                "src/fetch.py", "README.md", "reports/weekly/2026-W49.md"], "old\n")
+                *API, "docs/api/index.html", "src/fetch.py", "README.md", "reports/weekly/2026-W49.md"], "old\n")
     git(start, "init", "-q")
     git(start, "symbolic-ref", "HEAD", "refs/heads/main")    # "init -b" is not in every git
     git(start, "add", "-A")
@@ -103,8 +105,9 @@ def attack(request, tmp_path):
         if (first / part).is_dir():
             shutil.copytree(first / part, target, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".*"))
         else:
+            target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(first / part, target)
-    put(new, ["docs/index.html"], "new\n")    # and one more that a changed upload could bring
+    put(new, ["docs/index.html", "docs/api/index.html", "docs/api/v1/extra.json"], "new\n")    # and one more that a changed upload could bring
 
     def run(where: str = "second"):
         """The steps of the push job, as the runner does them: bash -e, a step only if its condition holds."""
@@ -164,6 +167,25 @@ def test_hidden_files_and_links_are_refused(attack, planted):
     assert git(attack.origin, "log", "--format=%s", "main").split() == ["start"]
 
 
+def test_the_job_hands_over_and_takes_these_places_only():
+    build, push = (jobs("daily")[job]["steps"] for job in ("build", "push"))
+    upload, = [s for s in build if s.get("uses", "").startswith("actions/upload-artifact@")]
+    assert upload["with"]["path"].split() == FLOWS["daily"][1]
+    script, = [s["run"] for s in push if s["name"] == "Commit if anything changed"]
+    add, = [line.split() for line in script.splitlines() if line.strip().startswith("git add")]
+    assert add == ["git", "add", "-A", *FLOWS["daily"][1]]
+
+
+@pytest.mark.parametrize("name", API)
+def test_a_folder_in_place_of_a_file_of_the_api_is_refused(attack, name):
+    if attack.name != "daily":
+        pytest.skip("the API is made by the daily run")
+    (attack.new / name).unlink()
+    put(attack.new, [f"{name}/more.json"], "new\n")
+    assert attack().returncode != 0
+    assert git(attack.origin, "log", "--format=%s", "main").split() == ["start"]
+
+
 def test_nothing_new_is_no_commit(attack):
     attack()
     done = attack()
@@ -182,7 +204,7 @@ def daily(tmp_path):
     posts it does not have yet, and the scripts of the push job."""
     start = tmp_path / "start"
     put(start, [RAW], "post 0\n")
-    put(start, ["data/clean/status.json", "docs/data/meta.json"], "clock 0\n")
+    put(start, ["data/clean/status.json", "docs/data/meta.json", *API], "clock 0\n")
     put(start, ["data/ref/events.csv", "docs/OPERATIONS.md", "src/fetch.py"], "old\n")
     git(start, "init", "-q")
     git(start, "symbolic-ref", "HEAD", "refs/heads/main")
@@ -219,11 +241,12 @@ def daily(tmp_path):
         commit = git(build, "rev-parse", "HEAD").strip()
         have = (build / RAW).read_text(encoding="utf-8").splitlines()
         put(build, [RAW], "".join(f"{post}\n" for post in have + [p for p in posts if p not in have]))
-        put(build, ["data/clean/status.json", "docs/data/meta.json"], f"clock {next(count)}\n")
+        put(build, ["data/clean/status.json", "docs/data/meta.json", *API], f"clock {next(count)}\n")
         new = tmp_path / f"new{next(count)}"
         for part in ("data", "docs/data"):
             shutil.copytree(build / part, new / part)
         shutil.copy(build / "docs/OPERATIONS.md", new / "docs/OPERATIONS.md")
+        shutil.copytree(build / "docs/api/v1", new / "docs/api/v1")
         if meanwhile:
             push(meanwhile, branch)
 

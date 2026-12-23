@@ -9,9 +9,10 @@ Reads   data/raw/*.jsonl                 latest version of each post (newest fet
 Writes  data/ref/official_rates.csv      central bank rate per day: posted, carried or stale
         data/clean/daily.csv             one row per day, with status and flags
         data/logs/failure_log.csv        every rejected or flagged value: the check and why
+        docs/data/, docs/api/v1/         the files of the public page and of its JSON API
         data/clean/status.json           time of this run, newest post per channel, last complete day,
                                          last day with a price (read by check_health.py)
-                                         (the only output that changes with the clock, not the input)
+                                         (it, meta.json and the API also carry the clock of the run)
 Every limit is in config.yaml under `daily:`. data/raw is only read.
 
 The checks, in order. 1-3 reject a value, 4-8 flag it and the day. A flagged value still counts,
@@ -48,6 +49,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 
+import api
 from fetch import ROOT
 from normalize import normalize
 from parse import OfficialRate, dates_in_text, parse_official, parse_post
@@ -975,7 +977,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--update-report", action="store_true",
                         help="put the report between the daily-report markers of --report-file")
     parser.add_argument("--docs-dir", type=Path, default=None,
-                        help="where the page's daily.json, meta.json and daily.csv go (default: docs/data next to --data-dir)")
+                        help="where the page's daily.json, meta.json and daily.csv go (default: docs/data next to --data-dir); "
+                             "the JSON API goes to api/v1 next to it")
     parser.add_argument("--audit", type=Path, nargs="+", default=AUDITS, help="the audits, counted together on the page")
     parser.add_argument("--now", type=datetime.fromisoformat, default=None,
                         help="time of this run for status.json, ISO with a timezone (default: the clock)")
@@ -1004,6 +1007,11 @@ def main(argv: list[str] | None = None) -> int:
     status = build_status(posts.values(), result.daily, now, settings, result.official_refused)
     _atomic_write(args.data_dir / "clean" / "status.json", json.dumps(status, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
     write_csv(docs / "daily.csv", DAILY_COLUMNS, result.daily)  # the page's download: same file, from its own site
+    complete = complete_days(result.daily, now, settings)
+    latest = api.latest_json(complete, _utc_text(now))
+    if latest is not None:
+        _atomic_write(docs.parent / "api" / "v1" / "latest.json", latest)
+    _atomic_write(docs.parent / "api" / "v1" / "history.json", api.history_json(complete, _utc_text(now)))
     page_days, meta = page_data(result.daily, now, settings, events, published, audit)
     _atomic_write(docs / "daily.json", page_json(page_days))
     _atomic_write(docs / "meta.json", json.dumps(meta, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
