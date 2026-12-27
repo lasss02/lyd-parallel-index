@@ -2,7 +2,7 @@
 # the hash of every file: see "The packages" in docs/OPERATIONS.md. Change the versions here, never there.
 requests==2.34.2
 beautifulsoup4==4.15.0
-pyyaml==6.0.4
+pyyaml==6.0.5
 pytest==9.2.0
 # Windows ships no IANA timezone database; zoneinfo needs this for Africa/Tripoli.
 tzdata==2026.6
