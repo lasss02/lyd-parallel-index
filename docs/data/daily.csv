@@ -1456,4 +1456,4 @@ date,rate,rate_open,rate_min,rate_max,sources_independent,quotes_count,cheque_ra
 2026-12-25,11.2600,11.2400,11.2400,11.2800,2,2,11.5250,6.5666,6.5666,71.47,71.47,confirmed,,lydollar:22042;dollar_ly:1662
 2026-12-26,11.2050,11.2500,11.2000,11.2500,2,4,11.4200,6.5666,6.5666,70.64,70.64,confirmed,,lydollar:22044;lydollar:22047;dollar_ly:1663;lydollar:22049
 2026-12-27,11.2500,11.2800,11.2300,11.2800,2,6,11.4650,6.5577,6.5577,71.55,71.55,confirmed,,lydollar:22053;dollar_ly:1665;dollar_ly:1666;lydollar:22055;lydollar:22056;lydollar:22057
-2026-12-28,11.0050,11.1600,10.9500,11.1600,2,9,11.1800,6.5632,6.5632,67.68,67.68,confirmed,,dollar_ly:1669;lydollar:22061;dollar_ly:1670;dollar_ly:1671;dollar_ly:1672;dollar_ly:1674;lydollar:22063;lydollar:22064;dollar_ly:1675
+2026-12-28,10.9800,11.1600,10.9500,11.1600,2,11,11.1500,6.5632,6.5632,67.30,67.30,confirmed,,dollar_ly:1669;lydollar:22061;dollar_ly:1670;dollar_ly:1671;dollar_ly:1672;dollar_ly:1674;lydollar:22063;lydollar:22064;dollar_ly:1675;dollar_ly:1676;lydollar:22066
