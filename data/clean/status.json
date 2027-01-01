@@ -1,13 +1,13 @@
 {
-  "last_run_utc": "2027-01-01T01:24:22Z",
+  "last_run_utc": "2027-01-01T09:44:26Z",
   "channels": {
     "dollar_ly": {
       "last_message_id": 1693,
       "last_message_utc": "2026-12-31T14:06:14Z"
     },
     "lydollar": {
-      "last_message_id": 22103,
-      "last_message_utc": "2026-12-31T22:22:06Z"
+      "last_message_id": 22105,
+      "last_message_utc": "2027-01-01T09:37:00Z"
     },
     "suqalmushir": {
       "last_message_id": 1574,
