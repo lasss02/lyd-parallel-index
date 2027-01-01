@@ -579,8 +579,8 @@ The report below is written by `build_daily.py --update-report`:
 | 2024 | 366 | 39 | 321 | 3 | 3 |
 | 2025 | 365 | 192 | 166 | 0 | 7 |
 | 2026 | 365 | 312 | 36 | 11 | 6 |
-| 2027 | 1 | 0 | 0 | 0 | 1 |
-| all | 1462 | 651 | 738 | 16 | 57 |
+| 2027 | 1 | 0 | 1 | 0 | 0 |
+| all | 1462 | 651 | 739 | 16 | 56 |
 
 ### Rejected and flagged values (data/logs/failure_log.csv)
 
