@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T19:54:21Z",
+  "generated_at": "2027-01-01T01:24:22Z",
   "unit": "LYD per 1 USD",
   "license": "CC BY 4.0",
   "source": "https://lasss02.github.io/lyd-parallel-index/",
@@ -1463,6 +1463,7 @@
     {"date": "2026-12-27", "rate": 11.25, "cheque_rate": 11.465, "official_rate": 6.5577, "official_with_tax": 6.5577, "premium_pct": 71.55, "premium_with_tax_pct": 71.55, "status": "confirmed", "sources_independent": 2},
     {"date": "2026-12-28", "rate": 10.98, "cheque_rate": 11.15, "official_rate": 6.5632, "official_with_tax": 6.5632, "premium_pct": 67.3, "premium_with_tax_pct": 67.3, "status": "confirmed", "sources_independent": 2},
     {"date": "2026-12-29", "rate": 11.03, "cheque_rate": 11.26, "official_rate": 6.567, "official_with_tax": 6.567, "premium_pct": 67.96, "premium_with_tax_pct": 67.96, "status": "confirmed", "sources_independent": 3},
-    {"date": "2026-12-30", "rate": 10.95, "cheque_rate": 11.12, "official_rate": 6.5738, "official_with_tax": 6.5738, "premium_pct": 66.57, "premium_with_tax_pct": 66.57, "status": "confirmed", "sources_independent": 3}
+    {"date": "2026-12-30", "rate": 10.95, "cheque_rate": 11.12, "official_rate": 6.5738, "official_with_tax": 6.5738, "premium_pct": 66.57, "premium_with_tax_pct": 66.57, "status": "confirmed", "sources_independent": 3},
+    {"date": "2026-12-31", "rate": 10.64, "cheque_rate": 10.81, "official_rate": 6.582, "official_with_tax": 6.582, "premium_pct": 61.65, "premium_with_tax_pct": 61.65, "status": "confirmed", "sources_independent": 2}
   ]
 }
